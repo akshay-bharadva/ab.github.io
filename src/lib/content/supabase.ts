@@ -93,6 +93,21 @@ export function toPostSummary(row: PostRow): PostSummary {
   };
 }
 
+/** The singleton documents and the schema each must match. */
+export const DOCUMENT_SCHEMAS = { site: siteSchema, home: homeSchema, about: aboutSchema, now: nowSchema, uses: usesSchema } as const;
+export type DocumentKey = keyof typeof DOCUMENT_SCHEMAS;
+export type Documents = { [K in DocumentKey]: z.infer<(typeof DOCUMENT_SCHEMAS)[K]> };
+
+/** Validates a stored document (throws with readable issues) and applies the same ordering everywhere. */
+export function parseDocument<K extends DocumentKey>(key: K, data: unknown): Documents[K] {
+  const doc = parse(DOCUMENT_SCHEMAS[key], data, `"${key}" document`) as Documents[K];
+  if (key === "now") {
+    const n = doc as Documents["now"];
+    return { ...n, updates: [...n.updates].sort((a, b) => (a.date < b.date ? 1 : -1)) } as Documents[K];
+  }
+  return doc;
+}
+
 export function createSupabaseRepo(env: SupabaseEnv, client?: SupabaseClient): ContentRepository {
   const db =
     client ??
@@ -100,22 +115,19 @@ export function createSupabaseRepo(env: SupabaseEnv, client?: SupabaseClient): C
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
 
-  async function doc<S extends z.ZodTypeAny>(key: string, schema: S): Promise<z.infer<S>> {
+  async function doc<K extends DocumentKey>(key: K): Promise<Documents[K]> {
     const { data, error } = await db.from("site_documents").select("data").eq("key", key).maybeSingle();
     if (error) throw new Error(`Supabase: reading "${key}" failed: ${error.message}`);
     if (!data) throw new MissingContentError(`No "${key}" document in Supabase`);
-    return parse(schema, data.data, `"${key}" document`);
+    return parseDocument(key, data.data);
   }
 
   return {
-    site: () => doc("site", siteSchema),
-    home: () => doc("home", homeSchema),
-    about: () => doc("about", aboutSchema),
-    now: async () => {
-      const n = await doc("now", nowSchema);
-      return { ...n, updates: [...n.updates].sort((a, b) => (a.date < b.date ? 1 : -1)) };
-    },
-    uses: () => doc("uses", usesSchema),
+    site: () => doc("site"),
+    home: () => doc("home"),
+    about: () => doc("about"),
+    now: () => doc("now"),
+    uses: () => doc("uses"),
 
     async projects() {
       // RLS already limits anon to published, live rows; the filter keeps intent explicit.

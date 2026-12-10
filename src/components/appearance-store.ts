@@ -104,3 +104,14 @@ export function resetAppearance() {
   applyAppearance(getSnapshot());
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
+
+/** The site owner changed the default theme or accent (live content): apply it unless the visitor chose their own. */
+export function applySiteAppearance(site: SiteAppearance, accentHue: number) {
+  const d = document.documentElement;
+  d.style.setProperty("--site-accent-h", String(accentHue));
+  const raw = JSON.stringify(site);
+  if (d.dataset.siteAppearance === raw) return;
+  d.dataset.siteAppearance = raw;
+  applyAppearance(getSnapshot());
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}

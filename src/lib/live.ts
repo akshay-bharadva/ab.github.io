@@ -4,7 +4,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readSupabaseEnv } from "./content/probe";
 import { basePath } from "./site-url";
-import type { ContentRepository, Post, Project } from "./content/types";
+import type { Documents } from "./content/supabase";
+import type { ContentRepository, Post, PostSummary, Project, ProjectSummary } from "./content/types";
 
 // Literal process.env reads, so Next inlines the values into the bundle.
 const ENV = readSupabaseEnv({
@@ -91,6 +92,63 @@ export function fetchItem(kind: LiveKind, slug: string): Promise<Post | Project 
   return attempt<Post | Project | null>(
     `${kind} ${slug}`,
     ({ repo }) => (kind === "post" ? repo.post(slug) : repo.project(slug)),
+    6000,
+  );
+}
+
+// ── Whole pages (site documents and the post/project lists) ──
+
+/** What the database has now. Anything missing means "keep the built version". */
+export type SiteSnapshot = Partial<Documents> & { projects?: ProjectSummary[]; posts?: PostSummary[] };
+
+/**
+ * The database's content fingerprint (public.content_revision), or undefined
+ * if we couldn't ask. A database without the function yet (schema < 3) is not
+ * an outage, so it doesn't trip the circuit breaker.
+ */
+export function fetchContentRevision(): Promise<string | undefined> {
+  return attempt("content revision", async ({ db }) => {
+    const { data, error } = await db.rpc("content_revision");
+    if (error?.code === "PGRST202") return undefined;
+    if (error) throw new Error(error.message);
+    return typeof data === "string" ? data : undefined;
+  });
+}
+
+/**
+ * Everything the public pages show, minus article bodies. Same rules as the
+ * build (src/lib/content/fallback.ts): a document that is missing or invalid
+ * keeps the built one, and so does an empty or failing list.
+ */
+export function fetchSnapshot(): Promise<SiteSnapshot | undefined> {
+  return attempt(
+    "site content",
+    async ({ db, repo }) => {
+      const { DOCUMENT_SCHEMAS, parseDocument } = await import("./content/supabase");
+      const [docs, projects, posts] = await Promise.allSettled([
+        Promise.resolve(db.from("site_documents").select("key,data")).then(({ data, error }) => {
+          if (error) throw new Error(error.message);
+          return (data ?? []) as { key: string; data: unknown }[];
+        }),
+        repo.projects(),
+        repo.posts(),
+      ]);
+      if (docs.status === "rejected" && projects.status === "rejected" && posts.status === "rejected") throw docs.reason;
+
+      const snapshot: SiteSnapshot = {};
+      for (const row of docs.status === "fulfilled" ? docs.value : []) {
+        if (!(row.key in DOCUMENT_SCHEMAS)) continue;
+        const key = row.key as keyof Documents;
+        try {
+          (snapshot as Record<string, unknown>)[key] = parseDocument(key, row.data);
+        } catch (e) {
+          console.info(`[live] ${key}: keeping the built version (${e instanceof Error ? e.message : String(e)})`);
+        }
+      }
+      if (projects.status === "fulfilled" && projects.value.length > 0) snapshot.projects = projects.value;
+      if (posts.status === "fulfilled" && posts.value.length > 0) snapshot.posts = posts.value;
+      return snapshot;
+    },
     6000,
   );
 }

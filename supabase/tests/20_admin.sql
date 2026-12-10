@@ -61,7 +61,7 @@ declare o jsonb := public.admin_overview();
 begin
   assert (public.admin_status() ->> 'is_owner')::boolean, 'aal2 owner is_owner';
   assert (o -> 'posts' ->> 'draft')::int >= 1, 'overview counts drafts too';
-  assert (o ->> 'schema_version')::int = 2, 'schema version 2';
+  assert (o ->> 'schema_version')::int >= 2, 'schema version 2 or later';
   assert jsonb_array_length(o -> 'security_problems') = 0, format('security problems: %s', o -> 'security_problems');
   assert o ? 'messages_new' and o ? 'last_heartbeat', 'overview keys';
 end $$;

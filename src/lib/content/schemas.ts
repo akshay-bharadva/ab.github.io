@@ -8,6 +8,9 @@ const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}(-\d{2})?$/, "Use YYYY-MM or YYYY-MM-DD");
 
+/** Web links only: no javascript: or data: URLs, since documents are edited in a browser form. */
+export const httpUrl = z.string().url().regex(/^https?:\/\//i, "Use a link starting with https://");
+
 export const slugSchema = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slugs are lowercase words joined by hyphens");
@@ -17,13 +20,13 @@ export const statusSchema = z.enum(["draft", "published", "archived"]);
 export const socialSchema = z.object({
   platform: z.enum(["github", "linkedin", "x", "bluesky", "mastodon", "youtube", "email", "rss", "other"]),
   label: z.string(),
-  url: z.string().url().or(z.string().startsWith("mailto:")),
+  url: httpUrl.or(z.string().regex(/^mailto:[^\s@]+@[^\s@]+$/, "Use https://… or mailto:you@example.com")),
   showInHeader: z.boolean().default(false),
 });
 
 export const navItemSchema = z.object({
   label: z.string(),
-  href: z.string().startsWith("/"),
+  href: z.string().regex(/^\/(?!\/)/, "Use a path on this site, like /work"),
 });
 
 export const siteSchema = z.object({
@@ -106,8 +109,8 @@ export const projectFrontmatterSchema = z.object({
   metrics: z.array(metricSchema).default([]),
   links: z
     .object({
-      live: z.string().url().optional(),
-      repo: z.string().url().optional(),
+      live: httpUrl.optional(),
+      repo: httpUrl.optional(),
     })
     .default({}),
   toc: z.boolean().default(true),
@@ -122,13 +125,13 @@ export const postFrontmatterSchema = z.object({
   updatedAt: isoDate.optional(),
   tags: z.array(z.string()).default([]),
   featured: z.boolean().default(false),
-  canonicalUrl: z.string().url().optional(),
+  canonicalUrl: httpUrl.optional(),
   toc: z.boolean().default(true),
 });
 
 export const experienceSchema = z.object({
   company: z.string(),
-  companyUrl: z.string().url().optional(),
+  companyUrl: httpUrl.optional(),
   location: z.string().optional(),
   roles: z
     .array(
@@ -181,7 +184,7 @@ export const updateSchema = z.object({
   date: isoDate,
   kind: z.enum(["note", "shipped", "reading", "learning", "life"]),
   body: z.string().max(500),
-  link: z.string().url().optional(),
+  link: httpUrl.optional(),
 });
 
 export const nowSchema = z.object({
@@ -197,7 +200,7 @@ export const usesSchema = z.array(
       z.object({
         name: z.string(),
         description: z.string(),
-        url: z.string().url().optional(),
+        url: httpUrl.optional(),
       }),
     ),
   }),

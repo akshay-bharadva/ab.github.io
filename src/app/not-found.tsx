@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { RouteResolver } from "@/components/route-resolver";
 import { resolverScript } from "@/lib/live";
-import { Container, SiteChrome } from "@/components/site-chrome";
-import { getRepo } from "@/lib/content";
+import { LiveSiteChrome } from "@/components/live-site";
+import { Container } from "@/components/site-chrome";
+import { contentRevision, getRepo } from "@/lib/content";
 
 // Exported as out/404.html, which GitHub Pages serves for any unknown path.
 // In live mode it doubles as the route resolver for posts and case studies
 // published after the last build (tier 3, docs/ARCHITECTURE.md §2).
 export default async function NotFound() {
-  const site = await getRepo().site();
+  const [site, revision] = await Promise.all([getRepo().site(), contentRevision()]);
   const script = resolverScript();
   return (
-    <SiteChrome site={site}>
+    <LiveSiteChrome site={site} revision={revision}>
       {script && <script dangerouslySetInnerHTML={{ __html: script }} />}
       <Container>
         <RouteResolver>
@@ -39,6 +40,6 @@ export default async function NotFound() {
           </div>
         </RouteResolver>
       </Container>
-    </SiteChrome>
+    </LiveSiteChrome>
   );
 }

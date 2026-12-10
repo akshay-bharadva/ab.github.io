@@ -11,6 +11,7 @@ import { adminSuite } from "./admin.mjs";
 import { launch } from "./cdp.mjs";
 import { contentSuite } from "./content.mjs";
 import { liveSuite } from "./live.mjs";
+import { pagesSuite } from "./pages.mjs";
 
 const MOCK = 8787;
 const SITE = 4174;
@@ -78,6 +79,10 @@ try {
   if (!only || only === "live") {
     console.log("\n— live content —");
     await liveSuite(ctx);
+  }
+  if (!only || only === "pages") {
+    console.log("\n— live pages —");
+    await pagesSuite(ctx);
   }
   if (!only || only === "admin") {
     console.log("\n— admin sign-in and MFA —");

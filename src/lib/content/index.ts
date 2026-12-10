@@ -44,3 +44,34 @@ let repo: ContentRepository | undefined;
 export function getRepo(): ContentRepository {
   return (repo ??= createRepo());
 }
+
+let revision: Promise<string | undefined> | undefined;
+
+/**
+ * Fingerprint of the database content this build was made from, or undefined
+ * when it was built from repo files. Live pages compare it with the database's
+ * current answer (public.content_revision) to know if anything changed.
+ */
+export function contentRevision(): Promise<string | undefined> {
+  return (revision ??= (async () => {
+    const env = readSupabaseEnv();
+    if (!env) return undefined;
+    try {
+      const res = await fetch(`${env.url}/rest/v1/rpc/content_revision`, {
+        method: "POST",
+        headers: { apikey: env.key, "Content-Type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        logOnce(`content revision unavailable (HTTP ${res.status}); pages will check the database after loading`);
+        return undefined;
+      }
+      const value: unknown = await res.json();
+      return typeof value === "string" ? value : undefined;
+    } catch (e) {
+      logOnce(`content revision unavailable (${e instanceof Error ? e.message : String(e)})`);
+      return undefined;
+    }
+  })());
+}

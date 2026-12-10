@@ -8,7 +8,7 @@
 // Auth (GoTrue) for the admin flow: two accounts, unsigned JWTs carrying
 // `aal`, TOTP enrolment, and a fixed valid code (VALID_TOTP).
 import http from "node:http";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 export const VALID_TOTP = "246810";
 const ACCOUNTS = {
@@ -107,7 +107,12 @@ function ordered(rows, query) {
   const limit = Number(query.get("limit"));
   return limit ? out.slice(0, limit) : out;
 }
+const DOC_KEYS = ["site", "home", "about", "now", "uses"];
 function checkRow(table, row, existingId) {
+  if (table === "site_documents") {
+    if (!DOC_KEYS.includes(row.key)) return { code: "23514", message: "violates check constraint on key" };
+    if (!existingId && db.site_documents.some((d) => d.key === row.key)) return { code: "23505", message: "duplicate key value violates unique constraint" };
+  }
   if ((table === "posts" || table === "projects") && "slug" in row) {
     if (!SLUG.test(row.slug)) return { code: "23514", message: `new row for relation "${table}" violates check constraint` };
     if (db[table].some((x) => x.slug === row.slug && x.id !== existingId)) return { code: "23505", message: "duplicate key value violates unique constraint" };
@@ -142,7 +147,7 @@ async function table(req, res, name, query) {
   if (req.method === "PATCH") {
     const patch = await readBody(req);
     for (const r of hit) {
-      const problem = checkRow(name, { ...r, ...patch }, r.id);
+      const problem = checkRow(name, { ...r, ...patch }, r.id ?? r.key);
       if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
     }
     for (const r of hit) Object.assign(r, patch, name === "messages" ? {} : { updated_at: new Date(Date.now() + 1).toISOString() });
@@ -206,6 +211,10 @@ http
         auth.factors.clear();
         auth.sessions.clear();
         auth.ownerConfigured = true;
+      } else if (action === "doc") {
+        // A document changed by someone else (another tab, the seed script…).
+        db.site_documents = db.site_documents.filter((d) => d.key !== body.key);
+        if (body.data !== null) db.site_documents.push({ key: body.key, data: body.data, updated_at: new Date().toISOString() });
       } else if (action === "touch") {
         const p = db.posts.find((x) => x.slug === body.slug);
         Object.assign(p, { title: body.title, body_md: body.body_md ?? p.body_md, updated_at: new Date().toISOString() });
@@ -281,14 +290,23 @@ http
         messages_new: db.messages.filter((m) => m.status === "new").length,
         messages_total: db.messages.length,
         last_heartbeat: "2026-12-09T06:17:00+00:00",
-        schema_version: 2,
+        schema_version: 3,
         security_problems: [],
       });
     }
 
+    // Same idea as supabase/migrations/20261210000400_live_site.sql: a fingerprint of what visitors can see.
+    if (url.pathname === "/rest/v1/rpc/content_revision") {
+      const parts = [
+        ...db.site_documents.map((d) => `doc:${d.key}@${d.updated_at}`),
+        ...db.posts.filter((p) => p.status === "published").map((p) => `post:${p.id}@${p.updated_at}`),
+        ...db.projects.filter((p) => p.status === "published").map((p) => `project:${p.id}@${p.updated_at}`),
+      ].sort();
+      return send(res, 200, createHash("md5").update(parts.join(",")).digest("hex"));
+    }
     if (url.pathname === "/rest/v1/rpc/site_health") {
       return send(res, 200, {
-        schema_version: 2,
+        schema_version: 3,
         modules: { documents: [], projects: db.projects.length > 0, posts: db.posts.length > 0 },
       });
     }
