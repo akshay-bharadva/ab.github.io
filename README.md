@@ -14,7 +14,7 @@ npm run dev                         # http://localhost:3000
 npm run check                       # typecheck + lint + tests + build
 npm run build && npm run preview    # serve the real static output from out/
 npm run test:db                     # migrations + SQL security tests in Docker Postgres
-npm run e2e                         # browser tests of live content and the admin, against a mock Supabase
+npm run e2e                         # browser tests: live content, admin sign-in, editing, contact form (mock Supabase)
 ```
 
 `npm run e2e` leaves a build pointed at the mock in `out/`; run `npm run build` afterwards if you want to preview.
@@ -82,6 +82,14 @@ Four themes share the same content: **Minimal**, **Field Notes**, **Cyber** and 
 1. Run all three migrations (the third adds the admin functions).
 2. Sign in at `/admin/login/`. The first time, you'll scan a QR code to set up your authenticator.
 3. Go to **Security** and add a second authenticator (a password manager or another phone). Supabase has no recovery codes in this setup, so the second one is how you get back in if you lose the first.
+
+In the admin you can:
+
+- **Posts and Work:** write in Markdown with a live preview, save drafts, publish, unpublish, archive and delete. Published changes are visible on the site immediately (no rebuild); the static pages catch up on the next deploy, or straight away if you set up the rebuild trigger. Ctrl/⌘ S saves. If the same item was saved from another tab since you opened it, the save is refused rather than overwriting it.
+- **Messages:** what people send through the contact form (live mode shows a form instead of only email links). Open to mark read, reply by email, archive, mark spam, delete. The form rate-limits to 3 messages an hour per address and silently drops bots.
+- **Overview** and **Security** as described above.
+
+Images aren't uploaded through the admin yet: put them in `public/media/` and reference `/media/name.png`.
 
 The database, not the page, decides access: owner data needs the account in `app.owner` **and** an MFA-verified session. The session is kept per browser tab (it never touches `localStorage`, which other `<you>.github.io` sites share) and ends after 30 minutes idle or when you close the tab.
 

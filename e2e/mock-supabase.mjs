@@ -52,6 +52,8 @@ const port = Number(process.env.PORT ?? 54321);
 let down = false;
 
 const post = (slug, title, body_md, at = new Date().toISOString()) => ({
+  id: randomUUID(),
+  created_at: at,
   slug,
   title,
   subtitle: null,
@@ -71,20 +73,99 @@ const db = {
   posts: [post("hello-db", "Hello from the database", "## Built version\n\nThis text was in the database at build time.", "2026-12-01T10:00:00+00:00")],
   projects: [],
   site_documents: [],
+  messages: [],
 };
 
-function filtered(table, query) {
-  let rows = db[table] ?? [];
+// ── PostgREST-ish table access with the same rules as the migrations ──
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const PUBLIC_READ = { posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const isOwnerReq = (req) => {
+  const s = bearer(req);
+  return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
+};
+function matches(query) {
+  const tests = [];
   for (const [k, v] of query) {
-    if (k === "select" || k === "order" || k === "limit") continue;
-    if (v.startsWith("eq.")) rows = rows.filter((r) => String(r[k]) === v.slice(3));
+    if (["select", "order", "limit", "columns", "on_conflict"].includes(k)) continue;
+    if (v.startsWith("eq.")) tests.push((r) => String(r[k]) === v.slice(3));
   }
+  return (r) => tests.every((t) => t(r));
+}
+function project(rows, query) {
   const cols = query.get("select");
-  if (cols && cols !== "*") {
-    const keep = cols.split(",");
-    rows = rows.map((r) => Object.fromEntries(keep.filter((c) => c in r).map((c) => [c, r[c]])));
+  if (!cols || cols === "*") return rows;
+  const keep = cols.split(",");
+  return rows.map((r) => Object.fromEntries(keep.filter((c) => c in r).map((c) => [c, r[c]])));
+}
+function ordered(rows, query) {
+  const o = query.get("order");
+  let out = [...rows];
+  if (o) {
+    const [col, dir] = o.split(".");
+    out.sort((a, b) => (String(a[col]) < String(b[col]) ? -1 : String(a[col]) > String(b[col]) ? 1 : 0) * (dir === "desc" ? -1 : 1));
   }
-  return rows;
+  const limit = Number(query.get("limit"));
+  return limit ? out.slice(0, limit) : out;
+}
+function checkRow(table, row, existingId) {
+  if ((table === "posts" || table === "projects") && "slug" in row) {
+    if (!SLUG.test(row.slug)) return { code: "23514", message: `new row for relation "${table}" violates check constraint` };
+    if (db[table].some((x) => x.slug === row.slug && x.id !== existingId)) return { code: "23505", message: "duplicate key value violates unique constraint" };
+  }
+  if (row.status === "published" && !row.published_at) return { code: "23514", message: "published rows need published_at" };
+  return null;
+}
+const count = (rows) => rows.reduce((acc, r) => ({ ...acc, [r.status]: (acc[r.status] ?? 0) + 1 }), {});
+const denied = (res) => send(res, 401, { code: "42501", message: "permission denied" });
+
+async function table(req, res, name, query) {
+  const rows = db[name];
+  if (!rows) return send(res, 404, { code: "42P01", message: `relation "${name}" does not exist` });
+  const owner = isOwnerReq(req);
+  const visible = (r) => owner || PUBLIC_READ[name](r);
+  if (req.method === "GET") return send(res, 200, project(ordered(rows.filter(visible).filter(matches(query)), query), query));
+  if (!owner) return denied(res);
+  const now = new Date().toISOString();
+  if (req.method === "POST") {
+    const body = await readBody(req);
+    const created = [];
+    for (const input of Array.isArray(body) ? body : [body]) {
+      const problem = checkRow(name, input);
+      if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
+      const row = { id: randomUUID(), created_at: now, updated_at: now, ...input };
+      rows.push(row);
+      created.push(row);
+    }
+    return send(res, 201, project(created, query));
+  }
+  const hit = rows.filter(matches(query));
+  if (req.method === "PATCH") {
+    const patch = await readBody(req);
+    for (const r of hit) {
+      const problem = checkRow(name, { ...r, ...patch }, r.id);
+      if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
+    }
+    for (const r of hit) Object.assign(r, patch, name === "messages" ? {} : { updated_at: new Date(Date.now() + 1).toISOString() });
+    return send(res, 200, project(hit, query));
+  }
+  if (req.method === "DELETE") {
+    db[name] = rows.filter((r) => !hit.includes(r));
+    return send(res, 200, project(hit, query));
+  }
+  return send(res, 405, { message: "method not allowed" });
+}
+
+async function submitMessage(req, res) {
+  const b = await readBody(req);
+  if (b.p_website) return send(res, 200, true); // honeypot: pretend success, store nothing
+  const email = String(b.p_email ?? "").trim().toLowerCase();
+  const body = String(b.p_body ?? "").trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || body.length < 20 || body.length > 5000)
+    return send(res, 400, { code: "23514", message: "violates check constraint" });
+  const recent = db.messages.filter((m) => m.email === email && Date.now() - Date.parse(m.created_at) < 3600_000).length;
+  if (recent >= 3) return send(res, 400, { code: "P0001", message: "Too many messages. Please try again later." });
+  db.messages.push({ id: randomUUID(), name: String(b.p_name).trim(), email, reason: b.p_reason, body, status: "new", created_at: new Date().toISOString() });
+  return send(res, 200, true);
 }
 
 let currentReq;
@@ -195,10 +276,10 @@ http
         return send(res, 200, { owner_account: ownerAccount, owner_configured: auth.ownerConfigured, aal: session.aal, is_owner: isOwner });
       if (!isOwner) return send(res, 403, { code: "42501", message: "owner with MFA required" });
       return send(res, 200, {
-        posts: { published: db.posts.length, draft: 1 },
-        projects: { published: 3 },
-        messages_new: 2,
-        messages_total: 5,
+        posts: count(db.posts),
+        projects: count(db.projects),
+        messages_new: db.messages.filter((m) => m.status === "new").length,
+        messages_total: db.messages.length,
         last_heartbeat: "2026-12-09T06:17:00+00:00",
         schema_version: 2,
         security_problems: [],
@@ -211,8 +292,9 @@ http
         modules: { documents: [], projects: db.projects.length > 0, posts: db.posts.length > 0 },
       });
     }
+    if (url.pathname === "/rest/v1/rpc/submit_message") return submitMessage(req, res);
     const m = /^\/rest\/v1\/([a-z_]+)$/.exec(url.pathname);
-    if (m && req.method === "GET") return send(res, 200, filtered(m[1], url.searchParams));
+    if (m) return table(req, res, m[1], url.searchParams);
     send(res, 404, { message: `mock: no route for ${req.method} ${url.pathname}` });
   })
   .listen(port, () => console.log(`mock supabase on http://localhost:${port}`));

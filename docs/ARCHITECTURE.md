@@ -407,7 +407,7 @@ Observed modules: public (home, about, work + case study, blog, updates, contact
 
 ## 10. Build order
 
-Status (2026-12-10): steps 1–3 done; keep-alive and rebuild trigger done; T2 client revalidation and the T3 404 resolver done; admin sign-in with TOTP MFA, overview and security pages done (session in sessionStorage, 30-min idle sign-out, owner checks in `admin_status()` / `admin_overview()`). Covered by `npm run e2e` against a mock Supabase. Next: content editing in the admin, then the PersonalOS modules, then the backup workflow.
+Status (2026-12-10): steps 1–3 done; keep-alive and rebuild trigger done; T2 client revalidation and the T3 404 resolver done; admin sign-in with TOTP MFA, overview and security pages done (session in sessionStorage, 30-min idle sign-out, owner checks in `admin_status()` / `admin_overview()`). Covered by `npm run e2e` against a mock Supabase. Admin content editing done: posts and projects (draft/publish/archive/delete, markdown preview through the sanitising pipeline, optimistic-concurrency saves on `updated_at`), messages inbox, and the live contact form via `submit_message()`. Next: the PersonalOS modules, then the backup workflow, then image uploads (Storage) and editing the site documents (home/about/now/uses) in the admin.
 
 1. Scaffold Next.js export + design tokens + typography presets + layout grid.
 2. `content/` local adapter + zod schemas for all modules → **ship static site** (fully usable).

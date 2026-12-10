@@ -123,3 +123,26 @@ export function resolverScript(): string {
   const pattern = "^\\/(blog|work)\\/[a-z0-9]+(?:-[a-z0-9]+)*\\/?$";
   return `(function(){try{var b=${JSON.stringify(basePath)},p=location.pathname;if(b&&p.indexOf(b)===0)p=p.slice(b.length);if(new RegExp(${JSON.stringify(pattern)}).test(p)&&!(Number(sessionStorage.getItem("live:down-until")||0)>Date.now()))document.documentElement.dataset.resolving="1";}catch(e){}})();`;
 }
+
+export type ContactInput = { name: string; email: string; reason: string; body: string; website: string };
+
+/**
+ * Sends a contact message through submit_message() (validates, rate-limits,
+ * honeypot). Unlike page reads, this ignores the circuit breaker: the visitor
+ * pressed Send and deserves a real attempt. Throws with a readable message.
+ */
+export async function submitMessage(m: ContactInput): Promise<void> {
+  if (!ENV) throw new Error("Messages aren’t set up on this site.");
+  const { db } = await timeout(load(), 8000);
+  const { error } = await timeout(
+    Promise.resolve(
+      db.rpc("submit_message", { p_name: m.name, p_email: m.email, p_reason: m.reason, p_body: m.body, p_website: m.website || null }),
+    ),
+    10000,
+  );
+  if (error) {
+    if (error.code === "P0001") throw new Error(error.message); // our own friendly rate-limit text
+    if (error.code === "23514") throw new Error("Something in the form isn’t valid. Check your email address and message length.");
+    throw new Error("The message couldn’t be sent.");
+  }
+}

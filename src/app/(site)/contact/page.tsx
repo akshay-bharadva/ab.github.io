@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ContactForm } from "@/components/contact-form";
 import { CopyEmail } from "@/components/copy-email";
 import { Container } from "@/components/site-chrome";
 import { AvailabilityPill, PageHeader } from "@/components/ui";
@@ -18,10 +19,10 @@ const REASONS = [
 
 export default async function ContactPage() {
   const site = await getRepo().site();
-  // Static mode: email-first. The Supabase-backed form replaces the reason links in live mode.
+  // Static mode: email-first reason links. Live mode: a form that lands in the admin inbox.
   return (
     <Container>
-      <PageHeader eyebrow="Contact" title="Let's talk" lead="The fastest way to reach me is email. I reply within two working days." />
+      <PageHeader eyebrow="Contact" title="Let's talk" lead="Email me or send a message here. I reply within two working days." />
       <div className="grid gap-12 pb-8 md:grid-cols-[1fr_1fr]">
         <section className="space-y-8">
           <AvailabilityPill availability={site.availability} />
@@ -57,25 +58,32 @@ export default async function ContactPage() {
         </section>
 
         <section aria-labelledby="reason" className="card p-7">
-          <h2 id="reason" className="text-step-1">
-            What’s it about?
-          </h2>
-          <p className="mt-2 text-muted">Pick one to start an email with the subject filled in.</p>
-          <ul className="mt-6 grid gap-3">
-            {REASONS.map((r) => (
-              <li key={r.subject}>
-                <a
-                  href={`mailto:${site.email}?subject=${encodeURIComponent(`${r.subject}: `)}`}
-                  className="flex items-center justify-between rounded-lg border border-border bg-bg px-4 py-3 transition-colors hover:border-accent"
-                >
-                  {r.label}
-                  <span aria-hidden className="text-muted">
-                    →
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
+          <ContactForm
+            email={site.email}
+            fallback={
+              <>
+                <h2 id="reason" className="text-step-1">
+                  What’s it about?
+                </h2>
+                <p className="mt-2 text-muted">Pick one to start an email with the subject filled in.</p>
+                <ul className="mt-6 grid gap-3">
+                  {REASONS.map((r) => (
+                    <li key={r.subject}>
+                      <a
+                        href={`mailto:${site.email}?subject=${encodeURIComponent(`${r.subject}: `)}`}
+                        className="flex items-center justify-between rounded-lg border border-border bg-bg px-4 py-3 transition-colors hover:border-accent"
+                      >
+                        {r.label}
+                        <span aria-hidden className="text-muted">
+                          →
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            }
+          />
         </section>
       </div>
     </Container>

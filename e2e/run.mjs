@@ -9,6 +9,7 @@ import http from "node:http";
 import path from "node:path";
 import { adminSuite } from "./admin.mjs";
 import { launch } from "./cdp.mjs";
+import { contentSuite } from "./content.mjs";
 import { liveSuite } from "./live.mjs";
 
 const MOCK = 8787;
@@ -81,6 +82,10 @@ try {
   if (!only || only === "admin") {
     console.log("\n— admin sign-in and MFA —");
     await adminSuite(ctx);
+  }
+  if (!only || only === "content") {
+    console.log("\n— editing content and the inbox —");
+    await contentSuite(ctx);
   }
   const errors = ctx.browser.logs.filter((l) => l.startsWith("exception"));
   ctx.check("no uncaught exceptions", errors.length === 0, errors.join("; "));

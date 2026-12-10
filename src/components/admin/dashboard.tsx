@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { adminClient, friendlyAuthError } from "@/lib/admin/client";
 import { formatDate } from "@/lib/site-url";
 import { Button, ErrorText, Loading } from "./admin-ui";
-import { AdminNav, EnrollTotp, GateNotice, SignOutButton } from "./screens";
+import { Shell } from "./admin-shell";
+import { EnrollTotp, GateNotice, SignOutButton } from "./screens";
 import { useAdminGate } from "./use-admin-gate";
 
 type Overview = {
@@ -16,19 +17,6 @@ type Overview = {
   schema_version: number;
   security_problems: { object: string; problem: string }[];
 };
-
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="py-10">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <AdminNav />
-        <SignOutButton />
-      </div>
-      <h1 className="mt-10 text-step-3">{title}</h1>
-      <div className="mt-8">{children}</div>
-    </div>
-  );
-}
 
 function Stat({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
   return (
@@ -93,7 +81,7 @@ export function DashboardScreen() {
             />
           </div>
           <p className="mt-10 text-step--1 text-muted">
-            Editing content and the PersonalOS modules come next. Database schema v{data.schema_version}.
+            PersonalOS (tasks, notes, calendar, habits, money…) comes next. Database schema v{data.schema_version}.
           </p>
         </>
       )}

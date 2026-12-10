@@ -26,6 +26,19 @@ describe("renderMarkdown", () => {
   });
 });
 
+describe("renderMarkdown untrusted (database) content", () => {
+  it("strips script URLs from links and images", async () => {
+    const { html } = await renderMarkdown("[x](javascript:alert(1)) ![i](javascript:alert(2)) [d](data:text/html,hi)", { basePath: "", trusted: false });
+    expect(html).not.toMatch(/javascript:|data:text/);
+    expect(html).toContain(">x</a>");
+  });
+
+  it("drops raw HTML, including event handlers", async () => {
+    const { html } = await renderMarkdown('<img src=x onerror="alert(1)"><script>alert(2)</script>ok', { basePath: "", trusted: false });
+    expect(html).not.toMatch(/onerror|<script/);
+  });
+});
+
 describe("renderMarkdown code languages", () => {
   it("loads a language outside the preload list on first use", async () => {
     const { html } = await renderMarkdown("```python\ndef f():\n    return 1\n```", { basePath: "" });

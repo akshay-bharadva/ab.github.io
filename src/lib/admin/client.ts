@@ -43,6 +43,13 @@ export async function currentFacts(): Promise<AdminFacts> {
   if (!sessionData.session) return { configured: true, signedIn: false, verifiedFactors: 0 };
 
   const [status, factors] = await Promise.all([db.rpc("admin_status"), db.auth.mfa.listFactors()]);
+  // A stored session the server no longer accepts (signed out everywhere,
+  // deleted user, expired refresh): forget it and start at the login.
+  const rejected = (s: number | undefined) => s === 401 || s === 403;
+  if (rejected(status.status) || rejected(factors.error?.status)) {
+    await db.auth.signOut({ scope: "local" });
+    return { configured: true, signedIn: false, verifiedFactors: 0 };
+  }
   if (status.error) throw new Error(status.error.message);
   if (factors.error) throw new Error(factors.error.message);
   return {

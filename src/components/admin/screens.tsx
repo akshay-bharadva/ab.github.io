@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { adminClient, currentScreen, friendlyAuthError } from "@/lib/admin/client";
@@ -275,21 +274,5 @@ export function MfaSetupScreen() {
         <SignOutButton />
       </div>
     </Panel>
-  );
-}
-
-export function AdminNav() {
-  return (
-    <nav aria-label="Admin" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-step--1">
-      <Link href="/admin/" className="hover:text-accent">
-        Overview
-      </Link>
-      <Link href="/admin/security/" className="hover:text-accent">
-        Security
-      </Link>
-      <Link href="/" className="text-muted hover:text-text">
-        View site ↗
-      </Link>
-    </nav>
   );
 }

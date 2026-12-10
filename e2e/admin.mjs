@@ -103,5 +103,10 @@ export async function adminSuite(ctx) {
   await b.eval(`sessionStorage.clear()`);
   await signIn("owner@example.com");
   ctx.check("missing app.owner row is explained", Boolean(await b.waitFor(`document.body.textContent.includes('One setup step left')`)));
+  // The server forgets every session (e.g. "sign out everywhere" elsewhere):
+  // the stale one in this tab must lead back to the login, not to an error.
   await ctx.control("reset-auth");
+  await b.goto(`${ctx.base}/admin/`, 200);
+  ctx.check("a revoked session falls back to the login", Boolean(await at("/admin/login/")), await path());
+  ctx.check("…and is cleared from the tab", await b.eval(`!sessionStorage.getItem('admin-auth')`));
 }
