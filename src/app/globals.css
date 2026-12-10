@@ -1,12 +1,31 @@
 @import "tailwindcss";
 
-/* Dark mode follows [data-theme], set before paint by the inline theme script. */
+/* Dark mode follows [data-theme], set before paint by the inline appearance script. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* ── Design tokens (docs/ARCHITECTURE.md §7) ─────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   Tokens. Every theme ("skin") sets the same variables; components only use
+   the variables, so adding a theme never touches a component.
+   Selectors: [data-skin] picks the look, [data-theme] picks light/dark.
+   ══════════════════════════════════════════════════════════════════════════ */
 :root {
-  --accent-h: 255;
+  /* Type scale: fluid, ~1.25 for text rising to ~1.33 for display */
+  --step--1: clamp(0.83rem, 0.8rem + 0.15vw, 0.9rem);
+  --step-0: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  --step-1: clamp(1.25rem, 1.17rem + 0.4vw, 1.5rem);
+  --step-2: clamp(1.56rem, 1.4rem + 0.8vw, 2rem);
+  --step-3: clamp(1.95rem, 1.65rem + 1.5vw, 2.75rem);
+  --step-4: clamp(2.44rem, 1.9rem + 2.7vw, 4rem);
 
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --measure: 68ch;
+  --star: #e8e9ff;
+}
+
+/* ── Minimal ─────────────────────────────────────────────────────────────── */
+:root,
+[data-skin="minimal"] {
+  --accent-h: var(--user-accent-h, var(--site-accent-h, 255));
   --bg: oklch(0.99 0.003 95);
   --surface: oklch(0.97 0.004 95);
   --surface-2: oklch(0.945 0.005 95);
@@ -17,21 +36,24 @@
   --accent-soft: oklch(0.95 0.03 var(--accent-h));
   --accent-fg: oklch(0.99 0 0);
 
-  /* Fluid type scale, ~1.25 for text rising to ~1.33 for display */
-  --step--1: clamp(0.83rem, 0.8rem + 0.15vw, 0.9rem);
-  --step-0: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
-  --step-1: clamp(1.25rem, 1.17rem + 0.4vw, 1.5rem);
-  --step-2: clamp(1.56rem, 1.4rem + 0.8vw, 2rem);
-  --step-3: clamp(1.95rem, 1.65rem + 1.5vw, 2.75rem);
-  --step-4: clamp(2.44rem, 1.9rem + 2.7vw, 4rem);
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-code: var(--font-geist-mono);
+  --font-label: var(--font-geist-sans);
+  --display-weight: 600;
+  --display-tracking: -0.03em;
+  --label-transform: none;
+  --label-tracking: 0;
 
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --measure: 68ch;
-
+  --radius: 16px;
+  --radius-sm: 8px;
+  --card-bg: var(--surface);
+  --card-border: var(--border);
+  --card-shadow: none;
+  --card-blur: 0px;
   color-scheme: light;
 }
-
-[data-theme="dark"] {
+[data-skin="minimal"][data-theme="dark"] {
   --bg: oklch(0.16 0.006 260);
   --surface: oklch(0.2 0.007 260);
   --surface-2: oklch(0.24 0.008 260);
@@ -41,6 +63,113 @@
   --accent: oklch(0.74 0.13 var(--accent-h));
   --accent-soft: oklch(0.26 0.04 var(--accent-h));
   --accent-fg: oklch(0.16 0.006 260);
+  color-scheme: dark;
+}
+
+/* ── Field Notes: lab notebook, paper + ink + signal ────────────────────── */
+[data-skin="field"] {
+  --accent-h: var(--user-accent-h, 38);
+  --bg: oklch(0.955 0.012 90);
+  --surface: oklch(0.975 0.01 90);
+  --surface-2: oklch(0.925 0.014 90);
+  --border: oklch(0.8 0.015 150);
+  --text: oklch(0.27 0.02 170);
+  --text-muted: oklch(0.45 0.018 165);
+  --accent: oklch(0.62 0.17 var(--accent-h));
+  --accent-soft: oklch(0.92 0.04 var(--accent-h));
+  --accent-fg: oklch(0.98 0.01 90);
+
+  --font-body: var(--font-dm-sans);
+  --font-display: var(--font-instrument-serif);
+  --font-code: var(--font-plex-mono);
+  --font-label: var(--font-plex-mono);
+  --display-weight: 400;
+  --display-tracking: -0.01em;
+  --label-transform: uppercase;
+  --label-tracking: 0.08em;
+
+  --radius: 4px;
+  --radius-sm: 3px;
+  --card-bg: var(--surface);
+  --card-border: var(--text);
+  --card-shadow: 4px 4px 0 0 var(--text);
+  --card-blur: 0px;
+  color-scheme: light;
+}
+[data-skin="field"][data-theme="dark"] {
+  --bg: oklch(0.21 0.015 170);
+  --surface: oklch(0.25 0.016 170);
+  --surface-2: oklch(0.29 0.017 170);
+  --border: oklch(0.4 0.02 165);
+  --text: oklch(0.93 0.015 90);
+  --text-muted: oklch(0.74 0.015 120);
+  --accent: oklch(0.72 0.15 var(--accent-h));
+  --accent-soft: oklch(0.3 0.05 var(--accent-h));
+  --accent-fg: oklch(0.2 0.015 170);
+  --card-shadow: 4px 4px 0 0 var(--accent);
+  color-scheme: dark;
+}
+
+/* ── Cyber: terminal, dark only ──────────────────────────────────────────── */
+[data-skin="cyber"] {
+  --accent-h: var(--user-accent-h, 152);
+  --bg: oklch(0.13 0.02 160);
+  --surface: oklch(0.16 0.025 160);
+  --surface-2: oklch(0.2 0.03 160);
+  --border: oklch(0.34 0.06 160);
+  --text: oklch(0.92 0.06 155);
+  --text-muted: oklch(0.7 0.06 160);
+  --accent: oklch(0.86 0.21 var(--accent-h));
+  --accent-soft: oklch(0.25 0.07 var(--accent-h));
+  --accent-fg: oklch(0.13 0.02 160);
+
+  --font-body: var(--font-jetbrains-mono);
+  --font-display: var(--font-jetbrains-mono);
+  --font-code: var(--font-jetbrains-mono);
+  --font-label: var(--font-jetbrains-mono);
+  --display-weight: 700;
+  --display-tracking: -0.04em;
+  --label-transform: uppercase;
+  --label-tracking: 0.12em;
+
+  --radius: 2px;
+  --radius-sm: 2px;
+  --card-bg: color-mix(in oklch, var(--surface) 85%, transparent);
+  --card-border: var(--border);
+  --card-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 15%, transparent), 0 0 24px -8px color-mix(in oklch, var(--accent) 45%, transparent);
+  --card-blur: 2px;
+  color-scheme: dark;
+}
+
+/* ── Aurora: glass over a 3D starfield, dark only ────────────────────────── */
+[data-skin="aurora"] {
+  --accent-h: var(--user-accent-h, 290);
+  --bg: oklch(0.15 0.04 275);
+  --surface: oklch(0.22 0.04 275 / 0.55);
+  --surface-2: oklch(0.3 0.05 275 / 0.6);
+  --border: oklch(0.85 0.03 275 / 0.14);
+  --text: oklch(0.95 0.015 275);
+  --text-muted: oklch(0.76 0.03 275);
+  --accent: oklch(0.76 0.16 var(--accent-h));
+  --accent-soft: oklch(0.32 0.08 var(--accent-h) / 0.6);
+  --accent-fg: oklch(0.15 0.04 275);
+  --star: oklch(0.95 0.03 275);
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-space-grotesk);
+  --font-code: var(--font-jetbrains-mono);
+  --font-label: var(--font-jetbrains-mono);
+  --display-weight: 600;
+  --display-tracking: -0.035em;
+  --label-transform: uppercase;
+  --label-tracking: 0.14em;
+
+  --radius: 20px;
+  --radius-sm: 10px;
+  --card-bg: oklch(0.24 0.045 275 / 0.42);
+  --card-border: oklch(0.9 0.03 275 / 0.14);
+  --card-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08), 0 20px 50px -20px oklch(0 0 0 / 0.6);
+  --card-blur: 18px;
   color-scheme: dark;
 }
 
@@ -55,8 +184,8 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-fg: var(--accent-fg);
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, "SFMono-Regular", monospace;
 
   --text-step--1: var(--step--1);
   --text-step-0: var(--step-0);
@@ -81,11 +210,13 @@
     font-family: var(--font-sans);
     font-size: var(--step-0);
     line-height: 1.65;
+    transition: background-color 300ms var(--ease), color 300ms var(--ease);
   }
   h1, h2, h3, h4 {
-    line-height: 1.15;
-    letter-spacing: -0.02em;
-    font-weight: 600;
+    font-family: var(--font-display), var(--font-sans);
+    font-weight: var(--display-weight);
+    line-height: 1.12;
+    letter-spacing: var(--display-tracking);
     text-wrap: balance;
   }
   p, li {
@@ -100,15 +231,24 @@
     border-radius: 4px;
   }
   @media (prefers-reduced-motion: no-preference) {
-    html {
+    html[data-motion="full"] {
       scroll-behavior: smooth;
     }
   }
 }
 
-/* ── Utilities ───────────────────────────────────────────────────────────── */
+/* ── Component hooks (themes restyle these) ──────────────────────────────── */
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+@utility eyebrow {
+  font-family: var(--font-label), var(--font-sans);
+  font-size: var(--step--1);
+  font-weight: 500;
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
 }
 
 @utility link {
@@ -122,6 +262,169 @@
     text-decoration-color: var(--accent);
     text-underline-offset: 0.28em;
   }
+}
+
+/* Cards: one class, every theme. Tilt variables come from the effects host. */
+@utility card {
+  position: relative;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  backdrop-filter: blur(var(--card-blur));
+  -webkit-backdrop-filter: blur(var(--card-blur));
+  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 220ms var(--ease), border-color 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+
+/* Pointer-follow light on tilt cards (Aurora, Cyber). */
+[data-skin="aurora"] .card[data-tilt]::before,
+[data-skin="cyber"] .card[data-tilt]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 250ms var(--ease);
+  background: radial-gradient(420px circle at var(--glow-x, 50%) var(--glow-y, 50%), color-mix(in oklch, var(--accent) 16%, transparent), transparent 60%);
+}
+[data-skin="aurora"] .card[data-tilt]:hover::before,
+[data-skin="cyber"] .card[data-tilt]:hover::before {
+  opacity: 1;
+}
+[data-skin="field"] .card[data-tilt]:hover {
+  --card-shadow: 7px 7px 0 0 var(--accent);
+}
+
+/* Theme-specific type details */
+[data-skin="field"] h1 { font-size: calc(var(--step-4) * 1.12); line-height: 1; }
+[data-skin="field"] h1 em, [data-skin="field"] h2 em { font-style: italic; }
+[data-skin="cyber"] h1::after {
+  content: "_";
+  color: var(--accent);
+  margin-left: 0.1em;
+  animation: caret 1.1s steps(1) infinite;
+}
+[data-skin="cyber"] h1,
+[data-skin="cyber"] h2 {
+  text-shadow: 0 0 18px color-mix(in oklch, var(--accent) 35%, transparent);
+}
+[data-skin="aurora"] h1 em {
+  /* background-image, never the shorthand: the build adds a colour-fallback
+     rule, and a shorthand there would reset background-clip back to the box. */
+  background-image: linear-gradient(100deg, var(--accent), oklch(0.82 0.13 200), var(--accent));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 6s linear infinite;
+}
+
+/* ── Backgrounds (decorative, fixed, behind everything) ─────────────────── */
+.skin-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -20;
+  pointer-events: none;
+}
+[data-skin="field"] .skin-bg {
+  background-image:
+    linear-gradient(color-mix(in oklch, var(--text) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--text) 7%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 40%, transparent 85%);
+}
+[data-skin="cyber"] .skin-bg {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 2px, oklch(0 0 0 / 0.22) 2px 3px),
+    linear-gradient(color-mix(in oklch, var(--accent) 6%, transparent) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, color-mix(in oklch, var(--accent) 6%, transparent) 1px, transparent 1px) 0 0 / 40px 40px,
+    radial-gradient(ellipse at 50% -10%, color-mix(in oklch, var(--accent) 14%, transparent), transparent 60%);
+}
+[data-skin="aurora"] .skin-bg {
+  background:
+    radial-gradient(40% 50% at 15% 10%, oklch(0.55 0.2 var(--accent-h) / 0.35), transparent 70%),
+    radial-gradient(35% 45% at 85% 20%, oklch(0.6 0.15 200 / 0.28), transparent 70%),
+    radial-gradient(50% 40% at 50% 100%, oklch(0.5 0.18 330 / 0.25), transparent 70%);
+  background-size: 140% 140%;
+  animation: aurora 24s ease-in-out infinite alternate;
+}
+
+/* ── Scroll-driven effects (CSS only; visible by default, animated where supported) ── */
+.scroll-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 2px;
+  z-index: 60;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+  display: none;
+}
+
+@supports (animation-timeline: view()) {
+  html[data-motion="full"] .scroll-progress {
+    display: block;
+    animation: grow-x linear both;
+    animation-timeline: scroll(root block);
+  }
+  /* Reveal: content fades/rises in as it enters the viewport. */
+  html[data-motion="full"] .reveal {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+  /* Parallax: hero layers drift at different speeds as you scroll past. */
+  html[data-motion="full"] .parallax-slow {
+    animation: drift-slow linear both;
+    animation-timeline: view();
+    animation-range: exit 0% exit 100%;
+  }
+  html[data-motion="full"] .parallax-fast {
+    animation: drift-fast linear both;
+    animation-timeline: view();
+    animation-range: exit 0% exit 100%;
+  }
+}
+
+@keyframes grow-x { to { transform: scaleX(1); } }
+@keyframes reveal {
+  from { opacity: 0; translate: 0 24px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes drift-slow { to { translate: 0 -60px; opacity: 0.4; } }
+@keyframes drift-fast { to { translate: 0 -140px; opacity: 0; } }
+@keyframes caret { 50% { opacity: 0; } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes aurora {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 60%; }
+}
+
+/* Reduced motion: from the OS or the theme panel. Everything static. */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Theme panel slides in from the right. */
+.theme-sheet[open] {
+  animation: sheet-in 260ms var(--ease);
+}
+@keyframes sheet-in {
+  from { translate: 100% 0; }
+  to { translate: 0 0; }
 }
 
 /* ── Prose (rendered markdown) ───────────────────────────────────────────── */
@@ -171,7 +474,7 @@
 .prose strong { font-weight: 600; }
 .prose hr { border-color: var(--border); margin-block: 2.5em; }
 .prose img {
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
 }
 .prose table {
@@ -201,7 +504,7 @@
   font-size: 0.86em;
   line-height: 1.6;
   padding: 1em 1.2em;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   overflow-x: auto;
   background-color: var(--shiki-light-bg);
@@ -218,22 +521,16 @@
   color: var(--shiki-dark);
 }
 
-/* ── Motion ──────────────────────────────────────────────────────────────── */
+/* ── Page transitions ────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
 
 /* ── Print (resume, case studies) ────────────────────────────────────────── */
 @media print {
-  header, footer, .no-print { display: none !important; }
+  header, footer, .no-print, .skin-bg, canvas { display: none !important; }
   html { background: #fff; color: #000; }
   .prose a::after { content: " (" attr(href) ")"; font-size: 0.85em; }
 }

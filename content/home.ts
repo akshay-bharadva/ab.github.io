@@ -16,4 +16,6 @@ export const home = {
   // Slugs of files in content/projects. Up to three.
   featuredProjects: ["design-system-migration", "checkout-performance"],
   writingCount: 4,
+  // The "pick a look" section that lets visitors switch themes.
+  themeShowcase: true,
 };

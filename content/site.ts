@@ -18,7 +18,11 @@ export const site = {
     description: "Senior software engineer. Case studies, writing and notes on building products.",
   },
   theme: {
-    // OKLCH hue of the one accent colour. Try 255 (graphite blue), 45 (ember) or 150 (moss).
+    // The look visitors see first: "minimal", "field", "cyber" or "aurora".
+    defaultSkin: "minimal",
+    // Visitors can switch themes from the appearance panel. Set false to lock yours.
+    allowVisitorSwitch: true,
+    // Accent hue for the Minimal theme. Try 255 (blue), 45 (ember) or 150 (moss).
     accentHue: 255,
   },
   socials: [

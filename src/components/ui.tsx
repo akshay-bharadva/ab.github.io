@@ -6,8 +6,10 @@ import { formatDate } from "@/lib/site-url";
 export function PageHeader({ eyebrow, title, lead }: { eyebrow?: string; title: string; lead?: string }) {
   return (
     <div className="pb-10 pt-14 sm:pt-20">
-      {eyebrow && <p className="mb-3 text-step--1 font-medium text-accent">{eyebrow}</p>}
-      <h1 className="text-step-3">{title}</h1>
+      {eyebrow && <p className="eyebrow mb-3 !text-accent">{eyebrow}</p>}
+      <h1 className="text-step-3" data-scramble>
+        {title}
+      </h1>
       {lead && <p className="mt-4 max-w-[60ch] text-step-1 leading-snug text-muted">{lead}</p>}
     </div>
   );
@@ -28,7 +30,7 @@ export function SectionHeading({ title, href, linkLabel }: { title: string; href
 
 export function Tag({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-[0.78rem] text-muted">
+    <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-border px-2.5 py-0.5 font-mono text-[0.74rem] text-muted">
       {children}
     </span>
   );
@@ -43,7 +45,7 @@ const AVAILABILITY: Record<Site["availability"]["status"], { label: string; dot:
 export function AvailabilityPill({ availability }: { availability: Site["availability"] }) {
   const a = AVAILABILITY[availability.status];
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-step--1 text-muted">
+    <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-step--1 text-muted backdrop-blur">
       <span className="relative flex size-2">
         {availability.status === "open" && (
           <span className={`absolute inline-flex size-full animate-ping rounded-full opacity-60 ${a.dot}`} />
@@ -90,9 +92,10 @@ export function ProjectCard({ project, large = false }: { project: ProjectSummar
   return (
     <Link
       href={`/work/${project.slug}`}
-      className="group block rounded-2xl border border-border bg-surface p-6 transition-[border-color,transform] duration-200 ease-out-soft hover:-translate-y-0.5 hover:border-muted/50 sm:p-7"
+      data-tilt
+      className="card reveal group block p-6 hover:border-muted/50 sm:p-7"
     >
-      <div className="flex items-center justify-between gap-4 text-step--1 text-muted">
+      <div className="eyebrow flex items-center justify-between gap-4">
         <span>{projectKindLabel(project.kind)}</span>
         <span className="tabular">{year}</span>
       </div>
@@ -143,7 +146,7 @@ export function TableOfContents({ headings }: { headings: Heading[] }) {
   if (headings.length < 2) return null;
   return (
     <nav aria-label="On this page" className="text-step--1">
-      <p className="mb-3 font-medium">On this page</p>
+      <p className="eyebrow mb-3">On this page</p>
       <ul className="space-y-2 border-l border-border">
         {headings.map((h) => (
           <li key={h.id} className={h.depth === 3 ? "pl-7" : "pl-4"}>

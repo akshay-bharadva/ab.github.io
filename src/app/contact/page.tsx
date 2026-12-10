@@ -56,7 +56,7 @@ export default async function ContactPage() {
           )}
         </section>
 
-        <section aria-labelledby="reason" className="rounded-2xl border border-border bg-surface p-7">
+        <section aria-labelledby="reason" className="card p-7">
           <h2 id="reason" className="text-step-1">
             What’s it about?
           </h2>

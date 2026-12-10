@@ -60,7 +60,7 @@ export default async function PostPage({ params }: PageProps<"/blog/[slug]">) {
           <Link href="/blog" className="text-step--1 text-muted hover:text-text">
             <span aria-hidden>←</span> Writing
           </Link>
-          <h1 className="mt-8 max-w-[24ch] text-step-3">{post.title}</h1>
+          <h1 className="mt-8 max-w-[24ch] text-step-3" data-scramble>{post.title}</h1>
           {post.subtitle && <p className="mt-4 max-w-[60ch] text-step-1 text-muted">{post.subtitle}</p>}
           <p className="tabular mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-step--1 text-muted">
             <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>

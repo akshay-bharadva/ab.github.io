@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Site } from "@/lib/content/schemas";
 import { NavLinks } from "./nav-links";
-import { ThemeToggle } from "./theme";
+import { ThemePanel } from "./theme";
 import { SocialIcon } from "./social-icon";
 
 export function Container({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -10,10 +10,10 @@ export function Container({ children, className = "" }: { children: React.ReactN
 
 export function SiteHeader({ site }: { site: Site }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-transparent bg-bg/80 backdrop-blur-md supports-[backdrop-filter]:bg-bg/70">
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-bg/75 backdrop-blur-md">
       <Container className="flex h-16 items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label={`${site.name}, home`}>
-          <span className="grid size-8 place-items-center rounded-md bg-text text-[0.7rem] font-bold text-bg">
+          <span className="grid size-8 place-items-center rounded-[var(--radius-sm)] bg-text font-mono text-[0.7rem] font-bold text-bg">
             {site.shortName}
           </span>
           <span className="hidden sm:inline">{site.name}</span>
@@ -36,7 +36,7 @@ export function SiteHeader({ site }: { site: Site }) {
                 <SocialIcon platform={s.platform} />
               </a>
             ))}
-          <ThemeToggle />
+          <ThemePanel />
         </div>
       </Container>
     </header>

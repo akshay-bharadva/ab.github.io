@@ -138,7 +138,7 @@ export default async function AboutPage() {
           </h2>
           <div className="grid gap-8 md:grid-cols-2">
             {about.testimonials.map((t) => (
-              <figure key={t.author} className="rounded-2xl border border-border bg-surface p-7">
+              <figure key={t.author} className="card reveal p-7" data-tilt>
                 <blockquote className="text-step-1 leading-snug">“{t.quote}”</blockquote>
                 <figcaption className="mt-5 text-step--1 text-muted">
                   <span className="font-medium text-text">{t.author}</span> · {t.authorTitle}

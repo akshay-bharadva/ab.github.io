@@ -48,8 +48,8 @@ export default async function ProjectPage({ params }: PageProps<"/work/[slug]">)
           <Link href="/work" className="text-step--1 text-muted hover:text-text">
             <span aria-hidden>←</span> Work
           </Link>
-          <p className="mt-8 text-step--1 font-medium text-accent">{projectKindLabel(project.kind)}</p>
-          <h1 className="mt-3 max-w-[22ch] text-step-3">{project.title}</h1>
+          <p className="eyebrow mt-8 !text-accent">{projectKindLabel(project.kind)}</p>
+          <h1 className="mt-3 max-w-[22ch] text-step-3" data-scramble>{project.title}</h1>
           <p className="mt-5 max-w-[60ch] text-step-1 leading-snug text-muted">{project.summary}</p>
 
           <dl className="mt-10 grid grid-cols-2 gap-6 border-y border-border py-6 sm:grid-cols-4">
@@ -64,7 +64,7 @@ export default async function ProjectPage({ params }: PageProps<"/work/[slug]">)
           {project.metrics.length > 0 && (
             <dl className="mt-6 grid gap-4 sm:grid-cols-3">
               {project.metrics.map((m) => (
-                <div key={m.label} className="rounded-xl border border-border bg-surface p-5">
+                <div key={m.label} className="card p-5" data-tilt>
                   <dd className="tabular text-step-2 font-semibold tracking-tight">{m.value}</dd>
                   <dt className="mt-1 text-step--1 text-muted">{m.label}</dt>
                 </div>

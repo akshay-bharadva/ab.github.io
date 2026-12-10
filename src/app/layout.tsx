@@ -1,13 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { DM_Sans, Geist, Geist_Mono, IBM_Plex_Mono, Instrument_Serif, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Effects } from "@/components/effects";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { themeScript } from "@/components/theme";
+import { buildAppearanceScript, type SiteAppearance } from "@/lib/appearance";
 import { getRepo } from "@/lib/content";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
+// Every theme's fonts are declared, but a browser only downloads the files a
+// visible element actually uses, so a visitor on "Minimal" never fetches the
+// Cyber or Field Notes fonts. Only the default theme's fonts are preloaded.
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const instrumentSerif = Instrument_Serif({ variable: "--font-instrument-serif", subsets: ["latin"], weight: "400", style: ["normal", "italic"], preload: false });
+const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"], preload: false });
+const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500", "600"], preload: false });
+const jetbrainsMono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["latin"], preload: false });
+const spaceGrotesk = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin"], preload: false });
+
+const fontVars = [geistSans, geistMono, instrumentSerif, dmSans, plexMono, jetbrainsMono, spaceGrotesk].map((f) => f.variable).join(" ");
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getRepo().site();
@@ -31,18 +42,29 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const site = await getRepo().site();
+  const appearance: SiteAppearance = {
+    defaultSkin: site.theme.defaultSkin,
+    allowVisitorSwitch: site.theme.allowVisitorSwitch,
+  };
+
   return (
     <html
       lang="en"
-      // The theme script sets data-theme before React hydrates.
+      // The appearance script sets data-skin/theme/motion before React hydrates.
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      style={{ ["--accent-h" as string]: String(site.theme.accentHue) }}
+      data-skin={appearance.defaultSkin}
+      data-motion="full"
+      data-site-appearance={JSON.stringify(appearance)}
+      className={`${fontVars} antialiased`}
+      style={{ ["--site-accent-h" as string]: String(site.theme.accentHue) }}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: buildAppearanceScript(appearance) }} />
       </head>
       <body className="flex min-h-dvh flex-col">
+        <div className="skin-bg" aria-hidden />
+        <div className="scroll-progress" aria-hidden />
+        <Effects />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-text focus:px-4 focus:py-2 focus:text-bg"

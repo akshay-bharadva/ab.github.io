@@ -42,7 +42,11 @@ export const siteSchema = z.object({
     description: z.string().max(200),
   }),
   theme: z.object({
-    // OKLCH hue for the single accent colour: 255 graphite-blue, 45 ember, 150 moss.
+    /** The look visitors get first. */
+    defaultSkin: z.enum(["minimal", "field", "cyber", "aurora"]).default("minimal"),
+    /** Let visitors pick another theme from the appearance panel. */
+    allowVisitorSwitch: z.boolean().default(true),
+    // OKLCH hue for the Minimal theme's accent: 255 graphite-blue, 45 ember, 150 moss.
     accentHue: z.number().min(0).max(360).default(255),
   }),
   socials: z.array(socialSchema),
@@ -72,6 +76,8 @@ export const homeSchema = z.object({
   proof: z.array(proofSchema).max(4),
   featuredProjects: z.array(slugSchema).max(3),
   writingCount: z.number().int().min(0).max(8).default(4),
+  /** Show the "pick a look" theme section on the home page. */
+  themeShowcase: z.boolean().default(true),
 });
 
 export const metricSchema = z.object({
