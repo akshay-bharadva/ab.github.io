@@ -1,0 +1,110 @@
+import type { Element, Root } from "hast";
+import rehypeShiki from "@shikijs/rehype";
+import rehypeAutolinkHeadings, { type Options as AutolinkOptions } from "rehype-autolink-headings";
+import rehypeSlug from "rehype-slug";
+import rehypeStringify from "rehype-stringify";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import { unified } from "unified";
+import type { VFile } from "vfile";
+import { visit } from "unist-util-visit";
+import type { Heading } from "./types";
+
+type Options = { basePath?: string };
+
+function textOf(node: Element): string {
+  let out = "";
+  visit(node, "text", (t) => {
+    out += t.value;
+  });
+  return out;
+}
+
+/** Collects h2/h3 for the table of contents, after rehype-slug has given them ids. */
+function collectHeadings() {
+  return (tree: Root, file: VFile) => {
+    const into: Heading[] = [];
+    file.data.headings = into;
+    visit(tree, "element", (node) => {
+      if ((node.tagName === "h2" || node.tagName === "h3") && typeof node.properties?.id === "string") {
+        into.push({ id: node.properties.id, text: textOf(node), depth: node.tagName === "h2" ? 2 : 3 });
+      }
+    });
+  };
+}
+
+/**
+ * Root-relative links and images in content ("/media/x.png") must carry the
+ * GitHub Pages base path; next/link does this for components, not for HTML.
+ * External links open safely in a new tab.
+ */
+function fixUrls() {
+  return (tree: Root, file: VFile) => {
+    const basePath = (file.data.basePath as string | undefined) ?? "";
+    visit(tree, "element", (node) => {
+      const p = node.properties ?? {};
+      for (const attr of ["src", "href"] as const) {
+        const v = p[attr];
+        if (typeof v === "string" && v.startsWith("/") && !v.startsWith("//") && basePath && !v.startsWith(basePath + "/")) {
+          p[attr] = basePath + v;
+        }
+      }
+      if (node.tagName === "a" && typeof p.href === "string" && /^https?:\/\//.test(p.href)) {
+        p.target = "_blank";
+        p.rel = ["noopener", "noreferrer"];
+      }
+      if (node.tagName === "img") {
+        p.loading = "lazy";
+        p.decoding = "async";
+      }
+    });
+  };
+}
+
+const autolink: AutolinkOptions = {
+  behavior: "append",
+  properties: { className: ["heading-anchor"], ariaHidden: "true", tabIndex: -1 },
+  content: { type: "text", value: "#" },
+};
+
+function buildProcessor() {
+  return unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkRehype)
+    .use(rehypeSlug)
+    // Before the anchors are appended, so "#" never lands in the TOC text.
+    .use(collectHeadings)
+    .use(rehypeAutolinkHeadings, autolink)
+    .use(fixUrls)
+    .use(rehypeShiki, {
+      themes: { light: "github-light", dark: "github-dark-dimmed" },
+      defaultColor: false,
+    })
+    .use(rehypeStringify)
+    .freeze();
+}
+
+// Built once and reused: creating the Shiki highlighter is the slow part.
+let processor: ReturnType<typeof buildProcessor> | undefined;
+
+function getProcessor() {
+  processor ??= buildProcessor();
+  return processor;
+}
+
+/**
+ * Markdown → HTML. Local content is trusted (it is in the repo). When the
+ * Supabase adapter lands, it will add rehype-sanitize before shiki, because
+ * database content must never be trusted as HTML.
+ */
+export async function renderMarkdown(source: string, { basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "" }: Options = {}) {
+  const file = await getProcessor().process({ value: source, data: { basePath } });
+  return { html: String(file), headings: (file.data.headings as Heading[]) ?? [] };
+}
+
+export function readingMinutes(source: string): number {
+  const words = source.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 230));
+}

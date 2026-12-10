@@ -1,0 +1,116 @@
+import Link from "next/link";
+import { Container } from "@/components/site-chrome";
+import { AvailabilityPill, Emphasis, PostList, ProjectCard, SectionHeading } from "@/components/ui";
+import { getRepo } from "@/lib/content";
+import { formatDate } from "@/lib/site-url";
+
+export default async function HomePage() {
+  const repo = getRepo();
+  const [site, home, projects, posts, now] = await Promise.all([
+    repo.site(),
+    repo.home(),
+    repo.projects(),
+    repo.posts(),
+    repo.now(),
+  ]);
+
+  const featured = home.featuredProjects
+    .map((slug) => projects.find((p) => p.slug === slug))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+  const writing = posts.slice(0, home.writingCount);
+  const latest = now.updates[0];
+
+  return (
+    <Container>
+      {/* Hero: who, what, proof and one action, all in the first viewport. */}
+      <section className="pb-16 pt-16 sm:pb-24 sm:pt-28">
+        <AvailabilityPill availability={site.availability} />
+        {home.hero.eyebrow && <p className="mt-8 text-step-0 font-medium text-muted">{home.hero.eyebrow}</p>}
+        <h1 className="mt-3 max-w-[18ch] text-step-4 leading-[1.05] tracking-[-0.035em]">
+          <Emphasis text={home.hero.headline} />
+        </h1>
+        <p className="mt-6 max-w-[58ch] text-step-1 leading-snug text-muted">{home.hero.sub}</p>
+        <div className="mt-9 flex flex-wrap items-center gap-3">
+          <Link
+            href={home.hero.primaryCta.href}
+            className="inline-flex h-11 items-center rounded-lg bg-text px-5 font-medium text-bg transition-opacity hover:opacity-85"
+          >
+            {home.hero.primaryCta.label}
+          </Link>
+          {home.hero.secondaryCta && (
+            <Link
+              href={home.hero.secondaryCta.href}
+              className="inline-flex h-11 items-center rounded-lg border border-border px-5 font-medium transition-colors hover:bg-surface-2"
+            >
+              {home.hero.secondaryCta.label}
+            </Link>
+          )}
+        </div>
+
+        {home.proof.length > 0 && (
+          <dl className="mt-16 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-border pt-8 sm:grid-cols-4">
+            {home.proof.map((p) => (
+              <div key={p.label}>
+                <dt className="sr-only">{p.label}</dt>
+                <dd className="tabular text-step-2 font-semibold tracking-tight">{p.value}</dd>
+                <dd className="mt-1 text-step--1 text-muted">{p.label}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+
+      {featured.length > 0 && (
+        <section className="py-12" aria-labelledby="featured-work">
+          <div id="featured-work">
+            <SectionHeading title="Selected work" href="/work" linkLabel="All work" />
+          </div>
+          <div className="grid gap-5">
+            {featured.map((p) => (
+              <ProjectCard key={p.slug} project={p} large />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="grid gap-16 py-12 lg:grid-cols-[1fr_20rem]">
+        {writing.length > 0 && (
+          <section aria-labelledby="writing">
+            <div id="writing">
+              <SectionHeading title="Writing" href="/blog" linkLabel="All posts" />
+            </div>
+            <PostList posts={writing} />
+          </section>
+        )}
+
+        {latest && (
+          <section aria-labelledby="now">
+            <div id="now">
+              <SectionHeading title="Now" href="/now" linkLabel="More" />
+            </div>
+            <div className="rounded-2xl border border-border bg-surface p-6">
+              <p className="text-muted">{now.intro}</p>
+              <p className="mt-5 border-t border-border pt-4 text-step--1">
+                <span className="text-muted">
+                  <time dateTime={latest.date}>{formatDate(latest.date)}</time> ·{" "}
+                </span>
+                {latest.body}
+              </p>
+            </div>
+          </section>
+        )}
+      </div>
+
+      <section className="my-16 rounded-2xl border border-border bg-surface px-6 py-12 text-center sm:px-12">
+        <h2 className="text-step-2">Have something in mind?</h2>
+        <p className="mx-auto mt-3 max-w-[48ch] text-muted">{site.bio.short}</p>
+        <Link
+          href="/contact"
+          className="mt-7 inline-flex h-11 items-center rounded-lg bg-accent px-5 font-medium text-accent-fg transition-opacity hover:opacity-90"
+        >
+          Get in touch
+        </Link>
+      </section>
+    </Container>
+  );
+}
