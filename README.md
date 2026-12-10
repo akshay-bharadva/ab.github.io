@@ -63,7 +63,9 @@ Four themes share the same content: **Minimal**, **Field Notes**, **Cyber** and 
    `insert into app.owner (id) values ('<that user's id>');`
    Turn off sign-ups: Authentication → Sign In / Providers → disable "Allow new users to sign up".
 4. Copy your content into the database:
-   `SUPABASE_URL=... SUPABASE_SECRET_KEY=sb_secret_... npm run seed:supabase` (add `--dry-run` first to preview).
+   put `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) and `SUPABASE_SECRET_KEY` in `.env`, then
+   `npm run supabase:seed -- --dry-run` to preview and `npm run supabase:seed` to write. (`seed:supabase` works too.)
+   It checks the migrations ran before writing, and is safe to re-run: rows are matched by slug.
 5. In the GitHub repo, **Settings → Secrets and variables → Actions**:
    - Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (public values)
    - Secret: `SUPABASE_SECRET_KEY` (used only by the keep-alive workflow)

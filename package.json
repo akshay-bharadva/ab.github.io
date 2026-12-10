@@ -13,7 +13,8 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "test:db": "node scripts/test-db.mjs",
     "seed:supabase": "tsx scripts/seed-supabase.mts",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs",
+    "supabase:seed": "tsx scripts/seed-supabase.mts"
   },
   "dependencies": {
     "@shikijs/rehype": "^4.6.1",
