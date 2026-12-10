@@ -1,0 +1,52 @@
+name: Supabase keep-alive
+
+# Supabase pauses free projects after ~7 days without database activity.
+# This writes a real row every 3 days, and stops GitHub from switching this
+# schedule off after 60 days without commits. Does nothing in static mode.
+# Design: docs/ARCHITECTURE.md §3.
+
+on:
+  schedule:
+    - cron: "17 6 */3 * *" # every 3 days; an odd minute dodges the top-of-hour queue
+  workflow_dispatch:
+
+permissions:
+  actions: write # needed to re-enable this workflow
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect mode
+        id: mode
+        env:
+          URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SECRET: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then
+            echo "::notice::Static mode (no Supabase URL or SUPABASE_SECRET_KEY): nothing to keep alive."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write heartbeat
+        if: steps.mode.outputs.enabled == 'true'
+        env:
+          URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SECRET: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          # New-style secret keys go in the apikey header only (they are not JWTs).
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /tmp/r -w '%{http_code}' -X POST "${URL%/}/rest/v1/rpc/keepalive" \
+              -H "apikey: $SECRET" -H "Content-Type: application/json" -d '{"p_source":"gha"}')
+            if [ "$code" = "200" ]; then echo "Heartbeat written at $(cat /tmp/r)"; exit 0; fi
+            echo "Attempt $attempt: HTTP $code"; sleep 20
+          done
+          echo "::error::Keep-alive failed (HTTP $code). Is the project paused? Restore it in the Supabase dashboard."
+          cat /tmp/r
+          exit 1 # a failed run makes GitHub email you
+
+      - name: Keep this schedule from being disabled
+        uses: gautamkrishnar/keepalive-workflow@v2

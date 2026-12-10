@@ -151,7 +151,8 @@ Token = fine-grained PAT scoped to this one repo, *Contents: write* only, stored
 
 ## 3. Keep-alive (summary; details in previous answer)
 
-- `keepalive.yml`: cron `17 6 */3 * *` → `rpc/keepalive` with **secret key** (INSERT + trim) → `gautamkrishnar/keepalive-workflow` (API mode) to survive GitHub's 60-day disable. Failed run = GitHub email.
+- `.github/workflows/keepalive.yml`: cron `17 6 */3 * *` → `rpc/keepalive` with the **secret key** (INSERT + trim) → `gautamkrishnar/keepalive-workflow` (API mode) to survive GitHub's 60-day disable. Failed run = GitHub email.
+- New-style keys (`sb_publishable_…`, `sb_secret_…`) are not JWTs: send them in the `apikey` header only, never as `Authorization: Bearer`.
 - Backup pinger on cron-job.org every 2 days (`source='external'`).
 - The workflow also fires `repository_dispatch` once a week → fresh build = more DB activity + fresh snapshot.
 - Skip all of it when the secrets aren't set (static mode), like foliokit's `Detect mode` step. Note: foliokit pings with the **anon** key; use a secret-key-only RPC so the public can't write.
@@ -405,6 +406,8 @@ Observed modules: public (home, about, work + case study, blog, updates, contact
 ---
 
 ## 10. Build order
+
+Status (2026-12-10): steps 1–3 done, plus the keep-alive workflow and rebuild trigger from step 5. Next: client revalidation (T2), the 404 resolver (T3), then admin auth + MFA.
 
 1. Scaffold Next.js export + design tokens + typography presets + layout grid.
 2. `content/` local adapter + zod schemas for all modules → **ship static site** (fully usable).

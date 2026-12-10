@@ -1,6 +1,7 @@
 import type { Element, Root } from "hast";
 import rehypeShiki from "@shikijs/rehype";
 import rehypeAutolinkHeadings, { type Options as AutolinkOptions } from "rehype-autolink-headings";
+import rehypeSanitize from "rehype-sanitize";
 import rehypeSlug from "rehype-slug";
 import rehypeStringify from "rehype-stringify";
 import remarkGfm from "remark-gfm";
@@ -11,7 +12,11 @@ import type { VFile } from "vfile";
 import { visit } from "unist-util-visit";
 import type { Heading } from "./types";
 
-type Options = { basePath?: string };
+type Options = {
+  basePath?: string;
+  /** false for database content: HTML is sanitized before anything else runs. */
+  trusted?: boolean;
+};
 
 function textOf(node: Element): string {
   let out = "";
@@ -68,11 +73,15 @@ const autolink: AutolinkOptions = {
   content: { type: "text", value: "#" },
 };
 
-function buildProcessor() {
+function buildProcessor(trusted: boolean) {
   return unified()
     .use(remarkParse)
     .use(remarkGfm)
+    // Raw HTML in markdown is dropped (allowDangerousHtml is off) in both modes.
     .use(remarkRehype)
+    // Untrusted content: strip anything outside GitHub's safe HTML subset.
+    // Ids, anchors and code highlighting are added after, by our own plugins.
+    .use(trusted ? [] : [rehypeSanitize])
     .use(rehypeSlug)
     // Before the anchors are appended, so "#" never lands in the TOC text.
     .use(collectHeadings)
@@ -86,21 +95,27 @@ function buildProcessor() {
     .freeze();
 }
 
-// Built once and reused: creating the Shiki highlighter is the slow part.
-let processor: ReturnType<typeof buildProcessor> | undefined;
+// Built once per mode and reused: creating the Shiki highlighter is the slow part.
+const processors = new Map<boolean, ReturnType<typeof buildProcessor>>();
 
-function getProcessor() {
-  processor ??= buildProcessor();
-  return processor;
+function getProcessor(trusted: boolean) {
+  let p = processors.get(trusted);
+  if (!p) {
+    p = buildProcessor(trusted);
+    processors.set(trusted, p);
+  }
+  return p;
 }
 
 /**
- * Markdown → HTML. Local content is trusted (it is in the repo). When the
- * Supabase adapter lands, it will add rehype-sanitize before shiki, because
- * database content must never be trusted as HTML.
+ * Markdown → HTML. Repo files are trusted; database content is not, so it is
+ * sanitized first (pass trusted: false).
  */
-export async function renderMarkdown(source: string, { basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "" }: Options = {}) {
-  const file = await getProcessor().process({ value: source, data: { basePath } });
+export async function renderMarkdown(
+  source: string,
+  { basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "", trusted = true }: Options = {},
+) {
+  const file = await getProcessor(trusted).process({ value: source, data: { basePath } });
   return { html: String(file), headings: (file.data.headings as Heading[]) ?? [] };
 }
 
