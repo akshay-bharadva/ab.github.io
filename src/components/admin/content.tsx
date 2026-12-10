@@ -1,8 +1,10 @@
 "use client";
 
+import { Archive, Bold, Code, Columns2, ExternalLink, FileText, Heading2, Italic, Link2, List, Plus, Quote, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ConflictError, deleteItem, getItem, listItems, saveItem, type Kind, type ListRow } from "@/lib/admin/content";
 import {
   emptyPost,
   emptyProject,
@@ -18,27 +20,18 @@ import {
   type ProjectForm,
   type Status,
 } from "@/lib/admin/content-forms";
-import { ConflictError, deleteItem, getItem, listItems, saveItem, type Kind, type ListRow } from "@/lib/admin/content";
+import { timeAgo } from "@/lib/admin/time";
 import { basePath, formatDate } from "@/lib/site-url";
-import { Shell } from "./admin-shell";
-import { Button, ErrorText, Loading } from "./admin-ui";
+import { PageTitle, Shell } from "./admin-shell";
+import { Button, buttonClass, Card, cx, EmptyState, Field, Input, inputClass, Loading, Notice, Select, Skeleton, Spinner, StatusBadge, Textarea, Toggle } from "./admin-ui";
 import { GateNotice } from "./screens";
+import { useToast } from "./toast";
 import { useAdminGate } from "./use-admin-gate";
 
 const LABEL: Record<Kind, { one: string; many: string; base: string; publicBase: string }> = {
   post: { one: "post", many: "Posts", base: "/admin/posts/", publicBase: "/blog/" },
   project: { one: "project", many: "Work", base: "/admin/work/", publicBase: "/work/" },
 };
-
-function StatusBadge({ status }: { status: string }) {
-  const tone =
-    status === "published"
-      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-      : status === "archived"
-        ? "border-border text-muted"
-        : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300";
-  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-step--1 capitalize ${tone}`}>{status}</span>;
-}
 
 // ── List ─────────────────────────────────────────────────────────────────────
 export function ContentList({ kind }: { kind: Kind }) {
@@ -55,121 +48,260 @@ export function ContentList({ kind }: { kind: Kind }) {
   }, [screen, kind]);
 
   const shown = useMemo(
-    () =>
-      (rows ?? []).filter(
-        (r) => (filter === "all" || r.status === filter) && (r.title + " " + r.slug).toLowerCase().includes(query.trim().toLowerCase()),
-      ),
+    () => (rows ?? []).filter((r) => (filter === "all" || r.status === filter) && `${r.title} ${r.slug}`.toLowerCase().includes(query.trim().toLowerCase())),
     [rows, filter, query],
   );
 
   if (screen !== "ready") return <GateNotice screen={screen} error={gateError} />;
   const count = (s: Status) => rows?.filter((r) => r.status === s).length ?? 0;
+  const newHref = `${l.base}edit/`;
 
   return (
-    <Shell
-      title={l.many}
-      actions={
-        <Link href={`${l.base}edit/`} className="inline-flex h-11 items-center rounded-[var(--radius-sm)] bg-text px-4 font-medium text-bg hover:opacity-90">
-          New {l.one}
-        </Link>
-      }
-    >
-      <ErrorText>{error}</ErrorText>
-      <div className="flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="Filter by status" className="inline-flex rounded-[var(--radius-sm)] border border-border p-0.5 text-step--1">
-          {(["all", "draft", "published", "archived"] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={filter === f}
-              onClick={() => setFilter(f)}
-              className="rounded-[calc(var(--radius-sm)-2px)] px-3 py-1.5 capitalize text-muted aria-pressed:bg-surface-2 aria-pressed:text-text"
-            >
-              {f === "all" ? `All ${rows?.length ?? 0}` : `${f} ${count(f)}`}
-            </button>
-          ))}
-        </div>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search titles"
-          aria-label="Search titles"
-          className="h-9 min-w-48 flex-1 rounded-[var(--radius-sm)] border border-border bg-surface px-3 text-step--1 sm:flex-none"
-        />
-      </div>
+    <Shell title={l.many}>
+      <PageTitle
+        description={rows ? `${count("published")} published · ${count("draft")} ${count("draft") === 1 ? "draft" : "drafts"}` : " "}
+        actions={
+          <Link href={newHref} className={buttonClass("primary")}>
+            <Plus className="size-3.5" /> New {l.one}
+          </Link>
+        }
+      >
+        {l.many}
+      </PageTitle>
+      <Notice tone="bad">{error}</Notice>
 
-      {!rows && !error && <Loading label="Loading…" />}
-      {rows && rows.length === 0 && (
-        <div className="mt-8 rounded-[var(--radius-md)] border border-dashed border-border p-10 text-center">
-          <p className="font-medium">No {l.one}s in the database yet.</p>
-          <p className="mt-1 text-step--1 text-muted">
-            The site shows your <code>content/</code> files until there are some. Run <code>npm run seed:supabase</code> to copy them in, or write a new one.
-          </p>
-        </div>
-      )}
-      {rows && rows.length > 0 && (
-        <table className="mt-6 w-full border-collapse text-left">
-          <thead className="text-step--1 text-muted">
-            <tr className="border-b border-border">
-              <th className="py-2 font-normal">Title</th>
-              <th className="py-2 font-normal">Status</th>
-              <th className="hidden py-2 font-normal sm:table-cell">Published</th>
-              <th className="hidden py-2 font-normal md:table-cell">Edited</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r) => (
-              <tr key={r.id} className="border-b border-border">
-                <td className="py-3 pr-4">
-                  <Link href={`${l.base}edit/?id=${r.id}`} className="font-medium hover:text-accent">
-                    {r.title}
-                  </Link>
-                  <span className="block text-step--1 text-muted">/{r.slug}</span>
-                </td>
-                <td className="py-3 pr-4">
-                  <StatusBadge status={r.status} />
-                </td>
-                <td className="tabular hidden py-3 pr-4 text-step--1 text-muted sm:table-cell">{r.published_at ? formatDate(r.published_at.slice(0, 10)) : "—"}</td>
-                <td className="tabular hidden py-3 text-step--1 text-muted md:table-cell">{formatDate(r.updated_at.slice(0, 10))}</td>
-              </tr>
+      <Card padded={false}>
+        <div className="flex flex-wrap items-center gap-2 border-b border-a-line p-2">
+          <div role="group" aria-label="Filter by status" className="flex rounded-md bg-a-sunken p-0.5 text-[12.5px]">
+            {(["all", "draft", "published", "archived"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+                className="flex h-7 items-center gap-1.5 rounded px-2.5 text-a-muted transition-colors hover:text-a-text aria-pressed:bg-a-panel aria-pressed:text-a-text aria-pressed:shadow-sm"
+              >
+                {f === "all" ? "All" : f[0].toUpperCase() + f.slice(1)}
+                <span className="text-a-faint tabular-nums">{f === "all" ? (rows?.length ?? 0) : count(f)}</span>
+              </button>
             ))}
-            {shown.length === 0 && (
-              <tr>
-                <td colSpan={4} className="py-8 text-center text-muted">
-                  Nothing matches.
-                </td>
+          </div>
+          <div className="relative ml-auto w-full sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" aria-hidden />
+            <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search titles" aria-label="Search titles" className="pl-8" />
+          </div>
+        </div>
+
+        {!rows && !error && (
+          <div className="space-y-3 p-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-6" />
+            ))}
+          </div>
+        )}
+        {rows && rows.length === 0 && (
+          <EmptyState
+            icon={<FileText className="size-5" />}
+            title={`No ${l.one}s in the database yet`}
+            action={
+              <Link href={newHref} className={buttonClass("secondary")}>
+                <Plus className="size-3.5" /> Write your first {l.one}
+              </Link>
+            }
+          >
+            The site shows your <code>content/</code> files until there are some. Run <code>npm run supabase:seed</code> to copy them in.
+          </EmptyState>
+        )}
+        {rows && rows.length > 0 && (
+          <table className="w-full border-collapse text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-a-line text-[12px] text-a-faint">
+                <th className="px-4 py-2 font-medium">Title</th>
+                <th className="w-28 px-2 py-2 font-medium">Status</th>
+                <th className="hidden w-32 px-2 py-2 font-medium sm:table-cell">Published</th>
+                <th className="hidden w-32 px-4 py-2 text-right font-medium md:table-cell">Edited</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      )}
+            </thead>
+            <tbody className="divide-y divide-a-line">
+              {shown.map((r) => (
+                <tr key={r.id} className="group relative transition-colors hover:bg-a-hover">
+                  <td className="px-4 py-2.5">
+                    <Link href={`${l.base}edit/?id=${r.id}`} className="font-medium after:absolute after:inset-0 group-hover:text-a-accent">
+                      {r.title}
+                    </Link>
+                    <span className="block text-[12px] text-a-faint">{l.publicBase + r.slug}</span>
+                  </td>
+                  <td className="px-2 py-2.5">
+                    <StatusBadge status={r.status} />
+                  </td>
+                  <td className="hidden px-2 py-2.5 text-a-muted tabular-nums sm:table-cell">{r.published_at ? formatDate(r.published_at.slice(0, 10)) : "—"}</td>
+                  <td className="hidden px-4 py-2.5 text-right text-a-muted tabular-nums md:table-cell">{timeAgo(r.updated_at)}</td>
+                </tr>
+              ))}
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-4 py-10 text-center text-a-muted">
+                    Nothing matches.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+      </Card>
     </Shell>
   );
 }
 
-// ── Form controls ────────────────────────────────────────────────────────────
-const inputCls =
-  "mt-1.5 block w-full rounded-[var(--radius-sm)] border bg-surface px-3 text-text outline-none transition-colors focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 aria-[invalid=true]:border-red-500";
+// ── Markdown editor ──────────────────────────────────────────────────────────
+type Mode = "write" | "split" | "preview";
 
-function Label({ id, label, hint, error, children }: { id: string; label: string; hint?: React.ReactNode; error?: string; children: React.ReactNode }) {
+function usePreview(source: string, enabled: boolean) {
+  const [html, setHtml] = useState("");
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      // Same pipeline and sanitising the public site uses for database content.
+      import("@/lib/content/markdown").then(({ renderMarkdown }) =>
+        renderMarkdown(source || "_Nothing written yet._", { basePath, trusted: false }).then((r) => !cancelled && setHtml(r.html)),
+      );
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [source, enabled]);
+  return html;
+}
+
+const TOOLS = [
+  { key: "heading", label: "Heading", icon: Heading2 },
+  { key: "bold", label: "Bold (Ctrl+B)", icon: Bold },
+  { key: "italic", label: "Italic (Ctrl+I)", icon: Italic },
+  { key: "link", label: "Link (Ctrl+K)", icon: Link2 },
+  { key: "code", label: "Code", icon: Code },
+  { key: "quote", label: "Quote", icon: Quote },
+  { key: "list", label: "List", icon: List },
+] as const;
+type ToolKey = (typeof TOOLS)[number]["key"];
+
+function BodyEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [mode, setMode] = useState<Mode>("write");
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const html = usePreview(value, mode !== "write");
+
+  /** Wrap the selection (or a placeholder) and keep it selected. */
+  const wrap = (before: string, after = before, placeholder = "text") => {
+    const el = ref.current;
+    if (!el) return;
+    const { selectionStart: s, selectionEnd: e } = el;
+    const picked = value.slice(s, e) || placeholder;
+    onChange(value.slice(0, s) + before + picked + after + value.slice(e));
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(s + before.length, s + before.length + picked.length);
+    });
+  };
+  /** Prefix every selected line (headings, lists, quotes). */
+  const prefix = (p: string) => {
+    const el = ref.current;
+    if (!el) return;
+    const s = value.lastIndexOf("\n", el.selectionStart - 1) + 1;
+    const e = el.selectionEnd;
+    onChange(value.slice(0, s) + value.slice(s, e).replace(/^/gm, p) + value.slice(e));
+    requestAnimationFrame(() => el.focus());
+  };
+  const apply = (tool: ToolKey) => {
+    if (tool === "heading") prefix("## ");
+    else if (tool === "bold") wrap("**");
+    else if (tool === "italic") wrap("_");
+    else if (tool === "link") wrap("[", "](https://)", "link text");
+    else if (tool === "code") wrap("`");
+    else if (tool === "quote") prefix("> ");
+    else prefix("- ");
+  };
+
+  const editor = (
+    <textarea
+      ref={ref}
+      aria-labelledby="body-label"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (!(e.metaKey || e.ctrlKey)) return;
+        const tool = ({ b: "bold", i: "italic", k: "link" } as const)[e.key.toLowerCase() as "b" | "i" | "k"];
+        if (!tool) return;
+        e.preventDefault();
+        e.stopPropagation(); // Ctrl+K here means "link", not the command menu
+        apply(tool);
+      }}
+      spellCheck
+      placeholder={"Start writing…\n\n## Headings, **bold**, `code`, lists and tables work like on GitHub."}
+      className="block min-h-[55vh] w-full resize-none bg-transparent font-mono text-[13.5px] leading-[1.75] text-a-text outline-none placeholder:text-a-faint [field-sizing:content]"
+    />
+  );
+  const preview = (
+    <div data-testid="preview" className="min-h-[55vh]">
+      {html ? <div className="prose max-w-none" dangerouslySetInnerHTML={{ __html: html }} /> : <Spinner label="Rendering…" />}
+    </div>
+  );
+
   return (
-    <div>
-      <label htmlFor={id} className="text-step--1 font-medium">
-        {label}
-      </label>
-      {children}
-      {error ? (
-        <p id={`${id}-error`} className="mt-1 text-step--1 text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      ) : (
-        hint && <p className="mt-1 text-step--1 text-muted">{hint}</p>
+    <div className="rounded-xl border border-a-line bg-a-panel shadow-a">
+      <div className="sticky top-12 z-10 flex items-center gap-1 rounded-t-xl border-b border-a-line bg-a-panel/95 px-2 py-1.5 backdrop-blur">
+        <span id="body-label" className="sr-only">
+          Body
+        </span>
+        <div className={cx("flex items-center gap-0.5", mode === "preview" && "invisible")}>
+          {TOOLS.map((t) => (
+            <button key={t.key} type="button" title={t.label} aria-label={t.label} onClick={() => apply(t.key)} className="flex size-7 items-center justify-center rounded text-a-muted hover:bg-a-hover hover:text-a-text">
+              <t.icon className="size-4" />
+            </button>
+          ))}
+        </div>
+        <div role="tablist" aria-label="Editor view" className="ml-auto flex rounded-md bg-a-sunken p-0.5 text-[12.5px]">
+          {(
+            [
+              ["write", "Write"],
+              ["split", "Split"],
+              ["preview", "Preview"],
+            ] as const
+          ).map(([m, label]) => (
+            <button
+              key={m}
+              role="tab"
+              type="button"
+              aria-selected={mode === m}
+              onClick={() => setMode(m)}
+              className={cx("h-6 items-center gap-1 rounded px-2.5 text-a-muted aria-selected:bg-a-panel aria-selected:text-a-text aria-selected:shadow-sm", m === "split" ? "hidden lg:flex" : "flex")}
+            >
+              {m === "split" && <Columns2 className="size-3.5" />}
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {mode === "write" && <div className="px-5 py-4">{editor}</div>}
+      {mode === "preview" && <div className="px-6 py-5">{preview}</div>}
+      {mode === "split" && (
+        <div className="grid grid-cols-2 divide-x divide-a-line">
+          <div className="px-5 py-4">{editor}</div>
+          <div className="px-6 py-5">{preview}</div>
+        </div>
       )}
+      <p className="border-t border-a-line px-4 py-2 text-[12px] text-a-faint">
+        Markdown · {value.trim() ? value.trim().split(/\s+/).length : 0} words · Images: add to <code>public/media/</code> and use <code>/media/name.png</code>
+      </p>
     </div>
   );
 }
 
+// ── Editor ───────────────────────────────────────────────────────────────────
+const noSubscribe = () => () => {};
+const useQueryId = () => useSyncExternalStore(noSubscribe, () => new URLSearchParams(location.search).get("id"), () => null);
+
+type AnyForm = PostForm | ProjectForm;
 type Bind = (key: string) => {
   id: string;
   name: string;
@@ -179,106 +311,18 @@ type Bind = (key: string) => {
   "aria-describedby"?: string;
 };
 
-function Text({ bind, k, label, hint, error, ...rest }: { bind: Bind; k: string; label: string; hint?: React.ReactNode; error?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const b = bind(k);
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Label id={b.id} label={label} hint={hint} error={error}>
-      <input {...rest} {...b} className={`${inputCls} h-10 border-border`} />
-    </Label>
+    <section className="space-y-3 border-b border-a-line px-4 py-4 last:border-b-0">
+      <h3 className="text-[11.5px] font-medium tracking-wide text-a-faint uppercase">{title}</h3>
+      {children}
+    </section>
   );
 }
-
-function Area({ bind, k, label, hint, error, rows = 3, counter }: { bind: Bind; k: string; label: string; hint?: React.ReactNode; error?: string; rows?: number; counter?: number }) {
-  const b = bind(k);
-  return (
-    <Label id={b.id} label={label} hint={counter ? <>{hint} {b.value.trim().length}/{counter}</> : hint} error={error}>
-      <textarea {...b} rows={rows} className={`${inputCls} border-border py-2`} />
-    </Label>
-  );
-}
-
-function Check({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
-  return (
-    <label className="flex items-start gap-3">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-4 accent-[var(--color-accent)]" />
-      <span>
-        <span className="text-step--1 font-medium">{label}</span>
-        {hint && <span className="block text-step--1 text-muted">{hint}</span>}
-      </span>
-    </label>
-  );
-}
-
-// ── Markdown body with preview ───────────────────────────────────────────────
-function BodyEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [tab, setTab] = useState<"write" | "preview">("write");
-  const [html, setHtml] = useState<string>("");
-  useEffect(() => {
-    if (tab !== "preview") return;
-    let cancelled = false;
-    // Same pipeline and sanitising as the public site uses for database content.
-    import("@/lib/content/markdown").then(({ renderMarkdown }) =>
-      renderMarkdown(value || "_Nothing written yet._", { basePath, trusted: false }).then((r) => !cancelled && setHtml(r.html)),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, value]);
-
-  return (
-    <div>
-      <div className="flex items-center justify-between">
-        <span className="text-step--1 font-medium" id="body-label">
-          Body
-        </span>
-        <div role="tablist" aria-label="Body editor" className="inline-flex rounded-[var(--radius-sm)] border border-border p-0.5 text-step--1">
-          {(["write", "preview"] as const).map((t) => (
-            <button
-              key={t}
-              role="tab"
-              type="button"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-              className="rounded-[calc(var(--radius-sm)-2px)] px-3 py-1 text-muted aria-selected:bg-surface-2 aria-selected:text-text"
-            >
-              {t === "write" ? "Write" : "Preview"}
-            </button>
-          ))}
-        </div>
-      </div>
-      {tab === "write" ? (
-        <textarea
-          aria-labelledby="body-label"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          rows={22}
-          spellCheck
-          className={`${inputCls} border-border py-3 font-mono text-step--1 leading-relaxed`}
-          placeholder={"## A heading\n\nWrite in Markdown. Code blocks, tables and links work like on GitHub."}
-        />
-      ) : (
-        <div className="mt-1.5 min-h-[20rem] rounded-[var(--radius-sm)] border border-border p-5" data-testid="preview">
-          {html ? <div className="prose" dangerouslySetInnerHTML={{ __html: html }} /> : <Loading label="Rendering…" />}
-        </div>
-      )}
-      <p className="mt-1 text-step--1 text-muted">Markdown. Images: upload to <code>public/media/</code> in the repo and link as <code>/media/name.png</code>.</p>
-    </div>
-  );
-}
-
-// ── Editor ───────────────────────────────────────────────────────────────────
-const noSubscribe = () => () => {};
-const useQueryId = () =>
-  useSyncExternalStore(
-    noSubscribe,
-    () => new URLSearchParams(location.search).get("id"),
-    () => null,
-  );
-
-type AnyForm = PostForm | ProjectForm;
 
 export function ContentEditor({ kind }: { kind: Kind }) {
   const router = useRouter();
+  const { toast } = useToast();
   const { screen, error: gateError } = useAdminGate(["ready"]);
   const id = useQueryId();
   const l = LABEL[kind];
@@ -291,12 +335,11 @@ export function ContentEditor({ kind }: { kind: Kind }) {
   const [savedStatus, setSavedStatus] = useState<Status>("draft");
   const [slugTouched, setSlugTouched] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
-  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: React.ReactNode } | null>(null);
+  const [problem, setProblem] = useState<React.ReactNode>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [missing, setMissing] = useState(false);
 
-  // Load (or start a new one).
   useEffect(() => {
     if (screen !== "ready") return;
     let cancelled = false;
@@ -318,7 +361,7 @@ export function ContentEditor({ kind }: { kind: Kind }) {
         setSavedStatus(f.status);
         setSlugTouched(true);
       } catch (e) {
-        setNotice({ tone: "error", text: explainDbError(e as { code?: string; message?: string }) });
+        setProblem(explainDbError(e as { code?: string; message?: string }));
       }
     })();
     return () => {
@@ -329,7 +372,6 @@ export function ContentEditor({ kind }: { kind: Kind }) {
 
   const dirty = form !== null && JSON.stringify(form) !== saved;
 
-  // Warn before leaving with unsaved changes.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -338,14 +380,15 @@ export function ContentEditor({ kind }: { kind: Kind }) {
   }, [dirty]);
 
   const set = useCallback(
-    (key: string, value: unknown) =>
+    (key: string, value: unknown) => {
+      if (key === "slug") setSlugTouched(true);
       setForm((f) => {
         if (!f) return f;
         const next = { ...f, [key]: value } as AnyForm;
         if (key === "title" && !slugTouched) next.slug = slugify(String(value));
-        if (key === "slug") setSlugTouched(true);
         return next;
-      }),
+      });
+    },
     [slugTouched],
   );
 
@@ -366,12 +409,12 @@ export function ContentEditor({ kind }: { kind: Kind }) {
       setErrors(errors);
       setConfirmDelete(false);
       if (Object.keys(errors).length) {
-        setNotice({ tone: "error", text: "Fix the highlighted fields first." });
+        setProblem(`Fix the highlighted fields first (${Object.keys(errors).length}).`);
         requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
         return;
       }
       setBusy(label);
-      setNotice(null);
+      setProblem(null);
       try {
         const res = await saveItem(kind, id, row, loadedAt);
         const settled = { ...next, publishedOn: String(row.published_at ?? "").slice(0, 10) } as AnyForm;
@@ -379,48 +422,44 @@ export function ContentEditor({ kind }: { kind: Kind }) {
         setSaved(JSON.stringify(settled));
         setLoadedAt(res.updated_at);
         setSavedStatus(status);
-        setNotice({
-          tone: "ok",
-          text:
-            status === "published" ? (
+        if (status === "published")
+          toast({
+            tone: "ok",
+            title: "Published. Visitors see it now",
+            body: (
               <>
-                Published. Visitors see it now; the static page catches up on the next deploy.{" "}
-                <a className="link" href={`${basePath}${l.publicBase}${settled.slug}/`} target="_blank" rel="noopener noreferrer">
-                  View on site ↗
+                The static page catches up on the next deploy.{" "}
+                <a className="font-medium text-a-text underline underline-offset-2" href={`${basePath}${l.publicBase}${settled.slug}/`} target="_blank" rel="noopener noreferrer">
+                  View on site
                 </a>
               </>
-            ) : status === "archived" ? (
-              "Archived. It’s hidden from the site."
-            ) : (
-              "Saved as a draft. Only you can see it."
             ),
-        });
+          });
+        else if (status === "archived") toast({ tone: "ok", title: "Archived", body: "It’s hidden from the site." });
+        else toast({ tone: "ok", title: "Saved as a draft", body: "Only you can see it." });
         if (!id) router.replace(`${l.base}edit/?id=${res.id}`);
       } catch (e) {
-        setNotice({
-          tone: "error",
-          text:
-            e instanceof ConflictError ? (
-              <>
-                {e.message} Copy anything you need, then{" "}
-                <button type="button" className="link" onClick={() => location.reload()}>
-                  reload the latest version
-                </button>
-                .
-              </>
-            ) : (
-              explainDbError(e as { code?: string; message?: string })
-            ),
-        });
+        setProblem(
+          e instanceof ConflictError ? (
+            <>
+              {e.message} Copy anything you need, then{" "}
+              <button type="button" className="font-medium underline underline-offset-2" onClick={() => location.reload()}>
+                reload the latest version
+              </button>
+              .
+            </>
+          ) : (
+            explainDbError(e as { code?: string; message?: string })
+          ),
+        );
       } finally {
         setBusy(null);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toRow is derived from kind
-    [form, kind, id, loadedAt, router, l],
+    [form, kind, id, loadedAt, router, l, toast],
   );
 
-  // Ctrl/Cmd+S saves with the current status.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
@@ -433,157 +472,226 @@ export function ContentEditor({ kind }: { kind: Kind }) {
   }, [save, savedStatus, busy]);
 
   if (screen !== "ready") return <GateNotice screen={screen} error={gateError} />;
+  const crumbs = [{ label: l.many, href: l.base }];
   if (missing)
     return (
-      <Shell title={`${l.one[0].toUpperCase()}${l.one.slice(1)} not found`}>
-        <p className="text-muted">It may have been deleted.</p>
-        <Link className="link mt-4 inline-block" href={l.base}>
-          Back to {l.many}
-        </Link>
+      <Shell title="Not found" crumbs={crumbs}>
+        <EmptyState
+          title={`This ${l.one} doesn’t exist`}
+          action={
+            <Link href={l.base} className={buttonClass("secondary")}>
+              Back to {l.many}
+            </Link>
+          }
+        >
+          It may have been deleted.
+        </EmptyState>
       </Shell>
     );
-  if (!form) return <Loading label="Loading…" />;
+  if (!form)
+    return (
+      <Shell title="Loading…" crumbs={crumbs}>
+        <Loading />
+      </Shell>
+    );
 
   const isNew = !id;
   const live = savedStatus === "published";
   const p = form as PostForm;
   const w = form as ProjectForm;
+  const savedSlug = (JSON.parse(saved) as AnyForm).slug;
+  const textLen = (k: string) => String((form as Record<string, unknown>)[k] ?? "").trim().length;
+
+  const actions = (
+    <>
+      <span className="mr-1 hidden text-[12px] text-a-faint md:inline" aria-live="polite">
+        {dirty ? "Unsaved changes" : isNew ? "Not saved yet" : "All changes saved"}
+      </span>
+      {live ? (
+        <>
+          <Button variant="secondary" busy={busy === "unpublish"} onClick={() => save("draft", "unpublish")} type="button">
+            Unpublish
+          </Button>
+          <Button busy={busy === "update"} onClick={() => save("published", "update")} type="button">
+            Update
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button variant="secondary" busy={busy === "draft"} onClick={() => save("draft", "draft")} type="button">
+            {savedStatus === "archived" ? "Restore as draft" : "Save draft"}
+          </Button>
+          <Button busy={busy === "publish"} onClick={() => save("published", "publish")} type="button">
+            Publish
+          </Button>
+        </>
+      )}
+    </>
+  );
 
   return (
-    <Shell
-      title={
-        <span className="flex flex-wrap items-center gap-3">
-          {isNew ? `New ${l.one}` : form.title || "Untitled"}
-          {!isNew && <StatusBadge status={savedStatus} />}
-        </span>
-      }
-      actions={
-        <Link href={l.base} className="text-step--1 text-muted hover:text-text">
-          ← All {l.many.toLowerCase()}
-        </Link>
-      }
-    >
+    <Shell title={isNew ? `New ${l.one}` : form.title || "Untitled"} crumbs={crumbs} actions={actions} wide>
       <form
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           save(savedStatus, "save");
         }}
-        className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]"
+        className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]"
       >
-        <div className="space-y-6">
-          <Text bind={bind} k="title" label="Title" error={errors.title} autoFocus={isNew} />
-          <Text
-            bind={bind}
-            k="slug"
-            label="URL"
-            error={errors.slug}
-            hint={
-              <>
-                {l.publicBase}
-                <strong>{form.slug || "…"}</strong>/{live && form.slug !== (JSON.parse(saved) as AnyForm).slug && " Changing this breaks links people already have."}
-              </>
-            }
-          />
-          <Text bind={bind} k="subtitle" label="Subtitle (optional)" />
-          {kind === "post" ? (
-            <Area bind={bind} k="excerpt" label="Excerpt" hint="Shown in lists, RSS and link previews." error={errors.excerpt} counter={240} />
-          ) : (
-            <Area bind={bind} k="summary" label="Summary" hint="One line, shown on cards." error={errors.summary} counter={200} rows={2} />
-          )}
+        <div className="min-w-0 space-y-4">
+          {problem && <Notice tone="bad">{problem}</Notice>}
+          <div className="flex items-center gap-2 text-[12.5px] text-a-muted">
+            {isNew ? <span>Draft · not saved yet</span> : <StatusBadge status={savedStatus} />}
+            {!isNew && loadedAt && <span>· edited {timeAgo(loadedAt)}</span>}
+            <span className="md:hidden">· {dirty ? "Unsaved changes" : "All changes saved"}</span>
+            {live && (
+              <a href={`${basePath}${l.publicBase}${savedSlug}/`} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 hover:text-a-text">
+                View on site <ExternalLink className="size-3.5" />
+              </a>
+            )}
+          </div>
+          <div>
+            <label htmlFor="f-title" className="sr-only">
+              Title
+            </label>
+            <textarea
+              {...bind("title")}
+              rows={1}
+              autoFocus={isNew}
+              placeholder={`${l.one[0].toUpperCase() + l.one.slice(1)} title`}
+              className="block w-full resize-none bg-transparent text-[30px] leading-tight font-semibold tracking-[-0.025em] outline-none placeholder:text-a-faint aria-[invalid=true]:underline aria-[invalid=true]:decoration-a-bad [field-sizing:content]"
+            />
+            {errors.title && (
+              <p id="f-title-error" className="mt-1 text-[12px] text-a-bad">
+                {errors.title}
+              </p>
+            )}
+            <label htmlFor="f-subtitle" className="sr-only">
+              Subtitle
+            </label>
+            <input {...bind("subtitle")} placeholder="Add a subtitle (optional)" className="mt-1 block w-full bg-transparent text-[16px] text-a-muted outline-none placeholder:text-a-faint" />
+          </div>
           <BodyEditor value={form.body} onChange={(v) => set("body", v)} />
         </div>
 
-        <aside className="space-y-6">
-          <div className="card space-y-4 p-5">
-            {notice && (
-              <p
-                role={notice.tone === "error" ? "alert" : "status"}
-                className={`rounded-[var(--radius-sm)] px-3 py-2 text-step--1 ${notice.tone === "error" ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"}`}
-              >
-                {notice.text}
-              </p>
-            )}
-            <p className="text-step--1 text-muted" aria-live="polite">
-              {dirty ? "Unsaved changes" : isNew ? "Not saved yet" : "All changes saved"} · Ctrl/⌘ S
-            </p>
-            <div className="flex flex-col gap-2">
-              {savedStatus === "published" ? (
-                <>
-                  <Button busy={busy === "update"} onClick={() => save("published", "update")} type="button">
-                    Update
-                  </Button>
-                  <Button variant="quiet" busy={busy === "unpublish"} onClick={() => save("draft", "unpublish")} type="button">
-                    Unpublish
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button busy={busy === "publish"} onClick={() => save("published", "publish")} type="button">
-                    Publish
-                  </Button>
-                  <Button variant="quiet" busy={busy === "draft"} onClick={() => save("draft", "draft")} type="button">
-                    {savedStatus === "archived" ? "Restore as draft" : "Save draft"}
-                  </Button>
-                </>
-              )}
-            </div>
-            <Text bind={bind} k="publishedOn" label="Publish date" type="date" error={errors.publishedOn} hint="Empty means today, when you publish." />
-          </div>
+        <aside className="overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto">
+          <Section title="Publishing">
+            <Field
+              id="f-slug"
+              label="URL"
+              error={errors.slug}
+              hint={live && form.slug !== savedSlug ? <span className="text-a-warn">Changing the URL breaks links people already have.</span> : undefined}
+            >
+              <div className={cx(inputClass, "flex h-8 items-center p-0 focus-within:border-a-accent focus-within:ring-3 focus-within:ring-a-accent/15")}>
+                <span className="pl-2.5 text-a-faint">{l.publicBase}</span>
+                <input {...bind("slug")} className="h-full min-w-0 flex-1 bg-transparent pr-2.5 outline-none" />
+              </div>
+            </Field>
+            <Field id="f-publishedOn" label="Publish date" error={errors.publishedOn} hint="Empty means today, when you publish.">
+              <Input {...bind("publishedOn")} type="date" />
+            </Field>
+          </Section>
 
-          <div className="space-y-4">
+          <Section title="Summary">
             {kind === "post" ? (
-              <>
-                <Text bind={bind} k="tags" label="Tags" hint="Comma-separated." />
-                <Text bind={bind} k="updatedOn" label="Content last updated (optional)" type="date" error={errors.updatedOn} hint="Shown as “Updated …” for big revisions." />
-                <Text bind={bind} k="canonicalUrl" label="Canonical link (optional)" error={errors.canonicalUrl} hint="If it was first published elsewhere." />
-                <Check checked={p.featured} onChange={(v) => set("featured", v)} label="Featured" />
-              </>
+              <Field id="f-excerpt" label="Excerpt" aside={`${textLen("excerpt")}/240`} error={errors.excerpt} hint="Shown in lists, RSS and link previews.">
+                <Textarea {...bind("excerpt")} rows={3} />
+              </Field>
             ) : (
-              <>
-                <Label id="f-kind" label="Type">
-                  <select {...bind("kind")} className={`${inputCls} h-10 border-border`}>
+              <Field id="f-summary" label="Summary" aside={`${textLen("summary")}/200`} error={errors.summary} hint="One line, shown on cards.">
+                <Textarea {...bind("summary")} rows={2} />
+              </Field>
+            )}
+          </Section>
+
+          {kind === "project" && (
+            <>
+              <Section title="Project">
+                <Field id="f-kind" label="Type">
+                  <Select {...bind("kind")}>
                     {PROJECT_KINDS.map((k) => (
                       <option key={k.value} value={k.value}>
                         {k.label}
                       </option>
                     ))}
-                  </select>
-                </Label>
-                <Text bind={bind} k="role" label="Your role" error={errors.role} placeholder="Lead engineer" />
-                <Text bind={bind} k="company" label="Company (optional)" />
+                  </Select>
+                </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Text bind={bind} k="start" label="Started" error={errors.start} placeholder="2025-03" />
-                  <Text bind={bind} k="end" label="Ended" error={errors.end} placeholder="ongoing" />
+                  <Field id="f-role" label="Your role" error={errors.role}>
+                    <Input {...bind("role")} placeholder="Lead engineer" />
+                  </Field>
+                  <Field id="f-company" label="Company">
+                    <Input {...bind("company")} placeholder="Optional" />
+                  </Field>
+                  <Field id="f-start" label="Started" error={errors.start}>
+                    <Input {...bind("start")} placeholder="2025-03" />
+                  </Field>
+                  <Field id="f-end" label="Ended" error={errors.end}>
+                    <Input {...bind("end")} placeholder="Ongoing" />
+                  </Field>
                 </div>
-                <Text bind={bind} k="teamSize" label="Team size (optional)" error={errors.teamSize} inputMode="numeric" />
-                <Text bind={bind} k="stack" label="Stack" hint="Comma-separated: React, Postgres, …" />
-                <Text bind={bind} k="tags" label="Tags" hint="Comma-separated." />
-                <Area bind={bind} k="metrics" label="Results (up to 3)" error={errors.metrics} hint="One per line: value | label, e.g. −38% | checkout time" />
-                <Text bind={bind} k="liveUrl" label="Live link (optional)" error={errors.liveUrl} />
-                <Text bind={bind} k="repoUrl" label="Source link (optional)" error={errors.repoUrl} />
-                <Text bind={bind} k="cover" label="Cover image (optional)" hint="/media/name.png" />
-                <Text bind={bind} k="coverAlt" label="Cover description" error={errors.coverAlt} />
-                <Text bind={bind} k="order" label="Order" error={errors.order} inputMode="numeric" hint="Lower shows first." />
-                <Check checked={w.featured} onChange={(v) => set("featured", v)} label="Featured on the home page" />
+                <Field id="f-teamSize" label="Team size" error={errors.teamSize}>
+                  <Input {...bind("teamSize")} inputMode="numeric" placeholder="Optional" />
+                </Field>
+                <Field id="f-stack" label="Stack" hint="Comma-separated.">
+                  <Input {...bind("stack")} placeholder="React, Postgres" />
+                </Field>
+              </Section>
+              <Section title="Results">
+                <Field id="f-metrics" label="Up to three" error={errors.metrics} hint="One per line: value | label">
+                  <Textarea {...bind("metrics")} rows={3} placeholder={"−38% | checkout time\n2× | conversion"} className="font-mono text-[12.5px]" />
+                </Field>
+              </Section>
+              <Section title="Links and media">
+                <Field id="f-liveUrl" label="Live link" error={errors.liveUrl}>
+                  <Input {...bind("liveUrl")} placeholder="https://" />
+                </Field>
+                <Field id="f-repoUrl" label="Source link" error={errors.repoUrl}>
+                  <Input {...bind("repoUrl")} placeholder="https://github.com/…" />
+                </Field>
+                <Field id="f-cover" label="Cover image">
+                  <Input {...bind("cover")} placeholder="/media/name.png" />
+                </Field>
+                <Field id="f-coverAlt" label="Cover description" error={errors.coverAlt}>
+                  <Input {...bind("coverAlt")} />
+                </Field>
+              </Section>
+            </>
+          )}
+
+          <Section title="Organise">
+            <Field id="f-tags" label="Tags" hint="Comma-separated.">
+              <Input {...bind("tags")} />
+            </Field>
+            {kind === "post" && (
+              <>
+                <Field id="f-updatedOn" label="Content updated" error={errors.updatedOn} hint="Shown as “Updated …” for big revisions.">
+                  <Input {...bind("updatedOn")} type="date" />
+                </Field>
+                <Field id="f-canonicalUrl" label="Canonical link" error={errors.canonicalUrl} hint="If it was first published elsewhere.">
+                  <Input {...bind("canonicalUrl")} placeholder="https://" />
+                </Field>
               </>
             )}
-            <Check checked={form.toc} onChange={(v) => set("toc", v)} label="Table of contents" hint="For long pieces with several headings." />
-          </div>
+            {kind === "project" && (
+              <Field id="f-order" label="Order" error={errors.order} hint="Lower shows first.">
+                <Input {...bind("order")} inputMode="numeric" />
+              </Field>
+            )}
+            <Toggle id="t-featured" checked={kind === "post" ? p.featured : w.featured} onChange={(v) => set("featured", v)} label="Featured" hint={kind === "project" ? "Shown on the home page." : undefined} />
+            <Toggle id="t-toc" checked={form.toc} onChange={(v) => set("toc", v)} label="Table of contents" hint="For long pieces with several headings." />
+          </Section>
 
           {!isNew && (
-            <div className="space-y-2 border-t border-border pt-5">
-              {savedStatus !== "archived" && (
-                <Button variant="quiet" busy={busy === "archive"} onClick={() => save("archived", "archive")} type="button" className="w-full">
-                  Archive
-                </Button>
-              )}
+            <Section title="Danger zone">
               {confirmDelete ? (
-                <div className="space-y-2" role="group" aria-label="Confirm delete">
-                  <p className="text-step--1">Delete permanently? This can’t be undone.</p>
+                <div className="space-y-2 rounded-lg bg-a-bad-soft p-3" role="group" aria-label="Confirm delete">
+                  <p className="text-[13px] text-a-bad">Delete permanently? This can’t be undone.</p>
                   <div className="flex gap-2">
                     <Button
                       variant="danger"
+                      size="sm"
                       busy={busy === "delete"}
                       type="button"
                       onClick={async () => {
@@ -591,26 +699,34 @@ export function ContentEditor({ kind }: { kind: Kind }) {
                         try {
                           await deleteItem(kind, id!);
                           setSaved(JSON.stringify(form)); // nothing left to lose
+                          toast({ tone: "ok", title: `Deleted “${form.title}”` });
                           router.replace(l.base);
                         } catch (e) {
-                          setNotice({ tone: "error", text: explainDbError(e as { code?: string; message?: string }) });
+                          setProblem(explainDbError(e as { code?: string; message?: string }));
                           setBusy(null);
                         }
                       }}
                     >
                       Yes, delete
                     </Button>
-                    <Button variant="quiet" type="button" onClick={() => setConfirmDelete(false)}>
+                    <Button variant="ghost" size="sm" type="button" onClick={() => setConfirmDelete(false)}>
                       Keep it
                     </Button>
                   </div>
                 </div>
               ) : (
-                <Button variant="danger" type="button" onClick={() => setConfirmDelete(true)} className="w-full">
-                  Delete…
-                </Button>
+                <div className="flex gap-2">
+                  {savedStatus !== "archived" && (
+                    <Button variant="secondary" size="sm" icon={<Archive className="size-3.5" />} busy={busy === "archive"} onClick={() => save("archived", "archive")} type="button">
+                      Archive
+                    </Button>
+                  )}
+                  <Button variant="danger" size="sm" icon={<Trash2 className="size-3.5" />} type="button" onClick={() => setConfirmDelete(true)}>
+                    Delete…
+                  </Button>
+                </div>
               )}
-            </div>
+            </Section>
           )}
         </aside>
       </form>

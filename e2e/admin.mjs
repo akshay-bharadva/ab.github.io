@@ -17,7 +17,7 @@ export async function adminSuite(ctx) {
     })()`);
   const press = (label) =>
     b.eval(`(() => {
-      const btn = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === ${JSON.stringify(label)});
+      const btn = [...document.querySelectorAll('button')].find(x => (x.textContent.trim() || x.getAttribute('aria-label')) === ${JSON.stringify(label)});
       if (!btn) throw new Error('no button ' + ${JSON.stringify(label)});
       btn.click();
     })()`);
@@ -58,7 +58,7 @@ export async function adminSuite(ctx) {
   ctx.check("wrong code is rejected", Boolean(await b.waitFor(`document.querySelector('[role=alert]')?.textContent.includes('didn’t work')`)));
   await code(CODE);
   ctx.check("correct code opens the dashboard", Boolean(await at("/admin/")) && (await h1()) === "Overview", await path());
-  ctx.check("…with numbers from admin_overview()", Boolean(await b.waitFor(`document.body.textContent.includes('New messages') && document.body.textContent.includes('Security check passed')`)));
+  ctx.check("…with numbers from admin_overview()", Boolean(await b.waitFor(`document.body.textContent.includes('Unread messages') && document.body.textContent.includes('Security check passed')`)));
 
   // Session storage: per tab, never localStorage.
   ctx.check(

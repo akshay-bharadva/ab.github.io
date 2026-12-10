@@ -1,147 +1,234 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Archive, ArrowLeft, Inbox, Mail, OctagonAlert, Reply, Trash2, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { deleteMessage, listMessages, setMessageStatus, type Message, type MessageStatus } from "@/lib/admin/content";
 import { explainDbError } from "@/lib/admin/content-forms";
-import { Shell } from "./admin-shell";
-import { Button, ErrorText, Loading } from "./admin-ui";
+import { timeAgo } from "@/lib/admin/time";
+import { PageTitle, refreshUnread, Shell } from "./admin-shell";
+import { Badge, Button, buttonClass, cx, EmptyState, Notice, Skeleton } from "./admin-ui";
 import { GateNotice } from "./screens";
+import { useToast } from "./toast";
 import { useAdminGate } from "./use-admin-gate";
 
 const REASON: Record<string, string> = { job: "Role", freelance: "Project", collab: "Collaboration", speaking: "Speaking", other: "Hello" };
-const VIEWS: { key: string; label: string; match: (m: Message) => boolean }[] = [
+const FOLDERS: { key: string; label: string; match: (m: Message) => boolean }[] = [
   { key: "inbox", label: "Inbox", match: (m) => m.status === "new" || m.status === "read" },
   { key: "replied", label: "Replied", match: (m) => m.status === "replied" },
   { key: "archived", label: "Archived", match: (m) => m.status === "archived" },
   { key: "spam", label: "Spam", match: (m) => m.status === "spam" },
 ];
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const fullDate = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const noSubscribe = () => () => {};
 
 export function MessagesScreen() {
   const { screen, error: gateError } = useAdminGate(["ready"]);
+  const { toast } = useToast();
+  const deepLink = useSyncExternalStore(noSubscribe, () => new URLSearchParams(location.search).get("id"), () => null);
   const [items, setItems] = useState<Message[] | null>(null);
-  const [view, setView] = useState("inbox");
-  const [open, setOpen] = useState<string | null>(null);
+  const [folder, setFolder] = useState("inbox");
+  const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
 
   useEffect(() => {
     if (screen !== "ready") return;
-    listMessages().then(setItems, (e) => setError(explainDbError(e)));
+    listMessages().then((list) => {
+      setItems(list);
+      if (deepLink && list.some((m) => m.id === deepLink)) select(list.find((m) => m.id === deepLink)!);
+    }, (e) => setError(explainDbError(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per session state
   }, [screen]);
 
-  async function update(m: Message, status: MessageStatus) {
+  const current = FOLDERS.find((f) => f.key === folder)!;
+  const shown = useMemo(() => (items ?? []).filter(current.match), [items, current]);
+  const open = items?.find((m) => m.id === openId) ?? null;
+  const unread = (items ?? []).filter((m) => m.status === "new").length;
+
+  async function update(m: Message, status: MessageStatus, note?: string) {
     setError(null);
     const before = items;
     setItems((xs) => xs?.map((x) => (x.id === m.id ? { ...x, status } : x)) ?? null); // optimistic
     try {
       await setMessageStatus(m.id, status);
+      refreshUnread().catch(() => {});
+      if (note) toast({ tone: "ok", title: note });
     } catch (e) {
       setItems(before);
       setError(explainDbError(e as { code?: string; message?: string }));
     }
   }
 
-  async function toggle(m: Message) {
-    const next = open === m.id ? null : m.id;
-    setOpen(next);
-    setConfirm(null);
-    if (next && m.status === "new") await update(m, "read");
+  function select(m: Message) {
+    setOpenId(m.id);
+    setConfirm(false);
+    if (m.status === "new") update(m, "read");
   }
 
+  // j / k to move through the list, like most mail apps.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
+      if (e.key !== "j" && e.key !== "k") return;
+      const i = shown.findIndex((m) => m.id === openId);
+      const next = shown[e.key === "j" ? Math.min(i + 1, shown.length - 1) : Math.max(i - 1, 0)];
+      if (next) select(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   if (screen !== "ready") return <GateNotice screen={screen} error={gateError} />;
-  const current = VIEWS.find((v) => v.key === view)!;
-  const shown = (items ?? []).filter(current.match);
-  const unread = (items ?? []).filter((m) => m.status === "new").length;
 
   return (
-    <Shell title="Messages">
-      <ErrorText>{error}</ErrorText>
-      <div role="group" aria-label="Folders" className="inline-flex rounded-[var(--radius-sm)] border border-border p-0.5 text-step--1">
-        {VIEWS.map((v) => (
-          <button
-            key={v.key}
-            type="button"
-            aria-pressed={view === v.key}
-            onClick={() => setView(v.key)}
-            className="rounded-[calc(var(--radius-sm)-2px)] px-3 py-1.5 text-muted aria-pressed:bg-surface-2 aria-pressed:text-text"
-          >
-            {v.label}
-            {v.key === "inbox" && unread > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-bg">{unread}</span>}
-          </button>
-        ))}
-      </div>
+    <Shell title="Messages" wide>
+      <PageTitle description="From your site’s contact form. Only you can read these.">Messages</PageTitle>
+      <Notice tone="bad">{error}</Notice>
 
-      {!items && !error && <Loading label="Loading…" />}
-      {items && shown.length === 0 && <p className="mt-10 text-center text-muted">Nothing here.</p>}
-      <ul className="mt-6 divide-y divide-border rounded-[var(--radius-md)] border border-border">
-        {shown.map((m) => (
-          <li key={m.id}>
-            <button
-              type="button"
-              aria-expanded={open === m.id}
-              onClick={() => toggle(m)}
-              className="grid w-full grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 p-4 text-left hover:bg-surface-2"
-            >
-              <span className={m.status === "new" ? "font-semibold" : ""}>
-                {m.status === "new" && <span className="mr-2 inline-block size-2 rounded-full bg-accent" aria-label="Unread" />}
-                {m.name} <span className="font-normal text-muted">· {REASON[m.reason] ?? m.reason}</span>
-              </span>
-              <span className="tabular text-step--1 text-muted">{when(m.created_at)}</span>
-              <span className="col-span-2 truncate text-step--1 text-muted">{m.body}</span>
-            </button>
-            {open === m.id && (
-              <div className="space-y-4 border-t border-border bg-surface px-4 py-5">
-                <p className="text-step--1 text-muted">{m.email}</p>
-                <p className="whitespace-pre-wrap">{m.body}</p>
-                <div className="flex flex-wrap gap-2">
-                  <a
-                    href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: your message`)}`}
-                    onClick={() => update(m, "replied")}
-                    className="inline-flex h-11 items-center rounded-[var(--radius-sm)] bg-text px-4 font-medium text-bg hover:opacity-90"
-                  >
-                    Reply by email
-                  </a>
-                  {m.status !== "archived" && (
-                    <Button variant="quiet" onClick={() => update(m, "archived")}>
-                      Archive
-                    </Button>
-                  )}
-                  {m.status !== "spam" ? (
-                    <Button variant="quiet" onClick={() => update(m, "spam")}>
-                      Spam
-                    </Button>
+      <div className="grid min-h-[60vh] overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a md:grid-cols-[360px_1fr]">
+        {/* List */}
+        <div className={cx("flex min-w-0 flex-col border-a-line md:border-r", open && "hidden md:flex")}>
+          <div role="group" aria-label="Folders" className="flex gap-0.5 border-b border-a-line p-2 text-[12.5px]">
+            {FOLDERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                aria-pressed={folder === f.key}
+                onClick={() => {
+                  setFolder(f.key);
+                  setOpenId(null);
+                }}
+                className="flex h-7 items-center gap-1.5 rounded-md px-2.5 text-a-muted hover:bg-a-hover hover:text-a-text aria-pressed:bg-a-hover aria-pressed:font-medium aria-pressed:text-a-text"
+              >
+                {f.label}
+                {f.key === "inbox" && unread > 0 && <span className="rounded-full bg-a-accent px-1.5 text-[11px] font-semibold text-a-on-accent tabular-nums">{unread}</span>}
+              </button>
+            ))}
+          </div>
+          {!items && !error && (
+            <div className="space-y-3 p-3">
+              <Skeleton className="h-12" />
+              <Skeleton className="h-12" />
+              <Skeleton className="h-12" />
+            </div>
+          )}
+          {items && shown.length === 0 && (
+            <EmptyState icon={<Inbox className="size-5" />} title={folder === "inbox" ? "Inbox zero" : "Nothing here"}>
+              {folder === "inbox" ? "New messages from your contact form appear here." : undefined}
+            </EmptyState>
+          )}
+          <ul className="flex-1 divide-y divide-a-line overflow-y-auto">
+            {shown.map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  data-message={m.id}
+                  aria-current={m.id === openId ? "true" : undefined}
+                  onClick={() => select(m)}
+                  className="block w-full px-4 py-3 text-left transition-colors hover:bg-a-hover aria-[current=true]:bg-a-accent-soft"
+                >
+                  <span className="flex items-center gap-2">
+                    {m.status === "new" && <span className="size-2 shrink-0 rounded-full bg-a-accent" aria-label="Unread" />}
+                    <span className={cx("min-w-0 flex-1 truncate text-[13px]", m.status === "new" && "font-semibold")}>{m.name}</span>
+                    <span className="text-[11.5px] text-a-faint tabular-nums">{timeAgo(m.created_at)}</span>
+                  </span>
+                  <span className="mt-0.5 flex items-center gap-2">
+                    <span className="text-[11.5px] text-a-muted">{REASON[m.reason] ?? m.reason}</span>
+                    <span className="min-w-0 flex-1 truncate text-[12.5px] text-a-muted">· {m.body}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Reading pane */}
+        <div className={cx("min-w-0 flex-col", open ? "flex" : "hidden md:flex")}>
+          {!open ? (
+            <div className="flex flex-1 items-center justify-center">
+              <EmptyState icon={<Mail className="size-5" />} title="No message selected">
+                Pick one from the list. <span className="text-a-faint">Tip: j and k move up and down.</span>
+              </EmptyState>
+            </div>
+          ) : (
+            <article className="flex flex-1 flex-col">
+              <header className="flex flex-wrap items-center gap-2 border-b border-a-line px-4 py-2">
+                <button type="button" onClick={() => setOpenId(null)} className={cx(buttonClass("ghost", "sm"), "md:hidden")}>
+                  <ArrowLeft className="size-3.5" /> Back
+                </button>
+                <a href={`mailto:${open.email}?subject=${encodeURIComponent("Re: your message")}`} onClick={() => update(open, "replied")} className={buttonClass("primary", "sm")}>
+                  <Reply className="size-3.5" /> Reply by email
+                </a>
+                {open.status !== "archived" ? (
+                  <Button variant="secondary" size="sm" icon={<Archive className="size-3.5" />} onClick={() => update(open, "archived", "Archived")}>
+                    Archive
+                  </Button>
+                ) : (
+                  <Button variant="secondary" size="sm" icon={<Undo2 className="size-3.5" />} onClick={() => update(open, "read", "Moved to inbox")}>
+                    Move to inbox
+                  </Button>
+                )}
+                {open.status !== "spam" ? (
+                  <Button variant="ghost" size="sm" icon={<OctagonAlert className="size-3.5" />} onClick={() => update(open, "spam", "Marked as spam")}>
+                    Spam
+                  </Button>
+                ) : (
+                  <Button variant="ghost" size="sm" icon={<Undo2 className="size-3.5" />} onClick={() => update(open, "read", "Moved to inbox")}>
+                    Not spam
+                  </Button>
+                )}
+                <div className="ml-auto">
+                  {confirm ? (
+                    <span className="flex items-center gap-2 text-[12.5px] text-a-bad">
+                      Delete forever?
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={async () => {
+                          try {
+                            await deleteMessage(open.id);
+                            setItems((xs) => xs?.filter((x) => x.id !== open.id) ?? null);
+                            setOpenId(null);
+                            toast({ tone: "ok", title: "Message deleted" });
+                            refreshUnread().catch(() => {});
+                          } catch (e) {
+                            setError(explainDbError(e as { code?: string; message?: string }));
+                          }
+                        }}
+                      >
+                        Yes, delete forever
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
+                        Cancel
+                      </Button>
+                    </span>
                   ) : (
-                    <Button variant="quiet" onClick={() => update(m, "read")}>
-                      Not spam
-                    </Button>
-                  )}
-                  {confirm === m.id ? (
-                    <Button
-                      variant="danger"
-                      onClick={async () => {
-                        try {
-                          await deleteMessage(m.id);
-                          setItems((xs) => xs?.filter((x) => x.id !== m.id) ?? null);
-                        } catch (e) {
-                          setError(explainDbError(e as { code?: string; message?: string }));
-                        }
-                      }}
-                    >
-                      Yes, delete forever
-                    </Button>
-                  ) : (
-                    <Button variant="danger" onClick={() => setConfirm(m.id)}>
+                    <Button variant="ghost" size="sm" icon={<Trash2 className="size-3.5" />} onClick={() => setConfirm(true)}>
                       Delete…
                     </Button>
                   )}
                 </div>
+              </header>
+              <div className="flex-1 overflow-y-auto px-6 py-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{open.name}</h2>
+                    <a href={`mailto:${open.email}`} className="text-[13px] text-a-muted hover:text-a-text">
+                      {open.email}
+                    </a>
+                  </div>
+                  <div className="text-right">
+                    <Badge tone="accent">{REASON[open.reason] ?? open.reason}</Badge>
+                    <p className="mt-1 text-[12px] text-a-faint">{fullDate(open.created_at)}</p>
+                  </div>
+                </div>
+                <p className="mt-6 max-w-[65ch] text-[14px] leading-relaxed whitespace-pre-wrap">{open.body}</p>
               </div>
-            )}
-          </li>
-        ))}
-      </ul>
+            </article>
+          )}
+        </div>
+      </div>
     </Shell>
   );
 }

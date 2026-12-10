@@ -237,10 +237,12 @@ export function Effects() {
   const motionOk = useMotionOk(motion);
   // Re-check the OS setting too: the stored preference can't see it.
   const osReduced = typeof window !== "undefined" && document.documentElement.dataset.motion === "reduced";
-  const full = motionOk && !osReduced;
+  // The admin has its own calm look: no tilt, decoding or starfield there.
+  const inAdmin = /\/admin(\/|$)/.test(pathname ?? "");
+  const full = motionOk && !osReduced && !inAdmin;
 
   useTilt(full && TILT_SKINS.has(skin));
   useScramble(full && skin === "cyber", pathname);
 
-  return skin === "aurora" ? <Starfield animate={full} /> : null;
+  return skin === "aurora" && !inAdmin ? <Starfield animate={full} /> : null;
 }

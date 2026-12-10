@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Container } from "@/components/site-chrome";
+import { ToastProvider } from "@/components/admin/toast";
+import { ADMIN_MODE_SCRIPT } from "@/components/admin/mode";
 
 // The admin is a set of static pages that talk to Supabase from the browser.
 // Nothing here is secret: the database decides what the signed-in user may see.
@@ -11,20 +11,10 @@ export const metadata: Metadata = {
 
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <>
-      <header className="border-b border-border">
-        <Container>
-          <div className="flex h-14 items-center justify-between">
-            <Link href="/admin/" className="font-medium">
-              Admin
-            </Link>
-            <span className="eyebrow">Owner only</span>
-          </div>
-        </Container>
-      </header>
-      <main id="main" className="flex-1">
-        <Container>{children}</Container>
-      </main>
-    </>
+    // data-mode is replaced before paint by the script; React must not fight it.
+    <div className="admin-app" data-mode="light" suppressHydrationWarning>
+      <script dangerouslySetInnerHTML={{ __html: ADMIN_MODE_SCRIPT }} />
+      <ToastProvider>{children}</ToastProvider>
+    </div>
   );
 }

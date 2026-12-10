@@ -18,7 +18,7 @@ export async function contentSuite(ctx) {
     })()`);
   const press = (label) =>
     b.eval(`(() => {
-      const btn = [...document.querySelectorAll('button, a')].find(x => x.textContent.trim() === ${JSON.stringify(label)} && !x.disabled);
+      const btn = [...document.querySelectorAll('button, a')].find(x => (x.textContent.trim() || x.getAttribute('aria-label')) === ${JSON.stringify(label)} && !x.disabled);
       if (!btn) throw new Error('no button ' + ${JSON.stringify(label)});
       btn.click();
     })()`);
@@ -116,7 +116,7 @@ export async function contentSuite(ctx) {
   await press("Yes, delete");
   await ready("/admin/posts/");
   await sleep(500);
-  ctx.check("deleted post is gone", !(await b.eval(`document.body.innerText.includes('Written in the Admin')`)));
+  ctx.check("deleted post is gone", !(await b.eval(`[...document.querySelectorAll('tbody a')].some(a => a.textContent.includes('Written in the Admin'))`)));
 
   // ── Projects ──
   await b.goto(`${ctx.base}/admin/work/edit/`, 200);
@@ -166,14 +166,14 @@ export async function contentSuite(ctx) {
   await b.goto(`${ctx.base}/admin/messages/`, 200);
   await ready("/admin/messages/");
   await has("Ada Lovelace");
-  ctx.check("…but only the 3 real messages reach the inbox", (await b.eval(`document.querySelectorAll('ul button[aria-expanded]').length`)) === 3);
+  ctx.check("…but only the 3 real messages reach the inbox", (await b.eval(`document.querySelectorAll('button[data-message]').length`)) === 3);
   ctx.check("unread count shows on the inbox", (await b.eval(`document.querySelector('[aria-pressed=true] span')?.textContent`)) === "3");
-  await b.eval(`document.querySelector('ul button[aria-expanded]').click()`);
+  await b.eval(`document.querySelector('button[data-message]').click()`);
   await has("ada@example.com");
   ctx.check("opening a message marks it read", Boolean(await b.waitFor(`document.querySelector('[aria-pressed=true] span')?.textContent === '2'`)));
   await press("Archive");
   await sleep(300);
-  ctx.check("archive moves it out of the inbox", (await b.eval(`document.querySelectorAll('ul button[aria-expanded]').length`)) === 2);
+  ctx.check("archive moves it out of the inbox", (await b.eval(`document.querySelectorAll('button[data-message]').length`)) === 2);
   const visitorRead = await (await api(`/rest/v1/messages?select=*`)).json();
   ctx.check("visitors can't read messages", Array.isArray(visitorRead) && visitorRead.length === 0);
 }

@@ -1,43 +1,92 @@
 "use client";
 
+import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, ShieldCheck, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { adminClient, currentScreen, friendlyAuthError } from "@/lib/admin/client";
 import { SCREEN_PATH, normalizeTotp, type AdminScreen } from "@/lib/admin/flow";
-import { Button, CodeField, ErrorText, Field, Loading, Panel } from "./admin-ui";
+import { basePath } from "@/lib/site-url";
+import { Button, cx, Field, Input, Notice, OtpInput, Select, Spinner } from "./admin-ui";
 import { useAdminGate } from "./use-admin-gate";
 
 const message = (e: unknown) => friendlyAuthError(e instanceof Error ? e.message : String(e));
 
-/** Explains the screens that have no page of their own. */
+// ── Layout for everything before the app opens ──────────────────────────────
+function AuthLayout({ icon, title, intro, step, children, footer }: { icon?: React.ReactNode; title: string; intro?: React.ReactNode; step?: 1 | 2; children?: React.ReactNode; footer?: React.ReactNode }) {
+  return (
+    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-12">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(circle_at_50%_0%,var(--a-accent-soft),transparent_55%),linear-gradient(var(--a-line)_1px,transparent_1px),linear-gradient(90deg,var(--a-line)_1px,transparent_1px)] [background-size:100%_100%,32px_32px,32px_32px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]"
+      />
+      <main id="main" className="a-pop relative w-full max-w-[380px]">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <span className="mb-4 flex size-11 items-center justify-center rounded-xl border border-a-line bg-a-panel text-a-text shadow-a">{icon ?? <Lock className="size-5" />}</span>
+          {step && (
+            <ol aria-label="Sign-in steps" className="mb-3 flex items-center gap-2 text-[11.5px] text-a-faint">
+              <li className={cx("flex items-center gap-1.5", step === 1 && "font-medium text-a-text")} aria-current={step === 1 ? "step" : undefined}>
+                <span className="size-1.5 rounded-full bg-a-accent" /> Password
+              </li>
+              <li aria-hidden className="h-px w-6 bg-a-line-strong" />
+              <li className={cx("flex items-center gap-1.5", step === 2 && "font-medium text-a-text")} aria-current={step === 2 ? "step" : undefined}>
+                <span className={cx("size-1.5 rounded-full", step === 2 ? "bg-a-accent" : "bg-a-line-strong")} /> Code
+              </li>
+            </ol>
+          )}
+          <h1 className="text-[20px] font-semibold tracking-[-0.02em]">{title}</h1>
+          {intro && <div className="mt-1.5 text-[13.5px] text-a-muted">{intro}</div>}
+        </div>
+        {children && <div className="rounded-xl border border-a-line bg-a-panel p-5 shadow-a">{children}</div>}
+        <div className="mt-5 flex items-center justify-center gap-4 text-[12.5px] text-a-muted">
+          {footer}
+          <a href={`${basePath}/`} className="inline-flex items-center gap-1 hover:text-a-text">
+            <ArrowLeft className="size-3.5" /> Back to site
+          </a>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/** Explains the screens that have no page of their own, or shows a spinner. */
 export function GateNotice({ screen, error }: { screen: AdminScreen | null; error: string | null }) {
-  if (error) return <Panel title="Can’t open the admin"><ErrorText>{error}</ErrorText></Panel>;
+  if (error)
+    return (
+      <AuthLayout title="Can’t open the admin">
+        <Notice tone="bad">{error}</Notice>
+        <Button variant="secondary" className="mt-4 w-full" onClick={() => location.reload()}>
+          Try again
+        </Button>
+      </AuthLayout>
+    );
   if (screen === "unconfigured")
     return (
-      <Panel title="Admin is off" intro="This site was built without Supabase, so there is nothing to sign in to.">
-        <p className="text-step--1 text-muted">
-          Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> and rebuild. The README’s
-          “Add Supabase” section has the steps.
+      <AuthLayout title="Admin is off" intro="This site was built without Supabase, so there is nothing to sign in to.">
+        <p className="text-[13px] text-a-muted">
+          Set <code className="text-a-text">NEXT_PUBLIC_SUPABASE_URL</code> and <code className="text-a-text">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>, then rebuild. The README’s “Add Supabase” section has the steps.
         </p>
-      </Panel>
+      </AuthLayout>
     );
   if (screen === "no-owner")
     return (
-      <Panel title="One setup step left" intro="You’re signed in, but no owner is registered in the database yet.">
-        <p className="text-step--1 text-muted">
-          In the Supabase SQL editor run <code>insert into app.owner (id) values (&apos;&lt;your user id&gt;&apos;);</code> with the id from
-          Authentication → Users, then reload.
-        </p>
-        <SignOutButton className="mt-6" />
-      </Panel>
+      <AuthLayout title="One setup step left" intro="You’re signed in, but no owner is registered in the database yet.">
+        <p className="text-[13px] text-a-muted">In the Supabase SQL editor, with your id from Authentication → Users:</p>
+        <pre className="mt-2 overflow-x-auto rounded-md bg-a-sunken p-3 font-mono text-[12px]">insert into app.owner (id) values (&apos;…&apos;);</pre>
+        <p className="mt-2 text-[13px] text-a-muted">Then reload this page.</p>
+        <SignOutButton className="mt-4 w-full" />
+      </AuthLayout>
     );
   if (screen === "not-owner")
     return (
-      <Panel title="Not the owner" intro="This account can’t open the admin.">
-        <SignOutButton />
-      </Panel>
+      <AuthLayout title="Not the owner" intro="This account can’t open the admin.">
+        <SignOutButton className="w-full" />
+      </AuthLayout>
     );
-  return <Loading />;
+  return (
+    <div className="flex min-h-dvh items-center justify-center">
+      <Spinner label="Checking your session…" />
+    </div>
+  );
 }
 
 export function SignOutButton({ scope = "local", className }: { scope?: "local" | "global"; className?: string }) {
@@ -45,7 +94,7 @@ export function SignOutButton({ scope = "local", className }: { scope?: "local" 
   const [busy, setBusy] = useState(false);
   return (
     <Button
-      variant={scope === "global" ? "danger" : "quiet"}
+      variant={scope === "global" ? "danger" : "secondary"}
       busy={busy}
       className={className}
       onClick={async () => {
@@ -76,15 +125,12 @@ export function LoginScreen() {
   const { screen, error: gateError, refresh } = useAdminGate(["login"]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const idle = useSyncExternalStore(
-    noSubscribe,
-    () => new URLSearchParams(location.search).get("reason") === "idle",
-    () => false,
-  );
+  const [show, setShow] = useState(false);
+  const idle = useSyncExternalStore(noSubscribe, () => new URLSearchParams(location.search).get("reason") === "idle", () => false);
 
   if (screen !== "login") return <GateNotice screen={screen} error={gateError} />;
   return (
-    <Panel title="Sign in" intro={idle ? "You were signed out after 30 minutes of inactivity." : "Owner access only."}>
+    <AuthLayout step={1} title="Sign in to the admin" intro={idle ? "You were signed out after 30 minutes of inactivity." : "Owner access only."}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -103,15 +149,55 @@ export function LoginScreen() {
           }
         }}
       >
-        <Field label="Email" name="email" type="email" autoComplete="username" required autoFocus />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-        <ErrorText>{error}</ErrorText>
-        <Button type="submit" busy={busy} className="w-full">
+        <Field id="email" label="Email">
+          <Input id="email" name="email" type="email" autoComplete="username" required autoFocus className="h-9" />
+        </Field>
+        <Field id="password" label="Password">
+          <div className="relative">
+            <Input id="password" name="password" type={show ? "text" : "password"} autoComplete="current-password" required className="h-9 pr-9" />
+            <button
+              type="button"
+              onClick={() => setShow((s) => !s)}
+              aria-label={show ? "Hide password" : "Show password"}
+              className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded text-a-faint hover:text-a-text"
+            >
+              {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
+        </Field>
+        <Notice tone="bad">{error}</Notice>
+        <Button type="submit" busy={busy} className="h-9 w-full">
           Continue
         </Button>
       </form>
-    </Panel>
+    </AuthLayout>
   );
+}
+
+// ── Code entry shared by challenge and enrolment ─────────────────────────────
+function useCodeSubmit(verify: (code: string) => Promise<void>) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const submit = async (value = code) => {
+    if (inFlight.current) return; // auto-submit on the 6th digit + Enter must not double-send
+    const totp = normalizeTotp(value);
+    if (!totp) return setError("Enter the 6 digits shown in your app.");
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await verify(totp);
+    } catch (err) {
+      setError(message(err));
+      setCode("");
+      setBusy(false);
+    } finally {
+      inFlight.current = false;
+    }
+  };
+  return { code, setCode, error, busy, submit };
 }
 
 // ── /admin/mfa ───────────────────────────────────────────────────────────────
@@ -122,9 +208,12 @@ export function MfaScreen() {
   const { screen, error: gateError } = useAdminGate(["mfa"]);
   const [factors, setFactors] = useState<FactorLite[]>([]);
   const [factorId, setFactorId] = useState("");
-  const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const c = useCodeSubmit(async (code) => {
+    const db = await adminClient();
+    const { error } = await db.auth.mfa.challengeAndVerify({ factorId, code });
+    if (error) throw error;
+    await go(router);
+  });
 
   useEffect(() => {
     if (screen !== "mfa") return;
@@ -139,62 +228,62 @@ export function MfaScreen() {
 
   if (screen !== "mfa") return <GateNotice screen={screen} error={gateError} />;
   return (
-    <Panel title="Two-step check" intro="Enter the code from your authenticator app.">
+    <AuthLayout step={2} icon={<Smartphone className="size-5" />} title="Enter your code" intro="Open your authenticator app and type the 6-digit code." footer={<SignOutLink />}>
       <form
         className="space-y-4"
-        onSubmit={async (e) => {
+        onSubmit={(e) => {
           e.preventDefault();
-          const totp = normalizeTotp(code);
-          if (!totp) return setError("Enter the 6 digits shown in your app.");
-          setBusy(true);
-          setError(null);
-          try {
-            const db = await adminClient();
-            const { error } = await db.auth.mfa.challengeAndVerify({ factorId, code: totp });
-            if (error) throw error;
-            await go(router);
-          } catch (err) {
-            setError(message(err));
-            setCode("");
-            setBusy(false);
-          }
+          c.submit();
         }}
       >
         {factors.length > 1 && (
-          <label className="block">
-            <span className="text-step--1 font-medium">Authenticator</span>
-            <select
-              value={factorId}
-              onChange={(e) => setFactorId(e.target.value)}
-              className="mt-1.5 block h-11 w-full rounded-[var(--radius-sm)] border border-border bg-surface px-3"
-            >
+          <Field id="factor" label="Authenticator">
+            <Select id="factor" value={factorId} onChange={(e) => setFactorId(e.target.value)}>
               {factors.map((f, i) => (
                 <option key={f.id} value={f.id}>
                   {f.friendly_name || `Authenticator ${i + 1}`}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
         )}
-        <CodeField value={code} onChange={setCode} />
-        <ErrorText>{error}</ErrorText>
-        <Button type="submit" busy={busy} disabled={!factorId} className="w-full">
+        <OtpInput value={c.code} onChange={c.setCode} onComplete={(v) => factorId && c.submit(v)} invalid={Boolean(c.error)} />
+        <Notice tone="bad">{c.error}</Notice>
+        <Button type="submit" busy={c.busy} disabled={!factorId} className="h-9 w-full">
           Verify
         </Button>
       </form>
-      <div className="mt-6">
-        <SignOutButton />
-      </div>
-    </Panel>
+    </AuthLayout>
+  );
+}
+
+function SignOutLink() {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      className="hover:text-a-text"
+      onClick={async () => {
+        const db = await adminClient();
+        await db.auth.signOut({ scope: "local" });
+        router.replace(SCREEN_PATH.login);
+      }}
+    >
+      Sign out
+    </button>
   );
 }
 
 // ── Enrolment (first authenticator, or a backup one from Security) ─────────
 export function EnrollTotp({ onDone, friendlyName }: { onDone: () => void; friendlyName: string }) {
   const [enrolment, setEnrolment] = useState<{ id: string; qr: string; secret: string } | null>(null);
-  const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const c = useCodeSubmit(async (code) => {
+    const db = await adminClient();
+    const { error } = await db.auth.mfa.challengeAndVerify({ factorId: enrolment!.id, code });
+    if (error) throw error;
+    onDone();
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -210,7 +299,7 @@ export function EnrollTotp({ onDone, friendlyName }: { onDone: () => void; frien
         if (error) throw error;
         if (!cancelled) setEnrolment({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
       } catch (err) {
-        if (!cancelled) setError(message(err));
+        if (!cancelled) setLoadError(message(err));
       }
     })();
     return () => {
@@ -218,41 +307,39 @@ export function EnrollTotp({ onDone, friendlyName }: { onDone: () => void; frien
     };
   }, [friendlyName]);
 
-  if (!enrolment) return error ? <ErrorText>{error}</ErrorText> : <Loading label="Preparing a new authenticator…" />;
+  if (!enrolment) return loadError ? <Notice tone="bad">{loadError}</Notice> : <Spinner label="Preparing a new authenticator…" />;
   return (
     <form
-      className="space-y-5"
-      onSubmit={async (e) => {
+      className="space-y-4"
+      onSubmit={(e) => {
         e.preventDefault();
-        const totp = normalizeTotp(code);
-        if (!totp) return setError("Enter the 6 digits shown in your app.");
-        setBusy(true);
-        setError(null);
-        try {
-          const db = await adminClient();
-          const { error } = await db.auth.mfa.challengeAndVerify({ factorId: enrolment.id, code: totp });
-          if (error) throw error;
-          onDone();
-        } catch (err) {
-          setError(message(err));
-          setBusy(false);
-        }
+        c.submit();
       }}
     >
-      <ol className="list-decimal space-y-2 pl-5 text-step--1 text-muted">
-        <li>Open an authenticator app (1Password, Bitwarden, Google Authenticator, Aegis, …).</li>
-        <li>Scan the code, or type the key below.</li>
-        <li>Enter the 6-digit code it shows.</li>
-      </ol>
-      {/* eslint-disable-next-line @next/next/no-img-element -- data: URL from Supabase, not an optimisable asset */}
-      <img src={enrolment.qr} alt="QR code for your authenticator app" width={192} height={192} className="mx-auto rounded-md bg-white p-2" />
-      <details className="text-step--1">
-        <summary className="cursor-pointer text-muted">Can’t scan? Show the key</summary>
-        <code className="mt-2 block break-all rounded-[var(--radius-sm)] bg-surface-2 p-3 font-mono">{enrolment.secret}</code>
+      <div className="flex gap-4">
+        {/* eslint-disable-next-line @next/next/no-img-element -- data: URL from Supabase, not an optimisable asset */}
+        <img src={enrolment.qr} alt="QR code for your authenticator app" width={132} height={132} className="size-[132px] shrink-0 rounded-lg border border-a-line bg-white p-1.5" />
+        <ol className="space-y-2 text-[12.5px] text-a-muted">
+          <li>
+            <span className="font-medium text-a-text">1.</span> Open an authenticator (1Password, Bitwarden, Google Authenticator, Aegis…).
+          </li>
+          <li>
+            <span className="font-medium text-a-text">2.</span> Scan the code.
+          </li>
+          <li>
+            <span className="font-medium text-a-text">3.</span> Type the 6 digits below.
+          </li>
+        </ol>
+      </div>
+      <details className="rounded-md border border-a-line text-[12.5px]">
+        <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-a-muted select-none hover:text-a-text">
+          <KeyRound className="size-3.5" /> Can’t scan? Enter this key
+        </summary>
+        <code className="block border-t border-a-line px-3 py-2 font-mono text-[12px] break-all text-a-text select-all">{enrolment.secret}</code>
       </details>
-      <CodeField value={code} onChange={setCode} autoFocus={false} />
-      <ErrorText>{error}</ErrorText>
-      <Button type="submit" busy={busy} className="w-full">
+      <OtpInput value={c.code} onChange={c.setCode} onComplete={(v) => c.submit(v)} autoFocus={false} invalid={Boolean(c.error)} />
+      <Notice tone="bad">{c.error}</Notice>
+      <Button type="submit" busy={c.busy} className="h-9 w-full">
         Verify and turn on
       </Button>
     </form>
@@ -265,14 +352,14 @@ export function MfaSetupScreen() {
   const { screen, error } = useAdminGate(["mfa-setup"]);
   if (screen !== "mfa-setup") return <GateNotice screen={screen} error={error} />;
   return (
-    <Panel
+    <AuthLayout
+      step={2}
+      icon={<ShieldCheck className="size-5" />}
       title="Set up two-step sign-in"
-      intro="The admin requires a code from an authenticator app on every sign-in. Afterwards, add a second one under Security: it is your only way back in if you lose this one."
+      intro="Every sign-in needs a code from an authenticator app. Add a backup one under Security afterwards."
+      footer={<SignOutLink />}
     >
       <EnrollTotp friendlyName="Primary" onDone={() => go(router)} />
-      <div className="mt-6">
-        <SignOutButton />
-      </div>
-    </Panel>
+    </AuthLayout>
   );
 }

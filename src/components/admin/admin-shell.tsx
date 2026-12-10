@@ -1,52 +1,388 @@
 "use client";
 
+import {
+  Briefcase,
+  ChevronRight,
+  ExternalLink,
+  FileText,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Monitor,
+  Moon,
+  Plus,
+  Search,
+  ShieldCheck,
+  Sun,
+  X,
+} from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { adminClient } from "@/lib/admin/client";
+import { listItems, type ListRow } from "@/lib/admin/content";
+import { SCREEN_PATH } from "@/lib/admin/flow";
 import { basePath } from "@/lib/site-url";
-import { SignOutButton } from "./screens";
+import { cx, IconButton, Kbd } from "./admin-ui";
+import { setAdminMode, useAdminMode, type AdminMode } from "./mode";
 
-const NAV = [
-  { href: "/admin/", label: "Overview", match: (p: string) => p === "/admin/" },
-  { href: "/admin/posts/", label: "Posts", match: (p: string) => p.startsWith("/admin/posts/") },
-  { href: "/admin/work/", label: "Work", match: (p: string) => p.startsWith("/admin/work/") },
-  { href: "/admin/messages/", label: "Messages", match: (p: string) => p.startsWith("/admin/messages/") },
-  { href: "/admin/security/", label: "Security", match: (p: string) => p.startsWith("/admin/security/") },
+// ── Navigation model (also feeds the command palette) ────────────────────────
+type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; match: (p: string) => boolean; badge?: "unread" };
+const NAV: { group: string; items: NavItem[] }[] = [
+  {
+    group: "Site",
+    items: [
+      { href: "/admin/", label: "Overview", icon: LayoutDashboard, match: (p) => p === "/admin/" },
+      { href: "/admin/posts/", label: "Posts", icon: FileText, match: (p) => p.startsWith("/admin/posts/") },
+      { href: "/admin/work/", label: "Work", icon: Briefcase, match: (p) => p.startsWith("/admin/work/") },
+      { href: "/admin/messages/", label: "Messages", icon: Inbox, match: (p) => p.startsWith("/admin/messages/"), badge: "unread" },
+    ],
+  },
+  {
+    group: "Settings",
+    items: [{ href: "/admin/security/", label: "Security", icon: ShieldCheck, match: (p) => p.startsWith("/admin/security/") }],
+  },
 ];
 
-export function AdminNav() {
+function useAdminPath() {
   const raw = usePathname() ?? "/";
-  const path = (basePath && raw.startsWith(basePath) ? raw.slice(basePath.length) : raw).replace(/\/?$/, "/");
+  return (basePath && raw.startsWith(basePath) ? raw.slice(basePath.length) : raw).replace(/\/?$/, "/");
+}
+
+// ── Small shared stores: unread count, signed-in email ───────────────────────
+let unread = 0;
+let email = "";
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
+
+/** Re-count unread messages (call after changing a message's status). */
+export async function refreshUnread() {
+  const db = await adminClient();
+  const [{ data }, { data: s }] = await Promise.all([db.from("messages").select("id").eq("status", "new"), db.auth.getSession()]);
+  unread = data?.length ?? 0;
+  email = s.session?.user.email ?? "";
+  emit();
+}
+const useUnread = () => useSyncExternalStore(subscribe, () => unread, () => 0);
+const useEmail = () => useSyncExternalStore(subscribe, () => email, () => "");
+
+async function signOut(router: ReturnType<typeof useRouter>) {
+  const db = await adminClient();
+  await db.auth.signOut({ scope: "local" });
+  router.replace(SCREEN_PATH.login);
+}
+
+// ── Sidebar ──────────────────────────────────────────────────────────────────
+function ModeSwitch() {
+  const mode = useAdminMode();
+  const opts: { value: AdminMode; label: string; icon: typeof Sun }[] = [
+    { value: "light", label: "Light", icon: Sun },
+    { value: "dark", label: "Dark", icon: Moon },
+    { value: "system", label: "System", icon: Monitor },
+  ];
   return (
-    <nav aria-label="Admin" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-step--1">
-      {NAV.map((n) => (
-        <Link
-          key={n.href}
-          href={n.href}
-          aria-current={n.match(path) ? "page" : undefined}
-          className="text-muted hover:text-text aria-[current=page]:font-medium aria-[current=page]:text-text"
+    <div role="radiogroup" aria-label="Admin appearance" className="flex rounded-md border border-a-line bg-a-sunken p-0.5">
+      {opts.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={mode === o.value}
+          title={o.label}
+          onClick={() => setAdminMode(o.value)}
+          className="flex h-6 flex-1 items-center justify-center rounded text-a-faint transition-colors hover:text-a-text aria-checked:bg-a-panel aria-checked:text-a-text aria-checked:shadow-sm"
         >
-          {n.label}
-        </Link>
+          <o.icon className="size-3.5" />
+          <span className="sr-only">{o.label}</span>
+        </button>
       ))}
-      <Link href="/" className="text-muted hover:text-text">
-        View site ↗
-      </Link>
-    </nav>
+    </div>
   );
 }
 
-export function Shell({ title, actions, children }: { title: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const path = useAdminPath();
+  const count = useUnread();
+  const mail = useEmail();
+  const router = useRouter();
   return (
-    <div className="py-10">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <AdminNav />
-        <SignOutButton />
+    <div className="flex h-full flex-col">
+      <div className="flex h-12 items-center gap-2.5 px-4">
+        <span className="flex size-6 items-center justify-center rounded-md bg-a-text text-[11px] font-bold text-a-bg">A</span>
+        <span className="text-[13.5px] font-semibold">Admin</span>
       </div>
-      <div className="mt-10 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-step-3">{title}</h1>
-        {actions}
+      <nav aria-label="Admin" className="flex-1 space-y-5 overflow-y-auto px-2 py-3">
+        {NAV.map((g) => (
+          <div key={g.group}>
+            <p className="px-2 pb-1 text-[11px] font-medium tracking-wide text-a-faint uppercase">{g.group}</p>
+            <ul className="space-y-px">
+              {g.items.map((n) => {
+                const active = n.match(path);
+                return (
+                  <li key={n.href}>
+                    <Link
+                      href={n.href}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      className="flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-a-muted transition-colors hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-hover aria-[current=page]:font-medium aria-[current=page]:text-a-text"
+                    >
+                      <n.icon className="size-4 shrink-0" />
+                      <span className="flex-1">{n.label}</span>
+                      {n.badge === "unread" && count > 0 && (
+                        <span className="rounded-full bg-a-accent px-1.5 text-[11px] font-semibold text-a-on-accent tabular-nums" aria-label={`${count} unread`}>
+                          {count}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <div className="space-y-2 border-t border-a-line p-3">
+        <ModeSwitch />
+        <a href={`${basePath}/`} target="_blank" rel="noopener noreferrer" className="flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text">
+          <ExternalLink className="size-4" /> View site
+        </a>
+        <div className="flex items-center gap-2 px-2">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-a-accent-soft text-[11px] font-semibold text-a-accent uppercase">{mail[0] ?? "·"}</span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] text-a-muted" title={mail}>
+            {mail || "Signed in"}
+          </span>
+          <IconButton label="Sign out" onClick={() => signOut(router)}>
+            <LogOut className="size-4" />
+          </IconButton>
+        </div>
       </div>
-      <div className="mt-8">{children}</div>
+    </div>
+  );
+}
+
+// ── Command palette ──────────────────────────────────────────────────────────
+type Command = { id: string; group: string; label: string; hint?: string; icon?: React.ComponentType<{ className?: string }>; run: () => void };
+
+function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const [content, setContent] = useState<{ posts: ListRow[]; projects: ListRow[] } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Mounted fresh each time it opens, so query and selection start empty.
+  useEffect(() => {
+    inputRef.current?.focus();
+    Promise.all([listItems("post"), listItems("project")]).then(
+      ([posts, projects]) => setContent({ posts, projects }),
+      () => setContent({ posts: [], projects: [] }),
+    );
+  }, []);
+
+  const go = useCallback(
+    (href: string) => () => {
+      onClose();
+      router.push(href);
+    },
+    [onClose, router],
+  );
+
+  const commands = useMemo<Command[]>(() => {
+    const list: Command[] = [
+      ...NAV.flatMap((g) => g.items.map((n) => ({ id: `nav-${n.href}`, group: "Go to", label: n.label, icon: n.icon, run: go(n.href) }))),
+      { id: "new-post", group: "Create", label: "New post", icon: Plus, run: go("/admin/posts/edit/") },
+      { id: "new-project", group: "Create", label: "New project", icon: Plus, run: go("/admin/work/edit/") },
+      ...(content?.posts ?? []).map((p) => ({ id: `p-${p.id}`, group: "Posts", label: p.title, hint: p.status, icon: FileText, run: go(`/admin/posts/edit/?id=${p.id}`) })),
+      ...(content?.projects ?? []).map((p) => ({ id: `w-${p.id}`, group: "Work", label: p.title, hint: p.status, icon: Briefcase, run: go(`/admin/work/edit/?id=${p.id}`) })),
+      ...(["light", "dark", "system"] as const).map((m) => ({
+        id: `mode-${m}`,
+        group: "Appearance",
+        label: m === "system" ? "Match system" : `${m[0].toUpperCase()}${m.slice(1)} mode`,
+        icon: m === "light" ? Sun : m === "dark" ? Moon : Monitor,
+        run: () => {
+          setAdminMode(m);
+          onClose();
+        },
+      })),
+      {
+        id: "site",
+        group: "Other",
+        label: "View site",
+        icon: ExternalLink,
+        run: () => {
+          window.open(`${basePath}/`, "_blank", "noopener");
+          onClose();
+        },
+      },
+      {
+        id: "signout",
+        group: "Other",
+        label: "Sign out",
+        icon: LogOut,
+        run: () => {
+          onClose();
+          signOut(router);
+        },
+      },
+    ];
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return words.length ? list.filter((c) => words.every((w) => `${c.label} ${c.group}`.toLowerCase().includes(w))) : list.filter((c) => c.group !== "Posts" && c.group !== "Work");
+  }, [content, query, go, onClose, router]);
+
+  if (!open) return null;
+  let lastGroup = "";
+  return (
+    <div className="a-fade fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-[12vh] backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label="Command menu" className="a-pop w-full max-w-lg overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a-lg">
+        <div className="flex items-center gap-2 border-b border-a-line px-3">
+          <Search className="size-4 text-a-faint" aria-hidden />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") onClose();
+              else if (e.key === "Enter") commands[active]?.run();
+              else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive((a) => (e.key === "ArrowDown" ? Math.min(a + 1, commands.length - 1) : Math.max(a - 1, 0)));
+              }
+            }}
+            placeholder="Search pages, posts, projects, actions…"
+            aria-label="Search commands"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="cmd-list"
+            aria-activedescendant={commands[active] ? `cmd-${commands[active].id}` : undefined}
+            className="h-12 flex-1 bg-transparent text-[14px] outline-none placeholder:text-a-faint"
+          />
+          <Kbd>Esc</Kbd>
+        </div>
+        <ul id="cmd-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-1.5">
+          {commands.length === 0 && <li className="px-3 py-8 text-center text-[13px] text-a-muted">No matches.</li>}
+          {commands.map((c, i) => {
+            const header = c.group !== lastGroup ? ((lastGroup = c.group), c.group) : null;
+            return (
+              <li key={c.id} role="presentation">
+                {header && <p className="px-2 pt-2 pb-1 text-[11px] font-medium text-a-faint">{header}</p>}
+                <div
+                  id={`cmd-${c.id}`}
+                  role="option"
+                  aria-selected={i === active}
+                  onMouseMove={() => setActive(i)}
+                  onClick={c.run}
+                  className="flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] aria-selected:bg-a-hover"
+                >
+                  {c.icon && <c.icon className="size-4 text-a-muted" />}
+                  <span className="flex-1 truncate">{c.label}</span>
+                  {c.hint && <span className="text-[12px] text-a-faint capitalize">{c.hint}</span>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+// ── Shell ────────────────────────────────────────────────────────────────────
+export type Crumb = { label: string; href?: string };
+
+export function Shell({ title, crumbs, actions, children, wide }: { title: React.ReactNode; crumbs?: Crumb[]; actions?: React.ReactNode; children: React.ReactNode; wide?: boolean }) {
+  const [drawer, setDrawer] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const path = useAdminPath();
+
+  useEffect(() => {
+    refreshUnread().catch(() => {});
+  }, [path]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="flex min-h-dvh">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-a-line bg-a-sunken lg:block">
+        <Sidebar />
+      </aside>
+      {drawer && (
+        <div className="a-fade fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setDrawer(false)}>
+          <aside className="a-pop h-full w-64 border-r border-a-line bg-a-sunken" onClick={(e) => e.stopPropagation()}>
+            <div className="absolute top-2 left-56">
+              <IconButton label="Close menu" onClick={() => setDrawer(false)}>
+                <X className="size-4" />
+              </IconButton>
+            </div>
+            <Sidebar onNavigate={() => setDrawer(false)} />
+          </aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-a-line bg-a-bg/85 px-3 backdrop-blur sm:px-5">
+          <IconButton label="Open menu" className="lg:hidden" onClick={() => setDrawer(true)}>
+            <Menu className="size-4" />
+          </IconButton>
+          <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1 text-[13px]">
+            {(crumbs ?? []).map((c) => (
+              <span key={c.label} className="flex items-center gap-1 text-a-muted">
+                {c.href ? (
+                  <Link href={c.href} className="hover:text-a-text">
+                    {c.label}
+                  </Link>
+                ) : (
+                  c.label
+                )}
+                <ChevronRight className="size-3.5 text-a-faint" aria-hidden />
+              </span>
+            ))}
+            <span className="truncate font-medium">{title}</span>
+          </nav>
+          <button
+            type="button"
+            onClick={() => setPalette(true)}
+            className="hidden h-8 items-center gap-2 rounded-md border border-a-line bg-a-panel px-2.5 text-[13px] text-a-faint transition-colors hover:text-a-muted sm:flex"
+          >
+            <Search className="size-3.5" /> Search
+            <span className="ml-4 flex gap-0.5">
+              <Kbd>Ctrl</Kbd>
+              <Kbd>K</Kbd>
+            </span>
+          </button>
+          {actions && <div className="flex items-center gap-2">{actions}</div>}
+        </header>
+        <main id="main" className={cx("mx-auto w-full flex-1 px-4 py-6 sm:px-6 lg:py-8", wide ? "max-w-[1400px]" : "max-w-[1100px]")}>
+          {children}
+        </main>
+      </div>
+      {palette && <CommandPalette open onClose={() => setPalette(false)} />}
+    </div>
+  );
+}
+
+/** Page heading inside the shell: title, optional description and actions. */
+export function PageTitle({ children, description, actions }: { children: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{children}</h1>
+        {description && <p className="mt-1 text-[13.5px] text-a-muted">{description}</p>}
+      </div>
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
   );
 }
