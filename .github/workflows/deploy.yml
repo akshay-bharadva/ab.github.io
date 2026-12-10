@@ -41,6 +41,9 @@ jobs:
       - name: Test database migrations and security rules
         run: npm run test:db
 
+      - name: End-to-end tests (live content and admin, against a mock Supabase)
+        run: npm run e2e
+
       - name: Build static site
         run: npm run build
         env:

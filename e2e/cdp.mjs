@@ -83,6 +83,12 @@ export async function launch() {
         await sleep(150);
       }
     },
+    /** Save a PNG of the viewport (or the full page). */
+    async screenshot(file, { fullPage = false } = {}) {
+      const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: fullPage });
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(file, Buffer.from(data, "base64"));
+    },
     async close() {
       ws.close();
       proc.kill();

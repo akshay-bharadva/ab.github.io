@@ -14,7 +14,12 @@ npm run dev                         # http://localhost:3000
 npm run check                       # typecheck + lint + tests + build
 npm run build && npm run preview    # serve the real static output from out/
 npm run test:db                     # migrations + SQL security tests in Docker Postgres
+npm run e2e                         # browser tests of live content and the admin, against a mock Supabase
 ```
+
+`npm run e2e` leaves a build pointed at the mock in `out/`; run `npm run build` afterwards if you want to preview.
+A `.env` file is read by every build, including `npm run build`. To check pure static mode with one present, blank the variables:
+`NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY= npm run build`.
 
 Show drafts locally: set `SHOW_DRAFTS=1` before `npm run dev` (PowerShell: `$env:SHOW_DRAFTS=1; npm run dev`).
 
@@ -63,6 +68,22 @@ Four themes share the same content: **Minimal**, **Field Notes**, **Cyber** and 
    - Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (public values)
    - Secret: `SUPABASE_SECRET_KEY` (used only by the keep-alive workflow)
 6. Push or re-run the deploy. The build log says `[content] live mode` or `static mode: <reason>`.
+
+### What live mode adds
+
+- **Edits show up without a rebuild.** Post and case-study pages load the built version, then check the database in the background and swap in a newer version if there is one.
+- **New posts work at their real URL right away.** `/blog/<new-slug>` and `/work/<new-slug>` are served by the 404 page, which asks the database and renders the item. The next deploy turns them into real pages.
+- If the database is slow, paused or down, visitors get the built site, and live checks pause for five minutes.
+
+### Admin
+
+`/admin/` is for you only: email + password, then a 6-digit code from an authenticator app.
+
+1. Run all three migrations (the third adds the admin functions).
+2. Sign in at `/admin/login/`. The first time, you'll scan a QR code to set up your authenticator.
+3. Go to **Security** and add a second authenticator (a password manager or another phone). Supabase has no recovery codes in this setup, so the second one is how you get back in if you lose the first.
+
+The database, not the page, decides access: owner data needs the account in `app.owner` **and** an MFA-verified session. The session is kept per browser tab (it never touches `localStorage`, which other `<you>.github.io` sites share) and ends after 30 minutes idle or when you close the tab.
 
 Keep-alive: `.github/workflows/keepalive.yml` writes a heartbeat row every 3 days so the free project isn't paused, and stops GitHub disabling the schedule after 60 quiet days.
 

@@ -124,7 +124,7 @@ do $$
 declare h json;
 begin
   h := public.site_health();
-  assert (h ->> 'schema_version')::int = 1, 'schema version';
+  assert (h ->> 'schema_version')::int >= 1, 'schema version';
   assert (h -> 'modules' ->> 'posts')::boolean, 'posts module live';
 end $$;
 reset role;

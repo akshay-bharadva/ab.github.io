@@ -1,0 +1,70 @@
+// The admin's Supabase client. Separate from the visitors' read-only client
+// (src/lib/live.ts) and loaded only on /admin pages.
+//
+// The session lives in sessionStorage, not localStorage: a project site on
+// <user>.github.io shares its origin with every other Pages site of that
+// user, and localStorage would hand the session to all of them for weeks.
+// sessionStorage is per tab and gone when the tab closes.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { readSupabaseEnv } from "../content/probe";
+import { nextScreen, type AdminFacts, type AdminScreen } from "./flow";
+
+const ENV = readSupabaseEnv({
+  NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+});
+
+export const adminConfigured = ENV !== null;
+
+let clientPromise: Promise<SupabaseClient> | undefined;
+
+export function adminClient(): Promise<SupabaseClient> {
+  if (!ENV) return Promise.reject(new Error("Supabase is not configured"));
+  return (clientPromise ??= import("@supabase/supabase-js").then(({ createClient }) =>
+    createClient(ENV.url, ENV.key, {
+      auth: {
+        storage: window.sessionStorage,
+        storageKey: "admin-auth",
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: false,
+      },
+    }),
+  ));
+}
+
+export type AdminStatus = NonNullable<AdminFacts["status"]>;
+
+/** Gathers what nextScreen() needs. Network errors propagate to the caller. */
+export async function currentFacts(): Promise<AdminFacts> {
+  if (!ENV) return { configured: false, signedIn: false, verifiedFactors: 0 };
+  const db = await adminClient();
+  const { data: sessionData } = await db.auth.getSession();
+  if (!sessionData.session) return { configured: true, signedIn: false, verifiedFactors: 0 };
+
+  const [status, factors] = await Promise.all([db.rpc("admin_status"), db.auth.mfa.listFactors()]);
+  if (status.error) throw new Error(status.error.message);
+  if (factors.error) throw new Error(factors.error.message);
+  return {
+    configured: true,
+    signedIn: true,
+    status: status.data as AdminStatus,
+    verifiedFactors: factors.data.totp.length,
+  };
+}
+
+export async function currentScreen(): Promise<AdminScreen> {
+  return nextScreen(await currentFacts());
+}
+
+/** Generic wording on purpose: never reveal whether the email exists. */
+export function friendlyAuthError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("invalid login") || m.includes("invalid credentials") || m.includes("email not confirmed"))
+    return "That email and password don’t match.";
+  if (m.includes("rate limit") || m.includes("too many")) return "Too many attempts. Wait a few minutes and try again.";
+  if (m.includes("invalid totp") || m.includes("invalid code") || m.includes("expired"))
+    return "That code didn’t work. Codes change every 30 seconds; try the current one.";
+  if (m.includes("fetch") || m.includes("network")) return "Couldn’t reach the database. Check your connection.";
+  return "Something went wrong. Try again.";
+}
