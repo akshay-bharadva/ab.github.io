@@ -90,6 +90,12 @@ function buildProcessor(trusted: boolean) {
     .use(rehypeShiki, {
       themes: { light: "github-light", dark: "github-dark-dimmed" },
       defaultColor: false,
+      // Without `langs`, Shiki compiles all ~200 grammars before the first
+      // block (≈7 s in a browser). Preload the usual ones; load others the
+      // first time a post uses them; unknown names render as plain text.
+      langs: ["ts", "tsx", "js", "jsx", "json", "bash", "css", "html", "sql", "yaml", "md", "diff"],
+      lazy: true,
+      fallbackLanguage: "text",
     })
     .use(rehypeStringify)
     .freeze();

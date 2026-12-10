@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Container } from "@/components/site-chrome";
-import { Prose, TableOfContents, Tag } from "@/components/ui";
+import { PostArticle } from "@/components/articles";
+import { LiveArticle } from "@/components/live-article";
 import { getRepo } from "@/lib/content";
-import { absoluteUrl, formatDate } from "@/lib/site-url";
+import { absoluteUrl } from "@/lib/site-url";
 
 export const dynamicParams = false;
 
@@ -55,44 +56,9 @@ export default async function PostPage({ params }: PageProps<"/blog/[slug]">) {
 
   return (
     <Container>
-      <article>
-        <header className="pb-10 pt-14 sm:pt-20">
-          <Link href="/blog" className="text-step--1 text-muted hover:text-text">
-            <span aria-hidden>←</span> Writing
-          </Link>
-          <h1 className="mt-8 max-w-[24ch] text-step-3" data-scramble>{post.title}</h1>
-          {post.subtitle && <p className="mt-4 max-w-[60ch] text-step-1 text-muted">{post.subtitle}</p>}
-          <p className="tabular mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-step--1 text-muted">
-            <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
-            <span aria-hidden>·</span>
-            <span>{post.readingMinutes} min read</span>
-            {post.updatedAt && (
-              <>
-                <span aria-hidden>·</span>
-                <span>Updated {formatDate(post.updatedAt)}</span>
-              </>
-            )}
-          </p>
-          {post.tags.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {post.tags.map((t) => (
-                <Tag key={t}>{t}</Tag>
-              ))}
-            </div>
-          )}
-        </header>
-
-        <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_14rem]">
-          <Prose html={post.html} />
-          {post.toc && (
-            <aside className="hidden xl:block">
-              <div className="sticky top-24">
-                <TableOfContents headings={post.headings} />
-              </div>
-            </aside>
-          )}
-        </div>
-      </article>
+      <LiveArticle kind="post" slug={post.slug} revision={post.revision}>
+        <PostArticle post={post} />
+      </LiveArticle>
 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 

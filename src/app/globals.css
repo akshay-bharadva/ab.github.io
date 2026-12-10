@@ -534,3 +534,12 @@ html[data-motion="reduced"] *::after {
   html { background: #fff; color: #000; }
   .prose a::after { content: " (" attr(href) ")"; font-size: 0.85em; }
 }
+
+/* ── 404 resolver: while checking the database, show a skeleton, not "not found" ── */
+.resolving-skeleton { display: none; }
+html[data-resolving] .resolving-skeleton { display: block; }
+html[data-resolving] .resolving-hide { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-resolving] .resolving-skeleton > div { animation: pulse 1.2s ease-in-out infinite; }
+}
+@keyframes pulse { 50% { opacity: 0.5; } }

@@ -82,3 +82,22 @@ export function SiteFooter({ site }: { site: Site }) {
     </footer>
   );
 }
+
+/** Skip link, header, main landmark and footer: everything around a public page. */
+export function SiteChrome({ site, children }: { site: Site; children: React.ReactNode }) {
+  return (
+    <>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-text focus:px-4 focus:py-2 focus:text-bg"
+      >
+        Skip to content
+      </a>
+      <SiteHeader site={site} />
+      <main id="main" className="flex-1">
+        {children}
+      </main>
+      <SiteFooter site={site} />
+    </>
+  );
+}

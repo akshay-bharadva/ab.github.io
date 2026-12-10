@@ -26,6 +26,19 @@ describe("renderMarkdown", () => {
   });
 });
 
+describe("renderMarkdown code languages", () => {
+  it("loads a language outside the preload list on first use", async () => {
+    const { html } = await renderMarkdown("```python\ndef f():\n    return 1\n```", { basePath: "" });
+    expect(html).toContain('class="shiki');
+    expect(html).toMatch(/--shiki-light:#[0-9A-Fa-f]{6}[^>]*>def</);
+  });
+
+  it("renders an unknown language as plain text instead of failing", async () => {
+    const { html } = await renderMarkdown("```notalanguage\nhello\n```", { basePath: "" });
+    expect(html).toContain("hello");
+  });
+});
+
 describe("readingMinutes", () => {
   it("never reports zero", () => {
     expect(readingMinutes("")).toBe(1);

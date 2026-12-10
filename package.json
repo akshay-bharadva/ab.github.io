@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "test:db": "node scripts/test-db.mjs",
-    "seed:supabase": "tsx scripts/seed-supabase.mts"
+    "seed:supabase": "tsx scripts/seed-supabase.mts",
+    "e2e:live": "node e2e/live.mjs"
   },
   "dependencies": {
     "@shikijs/rehype": "^4.6.1",

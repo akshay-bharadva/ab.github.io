@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Geist, Geist_Mono, IBM_Plex_Mono, Instrument_Serif, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { Effects } from "@/components/effects";
-import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { buildAppearanceScript, type SiteAppearance } from "@/lib/appearance";
 import { getRepo } from "@/lib/content";
 import { siteUrl } from "@/lib/site-url";
@@ -65,17 +64,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <div className="skin-bg" aria-hidden />
         <div className="scroll-progress" aria-hidden />
         <Effects />
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-text focus:px-4 focus:py-2 focus:text-bg"
-        >
-          Skip to content
-        </a>
-        <SiteHeader site={site} />
-        <main id="main" className="flex-1">
-          {children}
-        </main>
-        <SiteFooter site={site} />
+        {children}
       </body>
     </html>
   );

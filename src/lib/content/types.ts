@@ -1,9 +1,12 @@
 import type { About, Home, Now, PostFrontmatter, ProjectFrontmatter, Site, Uses } from "./schemas";
 
-export type ProjectSummary = ProjectFrontmatter & { slug: string };
+/** `revision` is the database row's updated_at; absent for repo files. Live pages compare it to spot newer content. */
+type Revisioned = { revision?: string };
+
+export type ProjectSummary = ProjectFrontmatter & Revisioned & { slug: string };
 export type Project = ProjectSummary & { html: string; headings: Heading[] };
 
-export type PostSummary = PostFrontmatter & { slug: string; readingMinutes: number };
+export type PostSummary = PostFrontmatter & Revisioned & { slug: string; readingMinutes: number };
 export type Post = PostSummary & { html: string; headings: Heading[] };
 
 export type Heading = { id: string; text: string; depth: 2 | 3 };

@@ -28,8 +28,8 @@ function parse<S extends z.ZodTypeAny>(schema: S, value: unknown, where: string)
 
 // Columns for list views: no bodies, so listings stay small.
 const PROJECT_LIST =
-  "slug,title,subtitle,summary,kind,status,role,company,team_size,start_month,end_month,featured,sort_order,cover,cover_alt,stack,tags,metrics,links,toc";
-const POST_LIST = "slug,title,subtitle,excerpt,status,published_at,content_updated_on,tags,featured,canonical_url,toc,body_md";
+  "slug,title,subtitle,summary,kind,status,role,company,team_size,start_month,end_month,featured,sort_order,cover,cover_alt,stack,tags,metrics,links,toc,updated_at";
+const POST_LIST = "slug,title,subtitle,excerpt,status,published_at,content_updated_on,tags,featured,canonical_url,toc,body_md,updated_at";
 
 type ProjectRow = Record<string, unknown>;
 type PostRow = Record<string, unknown>;
@@ -64,7 +64,7 @@ export function toProjectSummary(row: ProjectRow): ProjectSummary {
     },
     `project "${slug}"`,
   );
-  return { ...meta, slug };
+  return { ...meta, slug, revision: typeof row.updated_at === "string" ? row.updated_at : undefined };
 }
 
 export function toPostSummary(row: PostRow): PostSummary {
@@ -85,7 +85,12 @@ export function toPostSummary(row: PostRow): PostSummary {
     },
     `post "${slug}"`,
   );
-  return { ...meta, slug, readingMinutes: readingMinutes(String(row.body_md ?? "")) };
+  return {
+    ...meta,
+    slug,
+    readingMinutes: readingMinutes(String(row.body_md ?? "")),
+    revision: typeof row.updated_at === "string" ? row.updated_at : undefined,
+  };
 }
 
 export function createSupabaseRepo(env: SupabaseEnv, client?: SupabaseClient): ContentRepository {
