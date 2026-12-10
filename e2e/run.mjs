@@ -10,6 +10,7 @@ import path from "node:path";
 import { adminSuite } from "./admin.mjs";
 import { launch } from "./cdp.mjs";
 import { contentSuite } from "./content.mjs";
+import { documentsSuite } from "./documents.mjs";
 import { liveSuite } from "./live.mjs";
 import { pagesSuite } from "./pages.mjs";
 
@@ -92,13 +93,17 @@ try {
     console.log("\n— editing content and the inbox —");
     await contentSuite(ctx);
   }
+  if (!only || only === "content") {
+    console.log("\n— editing pages —");
+    await documentsSuite(ctx);
+  }
   // --shots=<dir>: after the suites (still signed in), save admin screens in both modes for a visual check.
   const shots = process.argv.find((a) => a.startsWith("--shots="))?.slice(8);
   if (shots) {
     const b = ctx.browser;
     for (const mode of ["light", "dark"]) {
       await b.eval(`localStorage.setItem('admin-mode', '${mode}')`);
-      for (const [name, url] of [["overview", "/admin/"], ["posts", "/admin/posts/"], ["editor", "/admin/posts/edit/"], ["messages", "/admin/messages/"], ["security", "/admin/security/"]]) {
+      for (const [name, url] of [["overview", "/admin/"], ["posts", "/admin/posts/"], ["editor", "/admin/posts/edit/"], ["messages", "/admin/messages/"], ["security", "/admin/security/"], ["pages", "/admin/pages/about/"]]) {
         await b.goto(`${ctx.base}${url}`, 200);
         await b.waitFor(`!!document.querySelector('main h1, main textarea') && !document.querySelector('.animate-pulse')`, 8000).catch(() => {});
         await new Promise((r) => setTimeout(r, 400));

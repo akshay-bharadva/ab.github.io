@@ -145,6 +145,8 @@ end $$;
 ```
 Token = fine-grained PAT scoped to this one repo, *Contents: write* only, stored in Supabase Vault. `deploy.yml` uses `concurrency: { group: pages, cancel-in-progress: true }` so ten quick edits = one deploy. Also keep a manual **"Publish site"** button in admin.
 
+**Whole pages are live too (schema v3).** Everything else visitors see (site settings, Home, About, Now, Uses, the Blog and Work lists, header and footer) uses the same idea as T2. The build stores `content_revision()`, an md5 over the `updated_at` of every row visitors can see (it runs as the caller, so RLS hides drafts and scheduled posts). After idle, each page asks for the current value. If it matches, nothing more happens. If not, the browser fetches the documents and lists once, validates them with the same zod schemas, and swaps them in through `useLive()` (`src/components/live-site.tsx`). It reuses them on client-side navigation and checks again at most every 30 s. A document that is missing or invalid, an empty list, or an outage keeps the built version. Page metadata (titles, Open Graph) stays build-time; the T4 rebuild catches it up.
+
 **Rendering content at runtime:** store bodies as **Markdown** (not MDX — MDX is code, unsafe to eval from a DB). One pipeline `unified → remark-gfm → rehype-sanitize → rehype-shiki` used at build *and* lazy-loaded in the browser only for T2/T3 so the normal page bundle stays small.
 
 ---

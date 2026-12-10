@@ -19,6 +19,7 @@ import { home } from "../content/home";
 import { now } from "../content/now";
 import { site } from "../content/site";
 import { uses } from "../content/uses";
+
 import {
   aboutSchema,
   homeSchema,
@@ -29,6 +30,9 @@ import {
   slugSchema,
   usesSchema,
 } from "../src/lib/content/schemas";
+
+/** Highest version in supabase/migrations/ (app.schema_version). */
+const LATEST_SCHEMA = 3;
 
 const root = path.resolve(import.meta.dirname, "..");
 
@@ -73,7 +77,10 @@ async function main(): Promise<number> {
       );
       return 1;
     }
-    console.log(`Connected to ${new URL(url).host} (schema v${(data as { schema_version: number }).schema_version}).`);
+    const version = (data as { schema_version: number }).schema_version;
+    console.log(`Connected to ${new URL(url).host} (schema v${version}).`);
+    if (version < LATEST_SCHEMA)
+      console.warn(`! The database is at schema v${version}; this code expects v${LATEST_SCHEMA}. Run the newer files in supabase/migrations/ (SQL editor), or live pages and some admin screens won't work.`);
   }
 
   async function collection(dir: string) {

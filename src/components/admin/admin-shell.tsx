@@ -1,28 +1,13 @@
 "use client";
 
-import {
-  Briefcase,
-  ChevronRight,
-  ExternalLink,
-  FileText,
-  Inbox,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Monitor,
-  Moon,
-  Plus,
-  Search,
-  ShieldCheck,
-  Sun,
-  X,
-} from "lucide-react";
+import { Briefcase, ChevronRight, ExternalLink, FileText, Inbox, LayoutDashboard, LogOut, Menu, Monitor, Moon, PanelsTopLeft, Plus, Search, ShieldCheck, Sun, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { adminClient } from "@/lib/admin/client";
 import { listItems, type ListRow } from "@/lib/admin/content";
 import { SCREEN_PATH } from "@/lib/admin/flow";
+import { DOCS } from "@/lib/admin/doc-specs";
 import { basePath } from "@/lib/site-url";
 import { cx, IconButton, Kbd } from "./admin-ui";
 import { setAdminMode, useAdminMode, type AdminMode } from "./mode";
@@ -34,6 +19,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: "Site",
     items: [
       { href: "/admin/", label: "Overview", icon: LayoutDashboard, match: (p) => p === "/admin/" },
+      { href: "/admin/pages/", label: "Pages", icon: PanelsTopLeft, match: (p) => p.startsWith("/admin/pages/") },
       { href: "/admin/posts/", label: "Posts", icon: FileText, match: (p) => p.startsWith("/admin/posts/") },
       { href: "/admin/work/", label: "Work", icon: Briefcase, match: (p) => p.startsWith("/admin/work/") },
       { href: "/admin/messages/", label: "Messages", icon: Inbox, match: (p) => p.startsWith("/admin/messages/"), badge: "unread" },
@@ -192,6 +178,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
   const commands = useMemo<Command[]>(() => {
     const list: Command[] = [
       ...NAV.flatMap((g) => g.items.map((n) => ({ id: `nav-${n.href}`, group: "Go to", label: n.label, icon: n.icon, run: go(n.href) }))),
+      ...DOCS.map((d) => ({ id: `doc-${d.key}`, group: "Pages", label: d.title, hint: d.description, icon: PanelsTopLeft, run: go(`/admin/pages/${d.key}/`) })),
       { id: "new-post", group: "Create", label: "New post", icon: Plus, run: go("/admin/posts/edit/") },
       { id: "new-project", group: "Create", label: "New project", icon: Plus, run: go("/admin/work/edit/") },
       ...(content?.posts ?? []).map((p) => ({ id: `p-${p.id}`, group: "Posts", label: p.title, hint: p.status, icon: FileText, run: go(`/admin/posts/edit/?id=${p.id}`) })),

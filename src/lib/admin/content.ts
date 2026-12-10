@@ -87,3 +87,45 @@ export async function deleteMessage(id: string): Promise<void> {
   const { error } = await db.from("messages").delete().eq("id", id);
   raise(error);
 }
+
+// ── Site documents (site, home, about, now, uses) ────────────────────────────
+export type DocumentRow = { key: string; data: unknown; updated_at: string };
+
+export async function listDocuments(): Promise<Omit<DocumentRow, "data">[]> {
+  const db = await adminClient();
+  const { data, error } = await db.from("site_documents").select("key,updated_at");
+  raise(error);
+  return (data ?? []) as Omit<DocumentRow, "data">[];
+}
+
+export async function getDocument(key: string): Promise<DocumentRow | null> {
+  const db = await adminClient();
+  const { data, error } = await db.from("site_documents").select("key,data,updated_at").eq("key", key).limit(1);
+  raise(error);
+  return (data?.[0] as DocumentRow) ?? null;
+}
+
+/**
+ * Creates the document (loadedAt null) or updates it only if nobody else
+ * saved it since we loaded it. Either way a lost race is a ConflictError.
+ */
+export async function saveDocument(key: string, value: unknown, loadedAt: string | null): Promise<string> {
+  const db = await adminClient();
+  if (!loadedAt) {
+    const { data, error } = await db.from("site_documents").insert({ key, data: value }).select("updated_at");
+    if (error?.code === "23505") throw new ConflictError();
+    raise(error);
+    return (data![0] as { updated_at: string }).updated_at;
+  }
+  const { data, error } = await db.from("site_documents").update({ data: value }).eq("key", key).eq("updated_at", loadedAt).select("updated_at");
+  raise(error);
+  if (!data?.length) throw new ConflictError();
+  return (data[0] as { updated_at: string }).updated_at;
+}
+
+/** Removes the database copy, so the site goes back to the repo file. */
+export async function deleteDocument(key: string): Promise<void> {
+  const db = await adminClient();
+  const { error } = await db.from("site_documents").delete().eq("key", key);
+  raise(error);
+}
