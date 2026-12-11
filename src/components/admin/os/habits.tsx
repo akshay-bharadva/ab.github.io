@@ -1,0 +1,426 @@
+"use client";
+
+import { Archive, Check, Flame, Minus, Plus, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { addDaysIso, todayIso } from "@/lib/os/dates";
+import { COLORS, deleteRow, insertRow, listAll, listHabitLogs, setHabitLog, updateRow, type Color } from "@/lib/os/db";
+import { daysOf, dueToday, heatmap, isDone, streak, streakLabel, successRate, thisWeekCount, type Habit, type HabitLog } from "@/lib/os/habits";
+import { Shell } from "../admin-shell";
+import { Button, cx, EmptyState, Field, IconButton, Input, Select, Skeleton } from "../admin-ui";
+import { GateNotice } from "../screens";
+import { useToast } from "../toast";
+import { useAdminGate } from "../use-admin-gate";
+import { COLOR_CLASS, OsProblem } from "./shared";
+
+const HISTORY_DAYS = 400;
+const LEVEL_OPACITY = ["", "opacity-30", "opacity-55", "opacity-80", "opacity-100"];
+const dayLabel = (day: string, style: "short" | "long" = "short") => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", style === "short" ? { weekday: "narrow" } : { weekday: "long", day: "numeric", month: "long" });
+};
+const cadenceLabel = (h: Habit) => (h.cadence === "daily" ? "Every day" : `${h.times_per_week}× a week`);
+
+export function HabitsScreen() {
+  const { screen, error: gateError } = useAdminGate(["ready"]);
+  const { toast } = useToast();
+  const [habits, setHabits] = useState<Habit[] | null>(null);
+  const [logs, setLogs] = useState<HabitLog[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [today, setToday] = useState(todayIso);
+
+  useEffect(() => {
+    if (screen !== "ready") return;
+    Promise.all([listAll("habits"), listHabitLogs(addDaysIso(todayIso(), -HISTORY_DAYS))]).then(([h, l]) => {
+      setHabits(h.sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at)));
+      setLogs(l);
+    }, setError);
+  }, [screen]);
+  useEffect(() => {
+    const id = setInterval(() => setToday(todayIso()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  /** Optimistic: the tick shows at once, and goes back if the save fails. */
+  const setValue = useCallback(async (habit: Habit, day: string, value: number) => {
+    let before: HabitLog[] = [];
+    setLogs((ls) => {
+      before = ls;
+      const rest = ls.filter((l) => !(l.habit_id === habit.id && l.day === day));
+      return value > 0 ? [...rest, { id: `tmp-${day}`, habit_id: habit.id, day, value, created_at: "", updated_at: "" }] : rest;
+    });
+    try {
+      const saved = await setHabitLog(habit.id, day, value);
+      if (saved) setLogs((ls) => ls.map((l) => (l.habit_id === habit.id && l.day === day ? saved : l)));
+    } catch (e) {
+      setLogs(before);
+      setError(e);
+    }
+  }, []);
+
+  if (screen !== "ready") return <GateNotice screen={screen} error={gateError} />;
+
+  const byHabit = new Map((habits ?? []).map((h) => [h.id, daysOf(h.id, logs)]));
+  const doneToday = (habits ?? []).filter((h) => !dueToday(h, byHabit.get(h.id)!, today)).length;
+  const open = habits?.find((h) => h.id === openId) ?? null;
+
+  return (
+    <Shell title="Habits" crumbs={[{ label: "Personal" }]} wide>
+      <div className={cx("grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_400px]")}>
+        <div className="min-w-0">
+          <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Habits</h1>
+              <p className="mt-0.5 text-[13px] text-a-muted" aria-live="polite">
+                {dayLabel(today, "long")}
+                {habits && habits.length > 0 && ` · ${doneToday} of ${habits.length} done`}
+              </p>
+            </div>
+            <Button icon={<Plus className="size-3.5" />} onClick={() => setAdding((a) => !a)}>
+              New habit
+            </Button>
+          </header>
+          <OsProblem error={error} />
+
+          {adding && (
+            <HabitForm
+              submitLabel="Create habit"
+              onCancel={() => setAdding(false)}
+              onSubmit={async (values) => {
+                try {
+                  const created = await insertRow("habits", { ...values, sort_order: habits?.length ?? 0 } as Partial<Habit> as never);
+                  setHabits((hs) => [...(hs ?? []), created as unknown as Habit]);
+                  setAdding(false);
+                } catch (e) {
+                  setError(e);
+                }
+              }}
+            />
+          )}
+
+          {!habits ? (
+            <div className="space-y-2">
+              <Skeleton className="h-20 rounded-xl" />
+              <Skeleton className="h-20 rounded-xl" />
+            </div>
+          ) : habits.length === 0 && !adding ? (
+            <EmptyState
+              icon={<Flame className="size-5" />}
+              title="No habits yet"
+              action={
+                <Button variant="secondary" icon={<Plus className="size-3.5" />} onClick={() => setAdding(true)}>
+                  Add your first habit
+                </Button>
+              }
+            >
+              Something small you want to do every day, or a few times a week.
+            </EmptyState>
+          ) : (
+            <ul className="space-y-2">
+              {habits.map((h) => (
+                <HabitRow key={h.id} habit={h} days={byHabit.get(h.id)!} today={today} selected={h.id === openId} onOpen={() => setOpenId(h.id === openId ? null : h.id)} onSet={(day, v) => setValue(h, day, v)} />
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {open && (
+          <HabitPanel
+            key={open.id}
+            habit={open}
+            days={byHabit.get(open.id)!}
+            today={today}
+            onClose={() => setOpenId(null)}
+            onSaved={(saved) => setHabits((hs) => hs?.map((h) => (h.id === saved.id ? saved : h)) ?? null)}
+            onRemoved={(id, how) => {
+              setOpenId(null);
+              setHabits((hs) => hs?.filter((h) => h.id !== id) ?? null);
+              toast({ tone: "ok", title: how === "archived" ? "Habit archived" : "Habit deleted", body: how === "archived" ? "Its history is kept in the database and in backups." : undefined });
+            }}
+            onError={setError}
+          />
+        )}
+      </div>
+    </Shell>
+  );
+}
+
+function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habit; days: Map<string, number>; today: string; selected: boolean; onOpen: () => void; onSet: (day: string, value: number) => void }) {
+  const value = days.get(today) ?? 0;
+  const done = isDone(habit, days, today);
+  const s = streak(habit, days, today);
+  const finished = !dueToday(habit, days, today);
+  const week = Array.from({ length: 7 }, (_, i) => addDaysIso(today, i - 6));
+
+  return (
+    <li data-habit={habit.name} className={cx("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-a-panel px-4 py-3 shadow-a", selected ? "border-a-accent" : "border-a-line")}>
+      {habit.target === 1 ? (
+        <button
+          type="button"
+          aria-pressed={done}
+          aria-label={done ? `Undo “${habit.name}” for today` : `Done “${habit.name}” today`}
+          onClick={() => onSet(today, done ? 0 : 1)}
+          className={cx(
+            "flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+            done ? cx(COLOR_CLASS[habit.color], "border-transparent text-white") : "border-a-line-strong text-transparent hover:text-a-faint",
+          )}
+        >
+          <Check className="size-4" strokeWidth={3} />
+        </button>
+      ) : (
+        <div className="flex shrink-0 items-center gap-1" role="group" aria-label={`${habit.name} today`}>
+          <IconButton label={`One less ${habit.unit || "time"}`} disabled={value === 0} onClick={() => onSet(today, value - 1)}>
+            <Minus className="size-4" />
+          </IconButton>
+          <span className={cx("min-w-14 text-center text-[13px] tabular-nums", done && "font-semibold text-a-ok")} aria-live="polite">
+            {value}/{habit.target}
+          </span>
+          <IconButton label={`One more ${habit.unit || "time"}`} onClick={() => onSet(today, value + 1)}>
+            <Plus className="size-4" />
+          </IconButton>
+        </div>
+      )}
+
+      <button type="button" onClick={onOpen} aria-expanded={selected} className="min-w-0 flex-1 text-left">
+        <span className={cx("flex items-center gap-2 text-[14px] font-medium", finished && "text-a-muted")}>
+          <span className={cx("size-2 shrink-0 rounded-full", COLOR_CLASS[habit.color])} />
+          <span className="truncate">{habit.name}</span>
+        </span>
+        <span className="mt-0.5 block text-[12px] text-a-muted">
+          {cadenceLabel(habit)}
+          {habit.target > 1 && ` · ${habit.target} ${habit.unit}`.trimEnd()}
+          {habit.cadence === "weekly" && ` · ${thisWeekCount(habit, days, today)} of ${habit.times_per_week} this week`}
+        </span>
+      </button>
+
+      <ol className="flex gap-1" aria-label="Last 7 days">
+        {week.map((day) => {
+          const on = isDone(habit, days, day);
+          const partial = !on && (days.get(day) ?? 0) > 0;
+          return (
+            <li key={day}>
+              <button
+                type="button"
+                aria-pressed={on}
+                aria-label={`${habit.name} on ${dayLabel(day, "long")}${on ? ", done" : ""}`}
+                title={dayLabel(day, "long")}
+                onClick={() => onSet(day, on ? 0 : habit.target)}
+                className={cx(
+                  "flex size-6 items-center justify-center rounded-md text-[10px] font-medium transition-colors",
+                  on ? cx(COLOR_CLASS[habit.color], "text-white") : partial ? cx(COLOR_CLASS[habit.color], "text-white opacity-40") : "bg-a-sunken text-a-faint hover:bg-a-hover",
+                  day === today && "ring-1 ring-a-line-strong ring-offset-1 ring-offset-a-panel",
+                )}
+              >
+                {dayLabel(day)}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      <span className={cx("inline-flex w-20 items-center justify-end gap-1 text-[12.5px] tabular-nums", s.current > 0 ? "text-a-text" : "text-a-faint")} title={`Best: ${s.best} ${s.unit}s`}>
+        <Flame className={cx("size-3.5", s.current > 0 ? "text-orange-500" : "")} />
+        {streakLabel(s)}
+      </span>
+    </li>
+  );
+}
+
+type FormValues = Pick<Habit, "name" | "color" | "cadence" | "times_per_week" | "target" | "unit">;
+
+function HabitForm({ initial, submitLabel, onSubmit, onCancel }: { initial?: FormValues; submitLabel: string; onSubmit: (v: FormValues) => Promise<void>; onCancel?: () => void }) {
+  const [v, setV] = useState<FormValues>(initial ?? { name: "", color: "green", cadence: "daily", times_per_week: 3, target: 1, unit: "" });
+  const [busy, setBusy] = useState(false);
+  const set = (patch: Partial<FormValues>) => setV((x) => ({ ...x, ...patch }));
+  return (
+    <form
+      className={cx("space-y-3", !initial && "mb-4 rounded-xl border border-a-line bg-a-panel p-4 shadow-a")}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!v.name.trim()) return;
+        setBusy(true);
+        await onSubmit({ ...v, name: v.name.trim(), unit: v.target > 1 ? v.unit.trim() : "" });
+        setBusy(false);
+      }}
+    >
+      <Field id={initial ? "habit-edit-name" : "habit-name"} label="Habit">
+        <Input id={initial ? "habit-edit-name" : "habit-name"} autoFocus={!initial} value={v.name} placeholder="Read 20 pages" maxLength={80} onChange={(e) => set({ name: e.target.value })} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field id="habit-cadence" label="How often">
+          <Select id="habit-cadence" value={v.cadence} onChange={(e) => set({ cadence: e.target.value as Habit["cadence"] })}>
+            <option value="daily">Every day</option>
+            <option value="weekly">Some days a week</option>
+          </Select>
+        </Field>
+        {v.cadence === "weekly" ? (
+          <Field id="habit-tpw" label="Days a week">
+            <Input id="habit-tpw" type="number" min={1} max={7} value={v.times_per_week} onChange={(e) => set({ times_per_week: Math.min(7, Math.max(1, Number(e.target.value) || 1)) })} />
+          </Field>
+        ) : (
+          <span />
+        )}
+        <Field id="habit-target" label="Each day counts at" hint="1 for a simple yes/no.">
+          <Input id="habit-target" type="number" min={1} max={1000} value={v.target} onChange={(e) => set({ target: Math.min(1000, Math.max(1, Number(e.target.value) || 1)) })} />
+        </Field>
+        <Field id="habit-unit" label="Unit">
+          <Input id="habit-unit" value={v.unit} disabled={v.target === 1} placeholder={v.target === 1 ? "—" : "glasses"} maxLength={20} onChange={(e) => set({ unit: e.target.value })} />
+        </Field>
+      </div>
+      <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-1.5">
+        {COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={v.color === c}
+            aria-label={c}
+            onClick={() => set({ color: c as Color })}
+            className={cx("size-6 rounded-full ring-offset-2 ring-offset-a-panel aria-checked:ring-2 aria-checked:ring-a-text", COLOR_CLASS[c])}
+          />
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Button type="submit" busy={busy} disabled={!v.name.trim()}>
+          {submitLabel}
+        </Button>
+        {onCancel && (
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function HabitPanel({
+  habit,
+  days,
+  today,
+  onClose,
+  onSaved,
+  onRemoved,
+  onError,
+}: {
+  habit: Habit;
+  days: Map<string, number>;
+  today: string;
+  onClose: () => void;
+  onSaved: (h: Habit) => void;
+  onRemoved: (id: string, how: "archived" | "deleted") => void;
+  onError: (e: unknown) => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const s = streak(habit, days, today);
+  const rate = successRate(habit, days, today);
+  const cols = useMemo(() => heatmap(habit, days, today, 26), [habit, days, today]);
+  const total = [...days.values()].filter((v) => v >= habit.target).length;
+
+  return (
+    <aside aria-label={`${habit.name} details`} className="a-pop rounded-xl border border-a-line bg-a-panel shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
+      <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
+        <p className="flex items-center gap-2 text-[14px] font-semibold">
+          <span className={cx("size-2.5 rounded-full", COLOR_CLASS[habit.color])} />
+          {habit.name}
+        </p>
+        <IconButton label="Close details" onClick={onClose}>
+          <X className="size-4" />
+        </IconButton>
+      </div>
+      <div className="space-y-5 p-4">
+        <dl className="grid grid-cols-3 gap-2 text-center">
+          {[
+            ["Current", streakLabel(s)],
+            ["Best", streakLabel({ ...s, current: s.best })],
+            [habit.cadence === "daily" ? "Last 30 days" : "Last 8 weeks", `${Math.round(rate * 100)}%`],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg bg-a-sunken px-2 py-2.5">
+              <dt className="text-[11.5px] text-a-muted">{label}</dt>
+              <dd className="mt-0.5 text-[16px] font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <figure>
+          <figcaption className="mb-2 flex justify-between text-[12px] text-a-muted">
+            <span>Last 6 months</span>
+            <span>{total} days done</span>
+          </figcaption>
+          <div className="flex gap-[3px]" role="img" aria-label={`${habit.name}: ${total} days done in the last six months`} data-testid="heatmap">
+            {cols.map((col) => (
+              <div key={col[0].day} className="flex flex-col gap-[3px]">
+                {col.map((c) => (
+                  <span
+                    key={c.day}
+                    title={c.future ? undefined : `${dayLabel(c.day, "long")}: ${c.value ? `${c.value}${habit.target > 1 ? ` ${habit.unit}` : ""}` : "not done"}`}
+                    data-level={c.level}
+                    className={cx("size-[11px] rounded-[3px]", c.future ? "bg-transparent" : c.level === 0 ? "bg-a-sunken" : cx(COLOR_CLASS[habit.color], LEVEL_OPACITY[c.level]))}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </figure>
+
+        <div className="border-t border-a-line pt-4">
+          <HabitForm
+            initial={habit}
+            submitLabel="Save changes"
+            onSubmit={async (values) => {
+              try {
+                onSaved((await updateRow("habits", habit.id, values as never)) as unknown as Habit);
+              } catch (e) {
+                onError(e);
+              }
+            }}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-a-line pt-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Archive className="size-3.5" />}
+            onClick={async () => {
+              try {
+                await updateRow("habits", habit.id, { archived_at: new Date().toISOString() } as never);
+                onRemoved(habit.id, "archived");
+              } catch (e) {
+                onError(e);
+              }
+            }}
+          >
+            Archive
+          </Button>
+          {confirm ? (
+            <>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    await deleteRow("habits", habit.id);
+                    onRemoved(habit.id, "deleted");
+                  } catch (e) {
+                    onError(e);
+                  }
+                }}
+              >
+                Delete with history
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
+                Keep
+              </Button>
+            </>
+          ) : (
+            <Button variant="ghost" size="sm" icon={<Trash2 className="size-3.5" />} onClick={() => setConfirm(true)}>
+              Delete…
+            </Button>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+}

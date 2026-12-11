@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, ChevronRight, ExternalLink, FileText, Inbox, LayoutDashboard, LogOut, Menu, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, X } from "lucide-react";
+import { Briefcase, ChevronRight, ExternalLink, FileText, Flame, Inbox, LayoutDashboard, LogOut, Menu, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -29,6 +29,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: "Personal",
     items: [
       { href: "/admin/tasks/", label: "Tasks", icon: SquareCheckBig, match: (p) => p.startsWith("/admin/tasks/") },
+      { href: "/admin/habits/", label: "Habits", icon: Flame, match: (p) => p.startsWith("/admin/habits/") },
       { href: "/admin/notes/", label: "Notes", icon: NotebookPen, match: (p) => p.startsWith("/admin/notes/") },
     ],
   },

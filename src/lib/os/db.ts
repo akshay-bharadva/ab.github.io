@@ -3,6 +3,7 @@
 // one user, so screens load whole tables and filter in the browser.
 import { adminClient } from "@/lib/admin/client";
 import { ConflictError } from "@/lib/admin/content";
+import type { Habit, HabitLog } from "./habits";
 
 export type Color = "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "violet" | "pink";
 export const COLORS: Color[] = ["gray", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"];
@@ -40,7 +41,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note };
+type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -90,6 +91,26 @@ export async function updateRow<N extends Name>(name: N, id: string, patch: Part
   raise(error);
   if (!data?.length) throw new ConflictError();
   return data[0] as Tables[N];
+}
+
+/** Habit logs from `since` (YYYY-MM-DD) on. Logs have no archive state. */
+export async function listHabitLogs(since: string): Promise<HabitLog[]> {
+  const { data, error } = await (await os()).from("habit_logs").select("*").gte("day", since).limit(20000);
+  raise(error);
+  return (data ?? []) as HabitLog[];
+}
+
+/** Sets a day's value for a habit; 0 removes the log. */
+export async function setHabitLog(habitId: string, day: string, value: number): Promise<HabitLog | null> {
+  const db = await os();
+  if (value <= 0) {
+    const { error } = await db.from("habit_logs").delete().eq("habit_id", habitId).eq("day", day);
+    raise(error);
+    return null;
+  }
+  const { data, error } = await db.from("habit_logs").upsert({ habit_id: habitId, day, value } as never, { onConflict: "habit_id,day" }).select("*");
+  raise(error);
+  return data![0] as HabitLog;
 }
 
 export async function deleteRow(name: Name, id: string): Promise<void> {

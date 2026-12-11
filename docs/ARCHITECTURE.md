@@ -475,7 +475,7 @@ Why the grants matter: if you ever forget an RLS policy, or write a wrong one, `
 - **Optional field-level encryption** for the most sensitive values (account numbers, journal entries): encrypt in the browser with a passphrase-derived key (WebCrypto AES-GCM). The database only stores ciphertext.
 
 ### 11.4 PersonalOS modules (core fields)
-**Built so far (schema v4):** Tasks (projects, quick add with natural dates, Today, Upcoming, Inbox, Done) and Notes (folders, pins, daily journal, `[[wiki links]]` with backlinks, autosave guarded by `updated_at`). Task dependencies, recurrence and the `note_links` table are deferred: backlinks are computed in the browser.
+**Built so far (schema v6):** Tasks (projects, quick add with natural dates, Today, Upcoming, Inbox, Done) and Notes (folders, pins, daily journal, `[[wiki links]]` with backlinks, autosave guarded by `updated_at`). Task dependencies, recurrence and the `note_links` table are deferred: backlinks are computed in the browser. Habits (schema v6): `habits(name, color, cadence daily/weekly, times_per_week, target, unit)` and `habit_logs(habit_id, day, value)`, unique per habit and day and deleted with their habit. The screen is a Today checklist with a seven-day strip you can back-fill, a counter for habits with a target ("3/8 glasses"), day or week streaks that stay alive until the day or week is over, and a six-month heatmap. Streaks are computed in the browser (`src/lib/os/habits.ts`).
 
 All rows include `id, created_at, updated_at, archived_at`. Single user, so no `user_id` is needed (the owner check covers it).
 

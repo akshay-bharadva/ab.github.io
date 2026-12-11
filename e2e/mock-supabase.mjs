@@ -80,16 +80,20 @@ const db = {
   "os.projects": [],
   "os.tasks": [],
   "os.notes": [],
+  "os.habits": [],
+  "os.habit_logs": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
   "os.tasks": () => ({ notes_md: "", project_id: null, status: "todo", priority: 4, due_on: null, due_time: null, estimate_min: null, tags: [], completed_at: null, archived_at: null }),
+  "os.habits": () => ({ color: "green", cadence: "daily", times_per_week: 3, target: 1, unit: "", sort_order: 0, archived_at: null }),
+  "os.habit_logs": () => ({ value: 1 }),
   "os.notes": () => ({ title: "", body_md: "", folder: "", tags: [], pinned: false, journal_date: null, archived_at: null }),
 };
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -100,6 +104,7 @@ function matches(query) {
     if (["select", "order", "limit", "columns", "on_conflict"].includes(k)) continue;
     if (v.startsWith("eq.")) tests.push((r) => String(r[k]) === v.slice(3));
     else if (v.startsWith("neq.")) tests.push((r) => String(r[k]) !== v.slice(4));
+    else if (v.startsWith("gte.")) tests.push((r) => String(r[k]) >= v.slice(4));
     else if (v === "is.null") tests.push((r) => r[k] === null || r[k] === undefined);
     else if (v === "not.is.null") tests.push((r) => r[k] !== null && r[k] !== undefined);
   }
@@ -128,6 +133,9 @@ function checkRow(table, row, existingId) {
     if (row.priority !== undefined && !(row.priority >= 1 && row.priority <= 4)) return { code: "23514", message: "violates check constraint on priority" };
     if (row.due_time && !row.due_on) return { code: "23514", message: "a due time needs a due day" };
   }
+  if (table === "os.habit_logs" && !(row.value >= 1)) return { code: "23514", message: "violates check constraint on value" };
+  if (table === "os.habits" && (!row.name || !(row.times_per_week >= 1 && row.times_per_week <= 7) || !(row.target >= 1)))
+    return { code: "23514", message: "violates check constraint" };
   if (table === "os.notes" && row.journal_date && db["os.notes"].some((n) => n.journal_date === row.journal_date && n.id !== existingId))
     return { code: "23505", message: "duplicate key value violates unique constraint" };
   if (table === "site_documents") {
@@ -158,9 +166,20 @@ async function table(req, res, name, query) {
     const body = await readBody(req);
     const created = [];
     for (const input of Array.isArray(body) ? body : [body]) {
-      const problem = checkRow(name, input);
-      if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
+      // Upsert (Prefer: resolution=merge-duplicates + on_conflict=cols): update the matching row.
+      const conflict = query.get("on_conflict");
+      if (conflict && /merge-duplicates/.test(req.headers.prefer ?? "")) {
+        const cols = conflict.split(",");
+        const existing = rows.find((x) => cols.every((c) => String(x[c]) === String(input[c])));
+        if (existing) {
+          Object.assign(existing, input, { updated_at: new Date().toISOString() });
+          created.push(existing);
+          continue;
+        }
+      }
       const row = { id: randomUUID(), created_at: now, updated_at: now, ...(OS_DEFAULTS[name]?.() ?? {}), ...input };
+      const problem = checkRow(name, { ...row, id: undefined });
+      if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
       if (name === "os.tasks") row.completed_at = row.status === "done" ? now : null;
       rows.push(row);
       created.push(row);
@@ -183,6 +202,7 @@ async function table(req, res, name, query) {
   }
   if (req.method === "DELETE") {
     db[name] = rows.filter((r) => !hit.includes(r));
+    if (name === "os.habits") db["os.habit_logs"] = db["os.habit_logs"].filter((l) => !hit.some((h) => h.id === l.habit_id)); // on delete cascade
     return send(res, 200, project(hit, query));
   }
   return send(res, 405, { message: "method not allowed" });
