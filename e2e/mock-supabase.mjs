@@ -89,6 +89,7 @@ const db = {
   "os.categories": [],
   "os.transactions": [],
   "os.budgets": [],
+  "os.focus_sessions": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -102,12 +103,13 @@ const OS_DEFAULTS = {
   "os.categories": () => ({ kind: "expense", color: "gray", sort_order: 0, archived_at: null }),
   "os.transactions": () => ({ payee: "", category_id: null, note: "", transfer_id: null }),
   "os.budgets": () => ({}),
+  "os.focus_sessions": () => ({ task_id: null, kind: "pomodoro", started_at: new Date().toISOString(), ended_at: null, note: "" }),
   "os.notes": () => ({ title: "", body_md: "", folder: "", tags: [], pinned: false, journal_date: null, archived_at: null }),
 };
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -151,6 +153,11 @@ function checkRow(table, row, existingId) {
     const ok = row.title && (row.all_day ? row.start_on && row.end_on >= row.start_on && !row.starts_at : row.starts_at && Date.parse(row.ends_at) > Date.parse(row.starts_at) && !row.start_on);
     if (!ok || (row.rrule && !/^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;(INTERVAL=\d+|BYDAY=[A-Z,]+|COUNT=\d+|UNTIL=\d{8}))*$/.test(row.rrule)))
       return { code: "23514", message: "violates check constraint event_times" };
+  }
+  if (table === "os.focus_sessions") {
+    if (!(row.planned_min >= 1 && row.planned_min <= 240)) return { code: "23514", message: "violates check constraint" };
+    if (row.ended_at && !(Date.parse(row.ended_at) > Date.parse(row.started_at))) return { code: "23514", message: "violates check constraint focus_times" };
+    if (!row.ended_at && db["os.focus_sessions"].some((x) => !x.ended_at && x.id !== existingId)) return { code: "23505", message: "duplicate key value violates unique constraint focus_one_running" };
   }
   if (table === "os.accounts" && (!row.name || !/^[A-Z]{3}$/.test(row.currency ?? ""))) return { code: "23514", message: "violates check constraint on currency" };
   if (table === "os.transactions" && (!Number(row.amount) || !row.date || (row.transfer_id && row.category_id))) return { code: "23514", message: "violates check constraint" };
@@ -253,6 +260,7 @@ async function table(req, res, name, query) {
       const pairs = new Set(hit.map((t) => t.transfer_id).filter(Boolean));
       db["os.transactions"] = db["os.transactions"].filter((t) => !pairs.has(t.transfer_id));
     }
+    if (name === "os.tasks") for (const f of db["os.focus_sessions"]) if (hit.some((t) => t.id === f.task_id)) f.task_id = null;
     if (name === "os.categories") {
       gone("os.budgets", "category_id");
       for (const t of db["os.transactions"]) if (hit.some((c) => c.id === t.category_id)) t.category_id = null;

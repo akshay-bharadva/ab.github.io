@@ -4,6 +4,7 @@
 import { adminClient } from "@/lib/admin/client";
 import { ConflictError } from "@/lib/admin/content";
 import type { CalEvent, Calendar, EventException } from "./calendar";
+import type { FocusSession } from "./focus";
 import type { Habit, HabitLog } from "./habits";
 import type { Account, Budget, Category, Txn } from "./money";
 
@@ -43,7 +44,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget };
+type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -80,7 +81,7 @@ export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
 }
 
 /** Every row of a table that has no archive state (events, skips). */
-export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets">(name: N): Promise<Tables[N][]> {
+export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions">(name: N): Promise<Tables[N][]> {
   const { data, error } = await (await os()).from(name).select("*").limit(20000);
   raise(error);
   return (data ?? []) as Tables[N][];
@@ -154,7 +155,7 @@ export function explainOsError(e: unknown): { message: string; fix?: string } {
   if (e instanceof OsSetupError) return { message: e.message, fix: e.fix };
   if (e instanceof ConflictError) return { message: "This changed in another tab or device. Reload to see the latest." };
   const err = e as PgError;
-  if (err.code === "23505") return { message: "There’s already one of those (a journal entry for that day?)." };
+  if (err.code === "23505") return { message: "There’s already one of those (a journal entry for that day, or a focus session already running?)." };
   if (err.code === "23514") return { message: "The database refused a value: check lengths, priority and dates." };
   if (err.code === "42501" || err.code === "PGRST301") return { message: "Your session can’t do that. Sign in again with your code." };
   return { message: err.message ?? "Something went wrong. Try again." };
