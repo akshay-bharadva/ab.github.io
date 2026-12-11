@@ -51,18 +51,21 @@ export function IconButton({ label, children, className, ...rest }: { label: str
 
 // ── Inputs ───────────────────────────────────────────────────────────────────
 export const inputClass =
-  "block w-full rounded-md border border-a-line bg-a-panel px-2.5 text-[13px] text-a-text shadow-[0_1px_1px_oklch(0_0_0/0.03)] outline-none transition-[border,box-shadow] placeholder:text-a-faint hover:border-a-line-strong focus:border-a-accent focus:ring-3 focus:ring-a-accent/15 aria-[invalid=true]:border-a-bad aria-[invalid=true]:ring-a-bad/15";
+  "block rounded-md border border-a-line bg-a-panel px-2.5 text-[13px] text-a-text shadow-[0_1px_1px_oklch(0_0_0/0.03)] outline-none transition-[border,box-shadow] placeholder:text-a-faint hover:border-a-line-strong focus:border-a-accent focus:ring-3 focus:ring-a-accent/15 aria-[invalid=true]:border-a-bad aria-[invalid=true]:ring-a-bad/15";
+
+/** Full width unless the caller sets its own width (there's no class merging, so drop the default). */
+const sized = (className?: string) => (className && /(^|\s)(w-|min-w-|flex-1)/.test(className) ? "" : "w-full");
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} {...rest} className={cx(inputClass, "h-8", className)} />;
+  return <input ref={ref} {...rest} className={cx(inputClass, sized(className), "h-8", className)} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
-  return <textarea ref={ref} {...rest} className={cx(inputClass, "py-1.5 leading-relaxed", className)} />;
+  return <textarea ref={ref} {...rest} className={cx(inputClass, sized(className), "py-1.5 leading-relaxed", className)} />;
 });
 
 export function Select({ className, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...rest} className={cx(inputClass, "h-8 pr-7", className)} />;
+  return <select {...rest} className={cx(inputClass, sized(className), "h-8 pr-7", className)} />;
 }
 
 /** Label + control + hint/error, with ids wired for screen readers. */

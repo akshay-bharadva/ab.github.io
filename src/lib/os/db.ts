@@ -5,6 +5,7 @@ import { adminClient } from "@/lib/admin/client";
 import { ConflictError } from "@/lib/admin/content";
 import type { CalEvent, Calendar, EventException } from "./calendar";
 import type { Habit, HabitLog } from "./habits";
+import type { Account, Budget, Category, Txn } from "./money";
 
 export type Color = "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "violet" | "pink";
 export const COLORS: Color[] = ["gray", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"];
@@ -42,7 +43,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException };
+type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -79,7 +80,7 @@ export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
 }
 
 /** Every row of a table that has no archive state (events, skips). */
-export async function listRows<N extends "events" | "event_exceptions">(name: N): Promise<Tables[N][]> {
+export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets">(name: N): Promise<Tables[N][]> {
   const { data, error } = await (await os()).from(name).select("*").limit(20000);
   raise(error);
   return (data ?? []) as Tables[N][];
@@ -122,6 +123,26 @@ export async function setHabitLog(habitId: string, day: string, value: number): 
   const { data, error } = await db.from("habit_logs").upsert({ habit_id: habitId, day, value } as never, { onConflict: "habit_id,day" }).select("*");
   raise(error);
   return data![0] as HabitLog;
+}
+
+/** Several rows in one request: one statement, so all or none are saved (transfers, imports). */
+export async function insertRows<N extends Name>(name: N, rows: Partial<Tables[N]>[]): Promise<Tables[N][]> {
+  const { data, error } = await (await os()).from(name).insert(rows as never).select("*");
+  raise(error);
+  return (data ?? []) as Tables[N][];
+}
+
+/** Sets a category's budget for a month; 0 removes it. */
+export async function setBudget(categoryId: string, month: string, amount: string | null): Promise<Budget | null> {
+  const db = await os();
+  if (!amount) {
+    const { error } = await db.from("budgets").delete().eq("category_id", categoryId).eq("month", month);
+    raise(error);
+    return null;
+  }
+  const { data, error } = await db.from("budgets").upsert({ category_id: categoryId, month, amount } as never, { onConflict: "category_id,month" }).select("*");
+  raise(error);
+  return data![0] as Budget;
 }
 
 export async function deleteRow(name: Name, id: string): Promise<void> {

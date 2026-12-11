@@ -7,7 +7,12 @@ const PASSWORD = "correct horse battery";
 export async function contentSuite(ctx) {
   const b = ctx.browser;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const fill = (selector, value) =>
+  // Waits for the field first: on a cold start the editor can still be loading.
+  const fill = async (selector, value) => {
+    await b.waitFor(`!!document.querySelector(${JSON.stringify(selector)})`, 15000);
+    return fillNow(selector, value);
+  };
+  const fillNow = (selector, value) =>
     b.eval(`(() => {
       const el = document.querySelector(${JSON.stringify(selector)});
       if (!el) throw new Error('no field ' + ${JSON.stringify(selector)});

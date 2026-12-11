@@ -583,7 +583,7 @@ export function ContentEditor({ kind }: { kind: Kind }) {
               error={errors.slug}
               hint={live && form.slug !== savedSlug ? <span className="text-a-warn">Changing the URL breaks links people already have.</span> : undefined}
             >
-              <div className={cx(inputClass, "flex h-8 items-center p-0 focus-within:border-a-accent focus-within:ring-3 focus-within:ring-a-accent/15")}>
+              <div className={cx(inputClass, "flex h-8 w-full items-center p-0 focus-within:border-a-accent focus-within:ring-3 focus-within:ring-a-accent/15")}>
                 <span className="pl-2.5 text-a-faint">{l.publicBase}</span>
                 <input {...bind("slug")} className="h-full min-w-0 flex-1 bg-transparent pr-2.5 outline-none" />
               </div>

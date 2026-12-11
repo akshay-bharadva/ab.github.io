@@ -85,6 +85,10 @@ const db = {
   "os.calendars": [],
   "os.events": [],
   "os.event_exceptions": [],
+  "os.accounts": [],
+  "os.categories": [],
+  "os.transactions": [],
+  "os.budgets": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -94,12 +98,16 @@ const OS_DEFAULTS = {
   "os.calendars": () => ({ color: "blue", visible: true, sort_order: 0, archived_at: null }),
   "os.events": () => ({ all_day: false, starts_at: null, ends_at: null, start_on: null, end_on: null, location: "", notes: "", rrule: null }),
   "os.event_exceptions": () => ({}),
+  "os.accounts": () => ({ type: "checking", institution: "", opening_balance: 0, sort_order: 0, archived_at: null }),
+  "os.categories": () => ({ kind: "expense", color: "gray", sort_order: 0, archived_at: null }),
+  "os.transactions": () => ({ payee: "", category_id: null, note: "", transfer_id: null }),
+  "os.budgets": () => ({}),
   "os.notes": () => ({ title: "", body_md: "", folder: "", tags: [], pinned: false, journal_date: null, archived_at: null }),
 };
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -144,6 +152,11 @@ function checkRow(table, row, existingId) {
     if (!ok || (row.rrule && !/^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;(INTERVAL=\d+|BYDAY=[A-Z,]+|COUNT=\d+|UNTIL=\d{8}))*$/.test(row.rrule)))
       return { code: "23514", message: "violates check constraint event_times" };
   }
+  if (table === "os.accounts" && (!row.name || !/^[A-Z]{3}$/.test(row.currency ?? ""))) return { code: "23514", message: "violates check constraint on currency" };
+  if (table === "os.transactions" && (!Number(row.amount) || !row.date || (row.transfer_id && row.category_id))) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.categories" && db["os.categories"].some((c) => c.name === row.name && c.kind === row.kind && c.id !== existingId))
+    return { code: "23505", message: "duplicate key value violates unique constraint" };
+  if (table === "os.budgets" && (!(Number(row.amount) > 0) || !String(row.month).endsWith("-01"))) return { code: "23514", message: "violates check constraint" };
   if (table === "os.event_exceptions" && db["os.event_exceptions"].some((x) => x.event_id === row.event_id && x.occurrence_on === row.occurrence_on && x.id !== existingId))
     return { code: "23505", message: "duplicate key value violates unique constraint" };
   if (table === "os.habit_logs" && !(row.value >= 1)) return { code: "23514", message: "violates check constraint on value" };
@@ -186,13 +199,18 @@ async function table(req, res, name, query) {
         const existing = rows.find((x) => cols.every((c) => String(x[c]) === String(input[c])));
         if (existing) {
           Object.assign(existing, input, { updated_at: new Date().toISOString() });
+          if ("amount" in existing) existing.amount = Number(existing.amount);
           created.push(existing);
           continue;
         }
       }
       const row = { id: randomUUID(), created_at: now, updated_at: now, ...(OS_DEFAULTS[name]?.() ?? {}), ...input };
+      for (const k of ["amount", "opening_balance"]) if (k in row) row[k] = Number(row[k]); // PostgREST sends numeric as a JSON number
       const problem = checkRow(name, { ...row, id: undefined });
-      if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
+      if (problem) {
+        db[name] = rows.filter((x) => !created.includes(x)); // one statement: all rows or none
+        return send(res, problem.code === "23505" ? 409 : 400, problem);
+      }
       if (name === "os.tasks") row.completed_at = row.status === "done" ? now : null;
       rows.push(row);
       created.push(row);
@@ -202,6 +220,7 @@ async function table(req, res, name, query) {
   const hit = rows.filter(matches(query));
   if (req.method === "PATCH") {
     const patch = await readBody(req);
+    for (const k of ["amount", "opening_balance"]) if (k in patch) patch[k] = Number(patch[k]);
     for (const r of hit) {
       const problem = checkRow(name, { ...r, ...patch }, r.id ?? r.key);
       if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
@@ -224,6 +243,20 @@ async function table(req, res, name, query) {
       db["os.event_exceptions"] = db["os.event_exceptions"].filter((x) => !events.some((e) => e.id === x.event_id));
     }
     if (name === "os.events") gone("os.event_exceptions", "event_id");
+    // Money: accounts take their transactions; either side of a transfer takes the other.
+    if (name === "os.accounts") {
+      const txns = db["os.transactions"].filter((t) => hit.some((a) => a.id === t.account_id));
+      const pairs = new Set(txns.map((t) => t.transfer_id).filter(Boolean));
+      db["os.transactions"] = db["os.transactions"].filter((t) => !txns.includes(t) && !pairs.has(t.transfer_id));
+    }
+    if (name === "os.transactions") {
+      const pairs = new Set(hit.map((t) => t.transfer_id).filter(Boolean));
+      db["os.transactions"] = db["os.transactions"].filter((t) => !pairs.has(t.transfer_id));
+    }
+    if (name === "os.categories") {
+      gone("os.budgets", "category_id");
+      for (const t of db["os.transactions"]) if (hit.some((c) => c.id === t.category_id)) t.category_id = null;
+    }
     return send(res, 200, project(hit, query));
   }
   return send(res, 405, { message: "method not allowed" });
