@@ -12,7 +12,7 @@ import { launch } from "./cdp.mjs";
 import { contentSuite } from "./content.mjs";
 import { documentsSuite } from "./documents.mjs";
 import { liveSuite } from "./live.mjs";
-import { osSuite } from "./os.mjs";
+import { backupStatusSuite, osSuite } from "./os.mjs";
 import { pagesSuite } from "./pages.mjs";
 
 const MOCK = 8787;
@@ -101,6 +101,7 @@ try {
   if (!only || only === "content" || only === "os") {
     console.log("\n— personal: tasks and notes —");
     await osSuite(ctx);
+    await backupStatusSuite(ctx);
   }
   // --shots=<dir>: after the suites (still signed in), save admin screens in both modes for a visual check.
   const shots = process.argv.find((a) => a.startsWith("--shots="))?.slice(8);

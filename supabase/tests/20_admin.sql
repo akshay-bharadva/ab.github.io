@@ -63,6 +63,11 @@ begin
   assert (o -> 'posts' ->> 'draft')::int >= 1, 'overview counts drafts too';
   assert (o ->> 'schema_version')::int >= 2, 'schema version 2 or later';
   assert jsonb_array_length(o -> 'security_problems') = 0, format('security problems: %s', o -> 'security_problems');
-  assert o ? 'messages_new' and o ? 'last_heartbeat', 'overview keys';
+  assert o ? 'messages_new' and o ? 'last_heartbeat' and o ? 'last_backup', 'overview keys';
+  begin
+    perform count(*) from app.backups;
+    raise exception 'the backup log is not readable through the API roles';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;

@@ -50,6 +50,7 @@ const bearer = (req) => auth.sessions.get((req.headers.authorization ?? "").repl
 
 const port = Number(process.env.PORT ?? 54321);
 let down = false;
+let lastBackup = null;
 let osExposed = true; // Settings → Data API → Exposed schemas includes "os"
 
 const post = (slug, title, body_md, at = new Date().toISOString()) => ({
@@ -230,6 +231,7 @@ http
       if (action === "down") down = true;
       else if (action === "up") down = false;
       else if (action === "os-exposed") osExposed = body.exposed;
+      else if (action === "backup") lastBackup = body.backup;
       else if (action === "publish") {
         db.posts = db.posts.filter((p) => p.slug !== body.slug);
         db.posts.push(post(body.slug, body.title, body.body_md));
@@ -318,7 +320,8 @@ http
         messages_new: db.messages.filter((m) => m.status === "new").length,
         messages_total: db.messages.length,
         last_heartbeat: "2026-12-09T06:17:00+00:00",
-        schema_version: 3,
+        last_backup: lastBackup,
+        schema_version: 5,
         security_problems: [],
       });
     }
@@ -334,7 +337,7 @@ http
     }
     if (url.pathname === "/rest/v1/rpc/site_health") {
       return send(res, 200, {
-        schema_version: 3,
+        schema_version: 5,
         modules: { documents: [], projects: db.projects.length > 0, posts: db.posts.length > 0 },
       });
     }

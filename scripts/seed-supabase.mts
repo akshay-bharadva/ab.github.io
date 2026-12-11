@@ -32,7 +32,7 @@ import {
 } from "../src/lib/content/schemas";
 
 /** Highest version in supabase/migrations/ (app.schema_version). */
-const LATEST_SCHEMA = 4;
+const LATEST_SCHEMA = 5;
 
 const root = path.resolve(import.meta.dirname, "..");
 

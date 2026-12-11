@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Briefcase, Database, FileText, HeartPulse, Inbox, Plus, ShieldAlert, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { Archive, ArrowRight, Briefcase, Database, FileText, HeartPulse, Inbox, Plus, ShieldAlert, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { adminClient, friendlyAuthError } from "@/lib/admin/client";
@@ -18,6 +18,7 @@ type Overview = {
   messages_new: number;
   messages_total: number;
   last_heartbeat: string | null;
+  last_backup: { taken_at: string; file: string; size_bytes: number } | null;
   schema_version: number;
   security_problems: { object: string; problem: string }[];
 };
@@ -122,6 +123,7 @@ export function DashboardScreen() {
               <HeartPulse className={cx("size-4", stale ? "text-a-warn" : "text-a-ok")} />
               Keep-alive {data.last_heartbeat ? timeAgo(data.last_heartbeat) : "has never run"}
             </span>
+            <BackupStatus backup={data.last_backup} />
             <span className="flex items-center gap-2 text-a-muted">
               <Database className="size-4" /> Schema v{data.schema_version}
             </span>
@@ -240,6 +242,14 @@ export function SecurityScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [backup, setBackup] = useState<Overview["last_backup"] | undefined>(undefined);
+
+  useEffect(() => {
+    if (screen !== "ready") return;
+    adminClient()
+      .then((db) => db.rpc("admin_overview"))
+      .then(({ data }) => setBackup((data as Overview | null)?.last_backup ?? null));
+  }, [screen]);
 
   useEffect(() => {
     if (screen !== "ready") return;
@@ -341,6 +351,25 @@ export function SecurityScreen() {
           )}
         </Card>
 
+        <Card title="Backups" description="Weekly, encrypted with your age key, stored in a separate private repository.">
+          {backup === undefined ? (
+            <Skeleton className="h-5 w-64" />
+          ) : backup ? (
+            <div className="space-y-3">
+              <p className="text-[13px]">
+                <BackupStatus backup={backup} />
+              </p>
+              <p className="text-[12.5px] text-a-muted">
+                Latest file <code>{backup.file}</code> · {(backup.size_bytes / 1024).toFixed(0)} KB. Restoring needs your private key: see <code>docs/BACKUPS.md</code>.
+              </p>
+            </div>
+          ) : (
+            <Notice tone="warn" title="No backups yet">
+              The free Supabase plan has no downloadable backups. Set up the weekly backup workflow (about ten minutes): follow <code>docs/BACKUPS.md</code> in the repository, then run “Encrypted database backup” once from the Actions tab.
+            </Notice>
+          )}
+        </Card>
+
         <Card title="Sessions" description="This tab signs itself out after 30 minutes without activity, and when you close it.">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-md text-[13px] text-a-muted">If you think your password leaked, change it in Supabase (Authentication → Users), then sign out everywhere.</p>
@@ -349,5 +378,16 @@ export function SecurityScreen() {
         </Card>
       </div>
     </Shell>
+  );
+}
+
+/** "Backup 3 days ago", amber after 8 days (a missed week), red when there's none. */
+function BackupStatus({ backup }: { backup: Overview["last_backup"] }) {
+  const late = !backup || daysSince(backup.taken_at) > 8;
+  return (
+    <span className={cx("inline-flex items-center gap-2", late && (backup ? "text-a-warn" : "text-a-bad"))}>
+      <Archive className={cx("size-4", late ? "" : "text-a-ok")} />
+      {backup ? `Backup ${timeAgo(backup.taken_at)}` : "No backups yet"}
+    </span>
   );
 }
