@@ -1,0 +1,108 @@
+// PersonalOS data access. Everything is in the `os` schema, readable only by
+// the owner with MFA (docs/ARCHITECTURE.md §11). Rows are small and there is
+// one user, so screens load whole tables and filter in the browser.
+import { adminClient } from "@/lib/admin/client";
+import { ConflictError } from "@/lib/admin/content";
+
+export type Color = "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "violet" | "pink";
+export const COLORS: Color[] = ["gray", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"];
+
+export type TaskStatus = "todo" | "doing" | "done" | "cancelled";
+export type Priority = 1 | 2 | 3 | 4;
+
+export type Project = { id: string; name: string; color: Color; sort_order: number; created_at: string; updated_at: string; archived_at: string | null };
+export type Task = {
+  id: string;
+  title: string;
+  notes_md: string;
+  project_id: string | null;
+  status: TaskStatus;
+  priority: Priority;
+  due_on: string | null;
+  due_time: string | null;
+  estimate_min: number | null;
+  tags: string[];
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+};
+export type Note = {
+  id: string;
+  title: string;
+  body_md: string;
+  folder: string;
+  tags: string[];
+  pinned: boolean;
+  journal_date: string | null;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+};
+
+type Tables = { projects: Project; tasks: Task; notes: Note };
+type Name = keyof Tables;
+
+/** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
+export class OsSetupError extends Error {
+  constructor(
+    message: string,
+    public fix: string,
+  ) {
+    super(message);
+  }
+}
+
+type PgError = { code?: string; message: string };
+
+function raise(error: PgError | null): void {
+  if (!error) return;
+  if (error.code === "PGRST106")
+    throw new OsSetupError("The database doesn’t share the os schema yet.", "In Supabase, open Settings → Data API → Exposed schemas, add os, and save.");
+  if (error.code === "42P01" || error.code === "PGRST205")
+    throw new OsSetupError("The PersonalOS tables aren’t in the database yet.", "Run supabase/migrations/20261211000100_os_tasks_notes.sql in the Supabase SQL editor.");
+  throw Object.assign(new Error(error.message), { code: error.code });
+}
+
+const os = async () => (await adminClient()).schema("os");
+
+/** Every row that isn't archived. */
+export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
+  const { data, error } = await (await os()).from(name).select("*").is("archived_at", null).order("created_at", { ascending: false }).limit(5000);
+  raise(error);
+  return (data ?? []) as Tables[N][];
+}
+
+export async function insertRow<N extends Name>(name: N, row: Partial<Tables[N]>): Promise<Tables[N]> {
+  const { data, error } = await (await os()).from(name).insert(row as never).select("*");
+  raise(error);
+  return data![0] as Tables[N];
+}
+
+/**
+ * Updates a row. With `loadedAt`, only if nobody changed it since (for long
+ * edits like note bodies); quick toggles skip that check.
+ */
+export async function updateRow<N extends Name>(name: N, id: string, patch: Partial<Tables[N]>, loadedAt?: string): Promise<Tables[N]> {
+  let q = (await os()).from(name).update(patch as never).eq("id", id);
+  if (loadedAt) q = q.eq("updated_at", loadedAt);
+  const { data, error } = await q.select("*");
+  raise(error);
+  if (!data?.length) throw new ConflictError();
+  return data[0] as Tables[N];
+}
+
+export async function deleteRow(name: Name, id: string): Promise<void> {
+  const { error } = await (await os()).from(name).delete().eq("id", id);
+  raise(error);
+}
+
+export function explainOsError(e: unknown): { message: string; fix?: string } {
+  if (e instanceof OsSetupError) return { message: e.message, fix: e.fix };
+  if (e instanceof ConflictError) return { message: "This changed in another tab or device. Reload to see the latest." };
+  const err = e as PgError;
+  if (err.code === "23505") return { message: "There’s already one of those (a journal entry for that day?)." };
+  if (err.code === "23514") return { message: "The database refused a value: check lengths, priority and dates." };
+  if (err.code === "42501" || err.code === "PGRST301") return { message: "Your session can’t do that. Sign in again with your code." };
+  return { message: err.message ?? "Something went wrong. Try again." };
+}

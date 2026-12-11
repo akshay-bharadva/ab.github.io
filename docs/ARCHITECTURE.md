@@ -475,6 +475,8 @@ Why the grants matter: if you ever forget an RLS policy, or write a wrong one, `
 - **Optional field-level encryption** for the most sensitive values (account numbers, journal entries): encrypt in the browser with a passphrase-derived key (WebCrypto AES-GCM). The database only stores ciphertext.
 
 ### 11.4 PersonalOS modules (core fields)
+**Built so far (schema v4):** Tasks (projects, quick add with natural dates, Today, Upcoming, Inbox, Done) and Notes (folders, pins, daily journal, `[[wiki links]]` with backlinks, autosave guarded by `updated_at`). Task dependencies, recurrence and the `note_links` table are deferred: backlinks are computed in the browser.
+
 All rows include `id, created_at, updated_at, archived_at`. Single user, so no `user_id` is needed (the owner check covers it).
 
 | Module | Tables → key fields | Primary view |

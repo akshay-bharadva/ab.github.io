@@ -50,6 +50,7 @@ const bearer = (req) => auth.sessions.get((req.headers.authorization ?? "").repl
 
 const port = Number(process.env.PORT ?? 54321);
 let down = false;
+let osExposed = true; // Settings → Data API → Exposed schemas includes "os"
 
 const post = (slug, title, body_md, at = new Date().toISOString()) => ({
   id: randomUUID(),
@@ -74,11 +75,20 @@ const db = {
   projects: [],
   site_documents: [],
   messages: [],
+  // PersonalOS (schema "os"): owner with MFA only, see 20261211000100_os_tasks_notes.sql.
+  "os.projects": [],
+  "os.tasks": [],
+  "os.notes": [],
+};
+const OS_DEFAULTS = {
+  "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
+  "os.tasks": () => ({ notes_md: "", project_id: null, status: "todo", priority: 4, due_on: null, due_time: null, estimate_min: null, tags: [], completed_at: null, archived_at: null }),
+  "os.notes": () => ({ title: "", body_md: "", folder: "", tags: [], pinned: false, journal_date: null, archived_at: null }),
 };
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -88,6 +98,9 @@ function matches(query) {
   for (const [k, v] of query) {
     if (["select", "order", "limit", "columns", "on_conflict"].includes(k)) continue;
     if (v.startsWith("eq.")) tests.push((r) => String(r[k]) === v.slice(3));
+    else if (v.startsWith("neq.")) tests.push((r) => String(r[k]) !== v.slice(4));
+    else if (v === "is.null") tests.push((r) => r[k] === null || r[k] === undefined);
+    else if (v === "not.is.null") tests.push((r) => r[k] !== null && r[k] !== undefined);
   }
   return (r) => tests.every((t) => t(r));
 }
@@ -109,6 +122,13 @@ function ordered(rows, query) {
 }
 const DOC_KEYS = ["site", "home", "about", "now", "uses"];
 function checkRow(table, row, existingId) {
+  if (table === "os.tasks") {
+    if (!row.title || row.title.length > 300) return { code: "23514", message: "violates check constraint on title" };
+    if (row.priority !== undefined && !(row.priority >= 1 && row.priority <= 4)) return { code: "23514", message: "violates check constraint on priority" };
+    if (row.due_time && !row.due_on) return { code: "23514", message: "a due time needs a due day" };
+  }
+  if (table === "os.notes" && row.journal_date && db["os.notes"].some((n) => n.journal_date === row.journal_date && n.id !== existingId))
+    return { code: "23505", message: "duplicate key value violates unique constraint" };
   if (table === "site_documents") {
     if (!DOC_KEYS.includes(row.key)) return { code: "23514", message: "violates check constraint on key" };
     if (!existingId && db.site_documents.some((d) => d.key === row.key)) return { code: "23505", message: "duplicate key value violates unique constraint" };
@@ -127,6 +147,8 @@ async function table(req, res, name, query) {
   const rows = db[name];
   if (!rows) return send(res, 404, { code: "42P01", message: `relation "${name}" does not exist` });
   const owner = isOwnerReq(req);
+  // Like Postgres: anon has no grant on schema os at all.
+  if (name.startsWith("os.") && !bearer(req)) return send(res, 401, { code: "42501", message: "permission denied for schema os" });
   const visible = (r) => owner || PUBLIC_READ[name](r);
   if (req.method === "GET") return send(res, 200, project(ordered(rows.filter(visible).filter(matches(query)), query), query));
   if (!owner) return denied(res);
@@ -137,7 +159,8 @@ async function table(req, res, name, query) {
     for (const input of Array.isArray(body) ? body : [body]) {
       const problem = checkRow(name, input);
       if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
-      const row = { id: randomUUID(), created_at: now, updated_at: now, ...input };
+      const row = { id: randomUUID(), created_at: now, updated_at: now, ...(OS_DEFAULTS[name]?.() ?? {}), ...input };
+      if (name === "os.tasks") row.completed_at = row.status === "done" ? now : null;
       rows.push(row);
       created.push(row);
     }
@@ -150,7 +173,11 @@ async function table(req, res, name, query) {
       const problem = checkRow(name, { ...r, ...patch }, r.id ?? r.key);
       if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
     }
-    for (const r of hit) Object.assign(r, patch, name === "messages" ? {} : { updated_at: new Date(Date.now() + 1).toISOString() });
+    for (const r of hit) {
+      const wasDone = r.status === "done";
+      Object.assign(r, patch, name === "messages" ? {} : { updated_at: new Date(Date.now() + 1).toISOString() });
+      if (name === "os.tasks" && "status" in patch) r.completed_at = r.status === "done" ? (wasDone ? r.completed_at : new Date().toISOString()) : null;
+    }
     return send(res, 200, project(hit, query));
   }
   if (req.method === "DELETE") {
@@ -202,6 +229,7 @@ http
       const body = await readBody(req);
       if (action === "down") down = true;
       else if (action === "up") down = false;
+      else if (action === "os-exposed") osExposed = body.exposed;
       else if (action === "publish") {
         db.posts = db.posts.filter((p) => p.slug !== body.slug);
         db.posts.push(post(body.slug, body.title, body.body_md));
@@ -312,7 +340,13 @@ http
     }
     if (url.pathname === "/rest/v1/rpc/submit_message") return submitMessage(req, res);
     const m = /^\/rest\/v1\/([a-z_]+)$/.exec(url.pathname);
-    if (m) return table(req, res, m[1], url.searchParams);
+    if (m) {
+      // supabase-js names the schema in a header; only exposed schemas answer.
+      const profile = req.headers["accept-profile"] ?? req.headers["content-profile"] ?? "public";
+      if (profile !== "public" && !(profile === "os" && osExposed))
+        return send(res, 406, { code: "PGRST106", message: "The schema must be one of the following: public" });
+      return table(req, res, profile === "os" ? `os.${m[1]}` : m[1], url.searchParams);
+    }
     send(res, 404, { message: `mock: no route for ${req.method} ${url.pathname}` });
   })
   .listen(port, () => console.log(`mock supabase on http://localhost:${port}`));

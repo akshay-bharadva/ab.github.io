@@ -1,0 +1,419 @@
+"use client";
+
+import { ArrowLeft, BookOpen, CalendarHeart, Folder, Link2, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ConflictError } from "@/lib/admin/content";
+import { timeAgo } from "@/lib/admin/time";
+import { todayIso } from "@/lib/os/dates";
+import { deleteRow, insertRow, listAll, updateRow, type Note } from "@/lib/os/db";
+import { backlinks, filterNotes, findByTitle, folders, snippet, wikiToMarkdown, type NoteFilter } from "@/lib/os/notes";
+import { Shell } from "../admin-shell";
+import { Button, cx, EmptyState, IconButton, Input, Kbd, Notice, Skeleton } from "../admin-ui";
+import { GateNotice } from "../screens";
+import { useToast } from "../toast";
+import { useAdminGate } from "../use-admin-gate";
+import { MarkdownView, OsProblem, useMarkdown } from "./shared";
+
+const sameFilter = (a: NoteFilter, b: NoteFilter) => a.kind === b.kind && (a.kind !== "folder" || (b.kind === "folder" && a.name === b.name));
+const journalTitle = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+};
+
+export function NotesScreen() {
+  const { screen, error: gateError } = useAdminGate(["ready"]);
+  const { toast } = useToast();
+  const [notes, setNotes] = useState<Note[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [filter, setFilter] = useState<NoteFilter>({ kind: "all" });
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (screen !== "ready") return;
+    listAll("notes").then(setNotes, setError);
+  }, [screen]);
+
+  const create = useCallback(
+    async (row: Partial<Note>) => {
+      try {
+        const created = await insertRow("notes", row);
+        setNotes((ns) => [created, ...(ns ?? [])]);
+        setOpenId(created.id);
+        return created;
+      } catch (e) {
+        setError(e);
+        return null;
+      }
+    },
+    [],
+  );
+
+  const openJournal = useCallback(async () => {
+    const day = todayIso();
+    const existing = notes?.find((n) => n.journal_date === day);
+    if (existing) return setOpenId(existing.id);
+    await create({ title: journalTitle(day), journal_date: day });
+  }, [notes, create]);
+
+  /** Follow a [[link]]: open that note, or start it. */
+  const follow = useCallback(
+    async (title: string) => {
+      const found = findByTitle(notes ?? [], title);
+      if (found) setOpenId(found.id);
+      else if (await create({ title, folder: filter.kind === "folder" ? filter.name : "" })) toast({ tone: "info", title: `Started “${title}”` });
+    },
+    [notes, create, filter, toast],
+  );
+
+  const onSaved = useCallback((saved: Note) => setNotes((ns) => ns?.map((n) => (n.id === saved.id ? saved : n)) ?? null), []);
+
+  if (screen !== "ready") return <GateNotice screen={screen} error={gateError} />;
+
+  const list = notes ? filterNotes(notes, filter, query) : null;
+  const open = notes?.find((n) => n.id === openId) ?? null;
+  const allFolders = notes ? folders(notes) : [];
+  const nav: { filter: NoteFilter; label: string; icon: typeof Folder; count?: number }[] = [
+    { filter: { kind: "all" }, label: "All notes", icon: NotebookPen, count: notes?.length },
+    { filter: { kind: "pinned" }, label: "Pinned", icon: Pin, count: notes?.filter((n) => n.pinned).length },
+    { filter: { kind: "journal" }, label: "Journal", icon: BookOpen, count: notes?.filter((n) => n.journal_date).length },
+    ...allFolders.map((f) => ({ filter: { kind: "folder", name: f } as NoteFilter, label: f, icon: Folder, count: notes?.filter((n) => n.folder === f).length })),
+  ];
+
+  return (
+    <Shell title="Notes" crumbs={[{ label: "Personal" }]} wide>
+      <OsProblem error={error} />
+      <div className="grid min-h-[calc(100dvh-8rem)] items-stretch overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a lg:grid-cols-[190px_280px_minmax(0,1fr)]">
+        {/* Folders */}
+        <nav aria-label="Note folders" className={cx("border-a-line bg-a-sunken/50 p-2 lg:border-r", open ? "hidden lg:block" : "")}>
+          <div className="mb-2 grid gap-1.5">
+            <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => create({ folder: filter.kind === "folder" ? filter.name : "" })}>
+              New note
+            </Button>
+            <Button size="sm" variant="secondary" icon={<CalendarHeart className="size-3.5" />} onClick={openJournal}>
+              Today’s journal
+            </Button>
+          </div>
+          <ul className="space-y-px">
+            {nav.map((item) => (
+              <li key={item.label + item.filter.kind}>
+                <button
+                  type="button"
+                  aria-current={sameFilter(item.filter, filter) ? "page" : undefined}
+                  onClick={() => setFilter(item.filter)}
+                  className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-hover aria-[current=page]:font-medium aria-[current=page]:text-a-text"
+                >
+                  <item.icon className="size-4 shrink-0" />
+                  <span className="flex-1 truncate text-left">{item.label}</span>
+                  {item.count ? <span className="text-[12px] text-a-faint tabular-nums">{item.count}</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        {/* List */}
+        <div className={cx("flex min-w-0 flex-col border-a-line lg:border-r", open ? "hidden lg:flex" : "flex")}>
+          <div className="relative border-b border-a-line p-2">
+            <Search className="pointer-events-none absolute top-1/2 left-4.5 size-3.5 -translate-y-1/2 text-a-faint" aria-hidden />
+            <Input type="search" aria-label="Search notes" placeholder="Search notes" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
+          </div>
+          {!list ? (
+            <div className="space-y-2 p-3">
+              <Skeleton className="h-12" />
+              <Skeleton className="h-12" />
+            </div>
+          ) : list.length === 0 ? (
+            <EmptyState icon={<NotebookPen className="size-5" />} title={query ? "No matches" : "No notes here"}>
+              {query ? "Try another word." : "Start one with New note."}
+            </EmptyState>
+          ) : (
+            <ul className="flex-1 divide-y divide-a-line overflow-y-auto">
+              {list.map((n) => (
+                <li key={n.id}>
+                  <button
+                    type="button"
+                    aria-current={n.id === openId ? "true" : undefined}
+                    data-note={n.title}
+                    onClick={() => setOpenId(n.id)}
+                    className="block w-full px-3 py-2.5 text-left hover:bg-a-hover aria-[current=true]:bg-a-accent-soft"
+                  >
+                    <span className="flex items-center gap-1.5 text-[13px] font-medium">
+                      {n.pinned && <Pin className="size-3 shrink-0 text-a-accent" aria-label="Pinned" />}
+                      <span className="truncate">{n.title || "Untitled"}</span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-[12px] text-a-muted">{snippet(n.body_md) || "No text yet"}</span>
+                    <span className="mt-0.5 block text-[11.5px] text-a-faint">
+                      {timeAgo(n.updated_at)}
+                      {n.folder && ` · ${n.folder}`}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Editor */}
+        <div className={cx("min-w-0", open ? "block" : "hidden lg:block")}>
+          {open ? (
+            <NoteEditor
+              key={open.id}
+              note={open}
+              all={notes ?? []}
+              folders={allFolders}
+              onBack={() => setOpenId(null)}
+              onSaved={onSaved}
+              onFollow={follow}
+              onOpen={setOpenId}
+              onError={setError}
+              onDelete={async () => {
+                setOpenId(null);
+                setNotes((ns) => ns?.filter((n) => n.id !== open.id) ?? null);
+                try {
+                  await deleteRow("notes", open.id);
+                  toast({ tone: "ok", title: "Note deleted" });
+                } catch (e) {
+                  setNotes((ns) => [open, ...(ns ?? [])]);
+                  setError(e);
+                }
+              }}
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center">
+              <EmptyState icon={<NotebookPen className="size-5" />} title="Pick a note or start one">
+                Link notes with <code>[[Note title]]</code>.
+              </EmptyState>
+            </div>
+          )}
+        </div>
+      </div>
+    </Shell>
+  );
+}
+
+type Draft = Pick<Note, "title" | "body_md" | "folder" | "tags" | "pinned">;
+const draftOf = (n: Note): Draft => ({ title: n.title, body_md: n.body_md, folder: n.folder, tags: n.tags, pinned: n.pinned });
+
+function NoteEditor({
+  note,
+  all,
+  folders,
+  onBack,
+  onSaved,
+  onFollow,
+  onOpen,
+  onError,
+  onDelete,
+}: {
+  note: Note;
+  all: Note[];
+  folders: string[];
+  onBack: () => void;
+  onSaved: (n: Note) => void;
+  onFollow: (title: string) => void;
+  onOpen: (id: string) => void;
+  onError: (e: unknown) => void;
+  onDelete: () => void;
+}) {
+  const [draft, setDraft] = useState<Draft>(() => draftOf(note));
+  const [tagsText, setTagsText] = useState(note.tags.join(", "));
+  const [mode, setMode] = useState<"write" | "preview">(note.body_md ? "preview" : "write");
+  const [state, setState] = useState<"saved" | "dirty" | "saving" | "conflict">("saved");
+  const [confirm, setConfirm] = useState(false);
+  // The latest values, for saves started by timers and on leaving the note.
+  const live = useRef({ draft, loadedAt: note.updated_at, saved: JSON.stringify(draftOf(note)) });
+  useEffect(() => {
+    live.current.draft = draft;
+  }, [draft]);
+
+  const save = useCallback(async () => {
+    const l = live.current;
+    const body = JSON.stringify(l.draft);
+    if (body === l.saved) return;
+    setState("saving");
+    try {
+      const saved = await updateRow("notes", note.id, l.draft, l.loadedAt);
+      l.loadedAt = saved.updated_at;
+      l.saved = body;
+      onSaved(saved);
+      setState(JSON.stringify(live.current.draft) === body ? "saved" : "dirty");
+    } catch (e) {
+      if (e instanceof ConflictError) setState("conflict");
+      else {
+        setState("dirty");
+        onError(e);
+      }
+    }
+  }, [note.id, onSaved, onError]);
+
+  // Autosave 800 ms after typing stops, and when leaving the note.
+  useEffect(() => {
+    if (JSON.stringify(draft) === live.current.saved || state === "conflict") return;
+    const t = setTimeout(save, 800);
+    return () => clearTimeout(t);
+  }, [draft, save, state]);
+  useEffect(() => () => void save(), [save]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        save();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [save]);
+
+  const edit = (patch: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    if (state !== "conflict") setState("dirty");
+  };
+
+  const html = useMarkdown(draft.body_md || "_Nothing written yet._", mode === "preview", wikiToMarkdown);
+  const links = useMemo(() => backlinks({ ...note, title: draft.title }, all), [note, draft.title, all]);
+
+  return (
+    <article className="flex h-full flex-col">
+      <header className="flex flex-wrap items-center gap-1 border-b border-a-line px-3 py-1.5">
+        <IconButton label="Back to the list" className="lg:hidden" onClick={onBack}>
+          <ArrowLeft className="size-4" />
+        </IconButton>
+        <div role="tablist" aria-label="Note view" className="flex rounded-md bg-a-sunken p-0.5 text-[12.5px]">
+          {(["write", "preview"] as const).map((m) => (
+            <button key={m} role="tab" type="button" aria-selected={mode === m} onClick={() => setMode(m)} className="h-6 rounded px-2.5 text-a-muted aria-selected:bg-a-panel aria-selected:text-a-text aria-selected:shadow-sm">
+              {m === "write" ? "Write" : "Read"}
+            </button>
+          ))}
+        </div>
+        <span className="ml-2 text-[12px] text-a-faint" aria-live="polite" data-save-state={state}>
+          {state === "saving" ? "Saving…" : state === "dirty" ? "Unsaved" : state === "conflict" ? "Not saved" : "Saved"}
+        </span>
+        <div className="ml-auto flex items-center gap-0.5">
+          <IconButton label={draft.pinned ? "Unpin" : "Pin"} onClick={() => edit({ pinned: !draft.pinned })}>
+            {draft.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+          </IconButton>
+          {confirm ? (
+            <span className="flex items-center gap-1">
+              <Button variant="danger" size="sm" onClick={onDelete}>
+                Delete note
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
+                Keep
+              </Button>
+            </span>
+          ) : (
+            <IconButton label="Delete note…" onClick={() => setConfirm(true)}>
+              <Trash2 className="size-4" />
+            </IconButton>
+          )}
+        </div>
+      </header>
+
+      <div className="flex-1 overflow-y-auto px-6 py-5">
+        {state === "conflict" && (
+          <div className="mb-4">
+            <Notice tone="warn" title="This note changed in another tab or device">
+              Your edits here aren’t saved. Copy what you need, then reload the page to see the latest version.
+            </Notice>
+          </div>
+        )}
+        {note.journal_date && <p className="mb-1 text-[12px] font-medium text-a-accent">Journal</p>}
+        <label htmlFor="note-title" className="sr-only">
+          Title
+        </label>
+        <input
+          id="note-title"
+          value={draft.title}
+          onChange={(e) => edit({ title: e.target.value })}
+          placeholder="Untitled"
+          autoFocus={!note.title}
+          className="block w-full bg-transparent text-[24px] font-semibold tracking-[-0.02em] outline-none placeholder:text-a-faint"
+        />
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px]">
+          <label className="flex items-center gap-1.5 text-a-muted">
+            <Folder className="size-3.5" />
+            <span className="sr-only">Folder</span>
+            <input list="note-folders" value={draft.folder} onChange={(e) => edit({ folder: e.target.value.slice(0, 80) })} placeholder="No folder" className="w-32 bg-transparent outline-none placeholder:text-a-faint" />
+          </label>
+          <datalist id="note-folders">
+            {folders.map((f) => (
+              <option key={f} value={f} />
+            ))}
+          </datalist>
+          <label className="flex min-w-0 flex-1 items-center gap-1.5 text-a-muted">
+            <span aria-hidden>#</span>
+            <span className="sr-only">Tags</span>
+            <input
+              value={tagsText}
+              placeholder="tags, comma separated"
+              onChange={(e) => {
+                setTagsText(e.target.value);
+                edit({ tags: [...new Set(e.target.value.split(",").map((t) => t.trim().replace(/^#/, "").toLowerCase()).filter(Boolean))] });
+              }}
+              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-a-faint"
+            />
+          </label>
+        </div>
+
+        <div className="mt-5">
+          {mode === "write" ? (
+            <>
+              <label htmlFor="note-body" className="sr-only">
+                Note
+              </label>
+              <textarea
+                id="note-body"
+                value={draft.body_md}
+                onChange={(e) => edit({ body_md: e.target.value })}
+                placeholder={"Write in Markdown. Link other notes with [[Note title]]."}
+                autoFocus={Boolean(note.title)}
+                spellCheck
+                className="block min-h-[50vh] w-full resize-none bg-transparent font-mono text-[13.5px] leading-[1.75] outline-none placeholder:text-a-faint [field-sizing:content]"
+              />
+            </>
+          ) : (
+            <MarkdownView
+              html={html}
+              empty=""
+              onClick={(e) => {
+                const a = (e.target as HTMLElement).closest("a");
+                const href = a?.getAttribute("href") ?? "";
+                if (href.startsWith("#note:")) {
+                  e.preventDefault();
+                  save();
+                  onFollow(decodeURIComponent(href.slice(6)));
+                }
+              }}
+            />
+          )}
+        </div>
+
+        <section aria-label="Backlinks" className="mt-10 border-t border-a-line pt-4">
+          <h2 className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-a-muted">
+            <Link2 className="size-3.5" /> Linked from {links.length ? `(${links.length})` : ""}
+          </h2>
+          {links.length === 0 ? (
+            <p className="text-[12.5px] text-a-faint">
+              No notes link here yet. Write <code>[[{draft.title || "This title"}]]</code> in another note.
+            </p>
+          ) : (
+            <ul className="space-y-1">
+              {links.map((n) => (
+                <li key={n.id}>
+                  <button type="button" onClick={() => (save(), onOpen(n.id))} className="text-left text-[13px] text-a-accent hover:underline">
+                    {n.title || "Untitled"}
+                  </button>
+                  <span className="ml-2 text-[12px] text-a-faint">{snippet(n.body_md, 80)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <p className="mt-6 text-[12px] text-a-faint">
+          Saves automatically · <Kbd>Ctrl</Kbd> <Kbd>S</Kbd> saves now
+        </p>
+      </div>
+    </article>
+  );
+}

@@ -1,0 +1,145 @@
+// PersonalOS (Tasks and Notes), end to end against the mock database.
+// Runs after the content suites, in the same signed-in tab.
+export async function osSuite(ctx) {
+  const b = ctx.browser;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fill = (selector, value, { blur = false } = {}) =>
+    b.eval(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) throw new Error('no field ' + ${JSON.stringify(selector)});
+      el.focus();
+      const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement : el instanceof HTMLSelectElement ? HTMLSelectElement : HTMLInputElement;
+      Object.getOwnPropertyDescriptor(proto.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      if (${blur}) el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    })()`);
+  const press = (label, scope = "document") =>
+    b.eval(`(() => {
+      const btn = [...${scope}.querySelectorAll('button, a')].find(x => (x.textContent.trim() || x.getAttribute('aria-label')) === ${JSON.stringify(label)} && !x.disabled);
+      if (!btn) throw new Error('no button ' + ${JSON.stringify(label)});
+      btn.click();
+    })()`);
+  const view = (label) => b.eval(`[...document.querySelectorAll('nav[aria-label="Task views"] button')].find(x => x.textContent.startsWith(${JSON.stringify(label)})).click()`);
+  const has = (s, ms = 8000) => b.waitFor(`document.body.innerText.includes(${JSON.stringify(s)})`, ms).then(Boolean, () => false);
+  const open = async (p) => {
+    await b.goto(`${ctx.base}${p}`, 200);
+    await b.waitFor(`location.pathname === ${JSON.stringify(p)} && !document.body.innerText.includes('Checking your session') && !document.querySelector('main .animate-pulse')`);
+    await sleep(200);
+  };
+  const submitQuick = (text) =>
+    fill("#quick-add", text).then(() => b.eval(`document.querySelector('#quick-add').form.requestSubmit()`));
+  const rowExists = (title) => b.eval(`!!document.querySelector('[data-task=${JSON.stringify(JSON.stringify(title)).slice(1, -1)}]')`);
+
+  // Sign in if this suite runs on its own (--only=os).
+  await b.goto(`${ctx.base}/admin/tasks/`, 200);
+  const landed = await b.waitFor(`['/admin/tasks/', '/admin/login/'].includes(location.pathname) && !document.body.innerText.includes('Checking your session') && location.pathname`);
+  if (landed === "/admin/login/") {
+    await ctx.control("reset-auth");
+    await b.goto(`${ctx.base}/admin/login/`, 300);
+    await fill('input[name="email"]', "owner@example.com");
+    await fill('input[name="password"]', "correct horse battery");
+    await press("Continue");
+    await b.waitFor(`!!document.querySelector('input[autocomplete="one-time-code"]')`);
+    await fill('input[autocomplete="one-time-code"]', "246810");
+    await b.eval(`document.querySelector('input[autocomplete="one-time-code"]').form.requestSubmit()`);
+    await b.waitFor(`location.pathname === '/admin/' || location.pathname === '/admin/mfa/setup/'`);
+  }
+
+  // ── Setup problems are explained, not shown as raw errors ──
+  await ctx.control("os-exposed", { exposed: false });
+  await open("/admin/tasks/");
+  ctx.check("os: an unexposed schema explains the fix", await has("Exposed schemas"));
+  await ctx.control("os-exposed", { exposed: true });
+
+  // ── Visitors' key can't read anything ──
+  const anon = await fetch("http://localhost:8787/rest/v1/tasks?select=*", { headers: { apikey: "x", "Accept-Profile": "os" } });
+  ctx.check("os: the public key can't read tasks", anon.status === 401, `HTTP ${anon.status}`);
+
+  // ── Quick add ──
+  await open("/admin/tasks/");
+  ctx.check("os: Today starts empty", await has("Nothing due today"));
+  await fill("#quick-add", "Call mom tmrw 5pm p1 #family +home");
+  const preview = await b.waitFor(`document.querySelector('[data-testid=quick-add-preview]')?.innerText`);
+  ctx.check("os: quick add previews what it understood", /Tomorrow 17:00/.test(preview) && /P1/.test(preview) && /family/.test(preview) && /New project/.test(preview), preview?.replace(/\s+/g, " "));
+  await b.eval(`document.querySelector('#quick-add').form.requestSubmit()`);
+  ctx.check("os: +home created the project", Boolean(await b.waitFor(`[...document.querySelectorAll('nav[aria-label="Task views"] button')].some(x => x.textContent.includes('Home'))`)));
+  ctx.check("…and a task due tomorrow isn't in Today", !(await rowExists("Call mom")));
+  await view("Upcoming");
+  ctx.check("os: Upcoming shows it with its time", Boolean(await b.waitFor(`document.querySelector('[data-task="Call mom"]')?.innerText.includes('Tomorrow 17:00')`)));
+
+  // In Today, a task without a date is due today.
+  await view("Today");
+  await submitQuick("Pay rent");
+  ctx.check("os: adding in Today dates it today", Boolean(await b.waitFor(`!!document.querySelector('[data-task="Pay rent"]')`)));
+
+  // ── Complete and undo ──
+  await press("Complete “Pay rent”");
+  ctx.check("os: completing removes it from Today", Boolean(await b.waitFor(`!document.querySelector('[data-task="Pay rent"]')`)) && (await has("Completed “Pay rent”")));
+  await press("Undo");
+  ctx.check("…and Undo brings it back", Boolean(await b.waitFor(`!!document.querySelector('[data-task="Pay rent"]')`)));
+
+  // ── Details: edits save and survive a reload ──
+  await b.eval(`document.querySelector('[data-task="Pay rent"] button[aria-expanded]').click()`);
+  await b.waitFor(`!!document.querySelector('#task-title')`);
+  await fill("#task-title", "Pay rent and bills", { blur: true });
+  await b.eval(`document.querySelector('[role=radio][aria-label="Priority 2"]').click()`);
+  await fill("#task-tags", "home, money", { blur: true });
+  await sleep(500);
+  await open("/admin/tasks/");
+  const row = await b.waitFor(`document.querySelector('[data-task="Pay rent and bills"]')?.innerText`);
+  ctx.check("os: task edits persist", Boolean(row) && row.includes("#money"), row?.replace(/\s+/g, " ") ?? (await b.eval(`[...document.querySelectorAll('[data-task]')].map(x => x.dataset.task + ':' + x.innerText.replace(/\\s+/g,' ')).join(' | ')`)));
+
+  // ── Projects: rename, then delete (tasks are kept) ──
+  await view("Home");
+  await b.waitFor(`!!document.querySelector('#project-name')`);
+  await fill("#project-name", "House", { blur: true });
+  ctx.check("os: a project can be renamed", Boolean(await b.waitFor(`[...document.querySelectorAll('nav[aria-label="Task views"] button')].some(x => x.textContent.startsWith('House'))`)));
+  await press("Delete project…");
+  await press("Delete project");
+  ctx.check("…and deleted, keeping its tasks", (await has("Project deleted")) && Boolean(await b.waitFor(`!!document.querySelector('[data-task="Call mom"]')`)));
+
+  // ── Notes ──
+  await open("/admin/notes/");
+  await press("New note");
+  await b.waitFor(`!!document.querySelector('#note-title')`);
+  await fill("#note-title", "Reading list");
+  await press("Write");
+  await fill("#note-body", "- Dune\n\n<img src=x onerror=\"window.__osxss=1\">");
+  ctx.check("os: notes autosave", Boolean(await b.waitFor(`document.querySelector('[data-save-state]')?.dataset.saveState === 'saved' && document.body.innerText.includes('Saved')`, 5000)));
+  await press("New note");
+  await sleep(300);
+  await fill("#note-title", "Ideas");
+  await press("Write");
+  await fill("#note-body", "See [[Reading list]] and [[Trips]].");
+  await sleep(1200);
+  await press("Read");
+  await b.waitFor(`!!document.querySelector('.prose a[href^="#note:"]')`);
+  await b.eval(`[...document.querySelectorAll('.prose a')].find(a => a.textContent === 'Reading list').click()`);
+  ctx.check("os: a [[link]] opens that note", Boolean(await b.waitFor(`document.querySelector('#note-title')?.value === 'Reading list'`)));
+  ctx.check("…which lists the note linking to it", Boolean(await b.waitFor(`document.querySelector('[aria-label=Backlinks]')?.innerText.includes('Ideas')`)));
+  await press("Read");
+  await sleep(600);
+  ctx.check("os: note previews are sanitised", (await b.eval(`window.__osxss`)) === undefined && (await b.eval(`!document.querySelector('.prose img[onerror]')`)));
+
+  await b.eval(`[...document.querySelectorAll('[data-note]')].find(x => x.dataset.note === 'Ideas').click()`);
+  await b.waitFor(`document.querySelector('#note-title')?.value === 'Ideas'`);
+  await press("Read");
+  await b.waitFor(`!!document.querySelector('.prose a[href^="#note:"]')`);
+  await b.eval(`[...document.querySelectorAll('.prose a')].find(a => a.textContent === 'Trips').click()`);
+  ctx.check("os: a link to a missing note starts it", Boolean(await b.waitFor(`document.querySelector('#note-title')?.value === 'Trips'`)) && (await has("Started “Trips”")));
+
+  // Journal: one per day.
+  await press("Today’s journal");
+  const year = String(new Date().getFullYear());
+  ctx.check("os: today's journal opens", Boolean(await b.waitFor(`document.querySelector('#note-title')?.value.includes(${JSON.stringify(year)})`)));
+  const count = await b.eval(`document.querySelectorAll('[data-note]').length`);
+  await press("Today’s journal");
+  await sleep(500);
+  ctx.check("…and opening it again doesn't make another", (await b.eval(`document.querySelectorAll('[data-note]').length`)) === count);
+
+  // Everything survives a reload.
+  await sleep(1200);
+  await open("/admin/notes/");
+  ctx.check("os: notes persist", (await b.eval(`[...document.querySelectorAll('[data-note]')].map(x => x.dataset.note).sort().join(',')`)).includes("Ideas,Reading list,Trips"));
+}
