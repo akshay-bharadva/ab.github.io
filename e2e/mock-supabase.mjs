@@ -82,18 +82,24 @@ const db = {
   "os.notes": [],
   "os.habits": [],
   "os.habit_logs": [],
+  "os.calendars": [],
+  "os.events": [],
+  "os.event_exceptions": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
   "os.tasks": () => ({ notes_md: "", project_id: null, status: "todo", priority: 4, due_on: null, due_time: null, estimate_min: null, tags: [], completed_at: null, archived_at: null }),
   "os.habits": () => ({ color: "green", cadence: "daily", times_per_week: 3, target: 1, unit: "", sort_order: 0, archived_at: null }),
   "os.habit_logs": () => ({ value: 1 }),
+  "os.calendars": () => ({ color: "blue", visible: true, sort_order: 0, archived_at: null }),
+  "os.events": () => ({ all_day: false, starts_at: null, ends_at: null, start_on: null, end_on: null, location: "", notes: "", rrule: null }),
+  "os.event_exceptions": () => ({}),
   "os.notes": () => ({ title: "", body_md: "", folder: "", tags: [], pinned: false, journal_date: null, archived_at: null }),
 };
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -133,6 +139,13 @@ function checkRow(table, row, existingId) {
     if (row.priority !== undefined && !(row.priority >= 1 && row.priority <= 4)) return { code: "23514", message: "violates check constraint on priority" };
     if (row.due_time && !row.due_on) return { code: "23514", message: "a due time needs a due day" };
   }
+  if (table === "os.events") {
+    const ok = row.title && (row.all_day ? row.start_on && row.end_on >= row.start_on && !row.starts_at : row.starts_at && Date.parse(row.ends_at) > Date.parse(row.starts_at) && !row.start_on);
+    if (!ok || (row.rrule && !/^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;(INTERVAL=\d+|BYDAY=[A-Z,]+|COUNT=\d+|UNTIL=\d{8}))*$/.test(row.rrule)))
+      return { code: "23514", message: "violates check constraint event_times" };
+  }
+  if (table === "os.event_exceptions" && db["os.event_exceptions"].some((x) => x.event_id === row.event_id && x.occurrence_on === row.occurrence_on && x.id !== existingId))
+    return { code: "23505", message: "duplicate key value violates unique constraint" };
   if (table === "os.habit_logs" && !(row.value >= 1)) return { code: "23514", message: "violates check constraint on value" };
   if (table === "os.habits" && (!row.name || !(row.times_per_week >= 1 && row.times_per_week <= 7) || !(row.target >= 1)))
     return { code: "23514", message: "violates check constraint" };
@@ -202,7 +215,15 @@ async function table(req, res, name, query) {
   }
   if (req.method === "DELETE") {
     db[name] = rows.filter((r) => !hit.includes(r));
-    if (name === "os.habits") db["os.habit_logs"] = db["os.habit_logs"].filter((l) => !hit.some((h) => h.id === l.habit_id)); // on delete cascade
+    // on delete cascade
+    const gone = (child, fk) => (db[child] = db[child].filter((x) => !hit.some((h) => h.id === x[fk])));
+    if (name === "os.habits") gone("os.habit_logs", "habit_id");
+    if (name === "os.calendars") {
+      const events = db["os.events"].filter((e) => hit.some((h) => h.id === e.calendar_id));
+      db["os.events"] = db["os.events"].filter((e) => !events.includes(e));
+      db["os.event_exceptions"] = db["os.event_exceptions"].filter((x) => !events.some((e) => e.id === x.event_id));
+    }
+    if (name === "os.events") gone("os.event_exceptions", "event_id");
     return send(res, 200, project(hit, query));
   }
   return send(res, 405, { message: "method not allowed" });

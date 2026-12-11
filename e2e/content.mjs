@@ -44,8 +44,13 @@ export async function contentSuite(ctx) {
   await b.goto(`${ctx.base}/admin/posts/`, 200);
   await ready("/admin/posts/");
   ctx.check("posts list shows database posts, drafts included", Boolean(await has("Edited after the build")), await b.eval(`document.querySelectorAll('tbody tr').length + ' rows'`));
-  await press("New post");
+  // On a cold first load the click can land before React hydrates; retry until the editor opens.
+  for (let i = 0; i < 3 && !(await b.eval(`location.pathname === '/admin/posts/edit/'`)); i++) {
+    await press("New post");
+    await b.waitFor(`location.pathname === '/admin/posts/edit/'`, 4000);
+  }
   await ready("/admin/posts/edit/");
+  await b.waitFor(`!!document.querySelector('#f-title')`, 15000); // the form appears after a skeleton
 
   // ── Validation ──
   await fill("#f-title", "Written in the Admin!");

@@ -12,6 +12,7 @@ import { launch } from "./cdp.mjs";
 import { contentSuite } from "./content.mjs";
 import { documentsSuite } from "./documents.mjs";
 import { liveSuite } from "./live.mjs";
+import { calendarSuite } from "./calendar.mjs";
 import { habitsSuite } from "./habits.mjs";
 import { backupStatusSuite, osSuite } from "./os.mjs";
 import { pagesSuite } from "./pages.mjs";
@@ -103,6 +104,7 @@ try {
     console.log("\n— personal: tasks and notes —");
     await osSuite(ctx);
     await habitsSuite(ctx);
+    await calendarSuite(ctx);
     await backupStatusSuite(ctx);
   }
   // --shots=<dir>: after the suites (still signed in), save admin screens in both modes for a visual check.
@@ -111,7 +113,7 @@ try {
     const b = ctx.browser;
     for (const mode of ["light", "dark"]) {
       await b.eval(`localStorage.setItem('admin-mode', '${mode}')`);
-      for (const [name, url] of [["overview", "/admin/"], ["posts", "/admin/posts/"], ["editor", "/admin/posts/edit/"], ["messages", "/admin/messages/"], ["security", "/admin/security/"], ["pages", "/admin/pages/about/"], ["tasks", "/admin/tasks/"], ["notes", "/admin/notes/"], ["habits", "/admin/habits/"]]) {
+      for (const [name, url] of [["overview", "/admin/"], ["posts", "/admin/posts/"], ["editor", "/admin/posts/edit/"], ["messages", "/admin/messages/"], ["security", "/admin/security/"], ["pages", "/admin/pages/about/"], ["tasks", "/admin/tasks/"], ["notes", "/admin/notes/"], ["habits", "/admin/habits/"], ["calendar", "/admin/calendar/"]]) {
         await b.goto(`${ctx.base}${url}`, 200);
         await b.waitFor(`!!document.querySelector('main h1, main textarea') && !document.querySelector('.animate-pulse')`, 8000).catch(() => {});
         await new Promise((r) => setTimeout(r, 400));

@@ -3,6 +3,7 @@
 // one user, so screens load whole tables and filter in the browser.
 import { adminClient } from "@/lib/admin/client";
 import { ConflictError } from "@/lib/admin/content";
+import type { CalEvent, Calendar, EventException } from "./calendar";
 import type { Habit, HabitLog } from "./habits";
 
 export type Color = "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "violet" | "pink";
@@ -41,7 +42,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit };
+type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -61,7 +62,10 @@ function raise(error: PgError | null): void {
   if (error.code === "PGRST106")
     throw new OsSetupError("The database doesn’t share the os schema yet.", "In Supabase, open Settings → Data API → Exposed schemas, add os, and save.");
   if (error.code === "42P01" || error.code === "PGRST205")
-    throw new OsSetupError("The PersonalOS tables aren’t in the database yet.", "Run supabase/migrations/20261211000100_os_tasks_notes.sql in the Supabase SQL editor.");
+    throw new OsSetupError(
+      "This PersonalOS module’s tables aren’t in the database yet.",
+      "Run the files in supabase/migrations/ that your database doesn’t have yet (the Overview shows its schema version) in the Supabase SQL editor, oldest first.",
+    );
   throw Object.assign(new Error(error.message), { code: error.code });
 }
 
@@ -70,6 +74,13 @@ const os = async () => (await adminClient()).schema("os");
 /** Every row that isn't archived. */
 export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
   const { data, error } = await (await os()).from(name).select("*").is("archived_at", null).order("created_at", { ascending: false }).limit(5000);
+  raise(error);
+  return (data ?? []) as Tables[N][];
+}
+
+/** Every row of a table that has no archive state (events, skips). */
+export async function listRows<N extends "events" | "event_exceptions">(name: N): Promise<Tables[N][]> {
+  const { data, error } = await (await os()).from(name).select("*").limit(20000);
   raise(error);
   return (data ?? []) as Tables[N][];
 }
