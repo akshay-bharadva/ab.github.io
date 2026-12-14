@@ -17,6 +17,7 @@ import { focusSuite } from "./focus.mjs";
 import { habitsSuite } from "./habits.mjs";
 import { learningSuite } from "./learning.mjs";
 import { librarySuite } from "./library.mjs";
+import { todaySuite } from "./today.mjs";
 import { moneySuite } from "./money.mjs";
 import { backupStatusSuite, osSuite } from "./os.mjs";
 import { pagesSuite } from "./pages.mjs";
@@ -113,6 +114,7 @@ try {
     await focusSuite(ctx);
     await librarySuite(ctx);
     await learningSuite(ctx);
+    await todaySuite(ctx);
     await backupStatusSuite(ctx);
   }
   // --shots=<dir>: after the suites (still signed in), save admin screens in both modes for a visual check.

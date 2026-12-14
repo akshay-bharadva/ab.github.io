@@ -8,6 +8,7 @@ import { listItems, listMessages, type ListRow, type Message } from "@/lib/admin
 import { daysSince, timeAgo } from "@/lib/admin/time";
 import { PageTitle, Shell } from "./admin-shell";
 import { Badge, Button, buttonClass, Card, cx, EmptyState, Notice, Skeleton, StatusBadge } from "./admin-ui";
+import { TodayPanel } from "./os/today";
 import { EnrollTotp, GateNotice, SignOutButton } from "./screens";
 import { useToast } from "./toast";
 import { useAdminGate } from "./use-admin-gate";
@@ -86,7 +87,7 @@ export function DashboardScreen() {
   return (
     <Shell title="Overview">
       <PageTitle
-        description={`${greeting()}. Here’s your site at a glance.`}
+        description={`${greeting()}. Here’s your day and your site at a glance.`}
         actions={
           <>
             <Link href="/admin/work/edit/" className={buttonClass("secondary")}>
@@ -102,6 +103,8 @@ export function DashboardScreen() {
       </PageTitle>
 
       <Notice tone="bad">{error}</Notice>
+
+      <TodayPanel />
 
       {/* Health strip */}
       <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-a-line bg-a-panel px-4 py-3 text-[13px] shadow-a">
