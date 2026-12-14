@@ -114,6 +114,10 @@ const db = {
   "os.memories": [],
   "os.future_letters": [],
   "os.looking_forward": [],
+  "os.people": [],
+  "os.interactions": [],
+  "os.boundaries": [],
+  "os.boundary_logs": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -146,6 +150,10 @@ const OS_DEFAULTS = {
   "os.folders": () => ({ parent_id: null }),
   "os.memories": () => ({ day: new Date().toISOString().slice(0, 10), body: "", photo_ids: [] }),
   "os.future_letters": () => ({ written_on: new Date().toISOString().slice(0, 10), opened_at: null }),
+  "os.people": () => ({ relation: "", contact: "", birth_month: null, birth_day: null, birth_year: null, reach_every_days: null, notes: "", archived_at: null }),
+  "os.interactions": () => ({ day: new Date().toISOString().slice(0, 10), kind: "met", feeling: null, initiated: null, note: "" }),
+  "os.boundaries": () => ({ why: "", script: "", sort_order: 0, archived_at: null }),
+  "os.boundary_logs": () => ({ boundary_id: null, person_id: null, day: new Date().toISOString().slice(0, 10), what_happened: "", feeling: null, next_time: "" }),
   "os.looking_forward": () => ({ day: null, done_at: null, memory_id: null }),
   "os.files": () => ({ folder_id: null, mime: "application/octet-stream", size: 0, width: null, height: null, status: "uploading", note: "" }),
   "os.push_subscriptions": () => ({ label: "", last_sent_at: null, failures: 0 }),
@@ -156,7 +164,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -251,6 +259,14 @@ function checkRow(table, row, existingId) {
   if (table === "os.treats" && (!row.name || !(row.cost >= 0 && row.cost <= 2) || !(row.energy >= 1 && row.energy <= 3) || !(row.minutes >= 1 && row.minutes <= 1440))) return { code: "23514", message: "violates check constraint" };
   if ((table === "os.treat_logs" || table === "os.life_values") && !row.name) return { code: "23514", message: "violates check constraint" };
   if (table === "os.identities" && !row.statement) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.people") {
+    const max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (!row.name || row.name.length > 120 || /^\s*(javascript|data|vbscript):/i.test(row.contact ?? "")) return { code: "23514", message: "violates check constraint" };
+    if ((row.birth_month == null) !== (row.birth_day == null) || (row.birth_year != null && row.birth_month == null) || (row.birth_day != null && row.birth_day > max[row.birth_month - 1])) return { code: "23514", message: "violates check constraint people_birthday" };
+  }
+  if (table === "os.interactions" && (!["met", "call", "message", "other"].includes(row.kind) || (row.feeling != null && ![-1, 0, 1].includes(row.feeling)))) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.boundaries" && !row.title) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.boundary_logs" && (!row.title || !["held", "partly", "not_this_time"].includes(row.response))) return { code: "23514", message: "violates check constraint" };
   if (table === "os.memories" && (!row.title || row.title.length > 200 || (row.photo_ids ?? []).length > 20)) return { code: "23514", message: "violates check constraint" };
   if (table === "os.looking_forward" && (!row.title || row.title.length > 200)) return { code: "23514", message: "violates check constraint" };
   if (table === "os.future_letters" && (!row.subject || !row.body || !(row.open_on > row.written_on))) return { code: "23514", message: "violates check constraint future_letters_later" };
@@ -377,6 +393,11 @@ async function table(req, res, name, query) {
     // on delete cascade
     const gone = (child, fk) => (db[child] = db[child].filter((x) => !hit.some((h) => h.id === x[fk])));
     if (name === "os.habits") gone("os.habit_logs", "habit_id");
+    if (name === "os.people") {
+      gone("os.interactions", "person_id");
+      for (const x of db["os.boundary_logs"]) if (hit.some((h) => h.id === x.person_id)) x.person_id = null;
+    }
+    if (name === "os.boundaries") for (const x of db["os.boundary_logs"]) if (hit.some((h) => h.id === x.boundary_id)) x.boundary_id = null;
     if (name === "os.memories") for (const x of db["os.looking_forward"]) if (hit.some((h) => h.id === x.memory_id)) x.memory_id = null;
     if (name === "os.calendars") {
       const events = db["os.events"].filter((e) => hit.some((h) => h.id === e.calendar_id));

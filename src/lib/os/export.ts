@@ -41,6 +41,10 @@ export const EXPORT_TABLES: ExportTable[] = [
   { schema: "os", name: "memories", label: "Memories", group: "Mind", key: "id" },
   { schema: "os", name: "future_letters", label: "Letters to future you (including sealed ones)", group: "Mind", key: "id" },
   { schema: "os", name: "looking_forward", label: "Looking forward to", group: "Mind", key: "id" },
+  { schema: "os", name: "people", label: "People", group: "People", key: "id" },
+  { schema: "os", name: "interactions", label: "Time with people", group: "People", key: "id" },
+  { schema: "os", name: "boundaries", label: "Boundaries", group: "Mind", key: "id" },
+  { schema: "os", name: "boundary_logs", label: "Boundary moments", group: "Mind", key: "id" },
   { schema: "os", name: "folders", label: "Drive folders", group: "Drive", key: "id" },
   { schema: "os", name: "files", label: "Drive files (names and details; the files themselves download from Drive)", group: "Drive", key: "id" },
 ];

@@ -88,12 +88,14 @@ describe("phaseAt", () => {
 });
 
 describe("contactHref", () => {
-  it("links phones and https only", () => {
+  it("links phones, email and https only", () => {
     expect(contactHref("+44 (0) 7700 900123")).toBe("tel:+4407700900123");
     expect(contactHref("988")).toBe("tel:988");
     expect(contactHref("https://findahelpline.com/")).toBe("https://findahelpline.com/");
     expect(contactHref("javascript:alert(1)")).toBeNull();
     expect(contactHref("http://example.com")).toBeNull();
     expect(contactHref("Text HOME to 85258")).toBeNull();
+    expect(contactHref("sam@example.com")).toBe("mailto:sam@example.com");
+    expect(contactHref("sam@example.com?bcc=x@y.z")).toBeNull();
   });
 });

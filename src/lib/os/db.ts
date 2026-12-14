@@ -13,6 +13,7 @@ import { LETTER_COLUMNS, type FutureLetter, type LookingForward, type Memory } f
 import type { Checkin, MindEntry, SupportContact, Worry } from "./mind";
 import type { Account, Budget, Category, Txn } from "./money";
 import { every as everyPage, type Pageable } from "./paging";
+import type { Boundary, BoundaryLog, Interaction, Person } from "./people";
 import type { PushDevice, Reminder } from "./reminders";
 import type { GoodThing, Identity, LifeValue, SelfTalk, Treat, TreatLog } from "./self";
 
@@ -52,7 +53,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder; memories: Memory; looking_forward: LookingForward; future_letters: FutureLetter };
+type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder; memories: Memory; looking_forward: LookingForward; future_letters: FutureLetter; people: Person; interactions: Interaction; boundaries: Boundary; boundary_logs: BoundaryLog };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -90,7 +91,7 @@ export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
 }
 
 /** Every row of a table that has no archive state (events, skips). */
-export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts" | "self_talk" | "good_things" | "treat_logs" | "files" | "folders" | "memories" | "looking_forward">(name: N): Promise<Tables[N][]> {
+export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts" | "self_talk" | "good_things" | "treat_logs" | "files" | "folders" | "memories" | "looking_forward" | "interactions" | "boundary_logs">(name: N): Promise<Tables[N][]> {
   const db = await os();
   return every(() => db.from(name).select("*", { count: "exact" }).order("id"));
 }

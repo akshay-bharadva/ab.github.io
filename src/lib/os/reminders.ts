@@ -78,5 +78,6 @@ export async function subscribeThisDevice(vapidPublicKey: string): Promise<{ end
 export const SUGGESTIONS: { title: string; body: string; url: string; time: string; days: number[] }[] = [
   { title: "Plan your day", body: "Two minutes: what matters most today?", url: "/admin/tasks/", time: "08:30", days: [1, 2, 3, 4, 5] },
   { title: "Evening check-in", body: "How was today? One good thing, one lesson.", url: "/admin/notes/", time: "21:30", days: [1, 2, 3, 4, 5, 6, 7] },
+  { title: "Reach out to someone", body: "See who you’d like to hear from, and send one message.", url: "/admin/people/", time: "11:00", days: [6] },
   { title: "Weekly review", body: "Look back at the week and choose next week’s focus.", url: "/admin/review/", time: "18:00", days: [7] },
 ];

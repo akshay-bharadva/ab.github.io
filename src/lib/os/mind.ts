@@ -200,6 +200,7 @@ export const SENSES = [
 export function contactHref(detail: string): string | null {
   const d = detail.trim();
   if (/^\+?[\d\s().-]{3,30}$/.test(d) && /\d{3}/.test(d.replace(/\D/g, ""))) return `tel:${d.replace(/[^\d+]/g, "")}`;
+  if (/^[^\s@:/?#]+@[^\s@:/?#]+\.[a-z]{2,}$/i.test(d)) return `mailto:${d}`;
   try {
     const u = new URL(d);
     return u.protocol === "https:" ? u.href : null;
