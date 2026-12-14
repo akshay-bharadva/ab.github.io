@@ -48,6 +48,8 @@ export const EXPORT_TABLES: ExportTable[] = [
   { schema: "os", name: "urges", label: "Urges", group: "Mind", key: "id" },
   { schema: "os", name: "urge_plans", label: "If-then plans", group: "Mind", key: "id" },
   { schema: "os", name: "urge_logs", label: "Urge log", group: "Mind", key: "id" },
+  { schema: "os", name: "boards", label: "Whiteboards (drawings; pictures are in Drive)", group: "Grow", key: "id" },
+  { schema: "os", name: "mindmaps", label: "Mind maps", group: "Grow", key: "id" },
   { schema: "os", name: "folders", label: "Drive folders", group: "Drive", key: "id" },
   { schema: "os", name: "files", label: "Drive files (names and details; the files themselves download from Drive)", group: "Drive", key: "id" },
 ];

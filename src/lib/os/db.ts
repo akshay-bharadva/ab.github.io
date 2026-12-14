@@ -11,6 +11,7 @@ import type { Review, StudySession, Subject, Topic } from "./learning";
 import type { Highlight, Source } from "./library";
 import { LETTER_COLUMNS, type FutureLetter, type LookingForward, type Memory } from "./memories";
 import type { Checkin, MindEntry, SupportContact, Worry } from "./mind";
+import type { Board, MindMap } from "./mindmap";
 import type { Account, Budget, Category, Txn } from "./money";
 import { every as everyPage, type Pageable } from "./paging";
 import type { Boundary, BoundaryLog, Interaction, Person } from "./people";
@@ -54,7 +55,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder; memories: Memory; looking_forward: LookingForward; future_letters: FutureLetter; people: Person; interactions: Interaction; boundaries: Boundary; boundary_logs: BoundaryLog; urges: Urge; urge_plans: UrgePlan; urge_logs: UrgeLog };
+type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder; memories: Memory; looking_forward: LookingForward; future_letters: FutureLetter; people: Person; interactions: Interaction; boundaries: Boundary; boundary_logs: BoundaryLog; urges: Urge; urge_plans: UrgePlan; urge_logs: UrgeLog; boards: Board; mindmaps: MindMap };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -220,4 +221,17 @@ export async function openLetter(id: string, alreadyOpen: boolean): Promise<{ le
   if (!data?.length) throw new Error("That letter isn’t there any more.");
   const { body, ...letter } = data[0] as unknown as FutureLetter & { body: string };
   return { letter, body };
+}
+
+/** One row by id, or null when it isn't there (deleted, or never was). */
+export async function getRow<N extends Name>(name: N, id: string): Promise<Tables[N] | null> {
+  const { data, error } = await (await os()).from(name).select("*").eq("id", id);
+  raise(error);
+  return (data?.[0] as Tables[N]) ?? null;
+}
+
+/** Boards and maps for a list: titles and dates, without the drawings themselves (which can be megabytes). */
+export async function listTitles(name: "boards" | "mindmaps"): Promise<{ id: string; title: string; created_at: string; updated_at: string }[]> {
+  const db = await os();
+  return every(() => db.from(name).select("id,title,created_at,updated_at", { count: "exact" }).is("archived_at", null).order("id"));
 }

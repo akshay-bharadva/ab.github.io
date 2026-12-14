@@ -10,7 +10,7 @@ The free Supabase plan has no backups you can download, and a project left pause
 
 The unencrypted dump only exists briefly on the GitHub runner and is deleted at the end of the step. The workflow refuses to push to a public repository or to this one. `npm run test:db` runs the same script against a test database on every deploy, then decrypts the newest file and restores it. That checks that encryption, the 12-file limit and a working restore (with row-level security still on) all hold.
 
-**Drive files are not included.** The dump holds each file's name, folder and details, but not the file itself, which lives in Supabase Storage. Keep your own copy of anything irreplaceable (Drive → a file → Download) until file backups are added.
+**Drive files are not included** (this covers whiteboard pictures, which are kept in Drive). The dump holds each file's name, folder and details, but not the file itself, which lives in Supabase Storage. Keep your own copy of anything irreplaceable (Drive → a file → Download) until file backups are added.
 
 ## Set it up (about ten minutes, once)
 

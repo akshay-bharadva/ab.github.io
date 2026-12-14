@@ -21,6 +21,7 @@ import { driveSuite } from "./drive.mjs";
 import { memoriesSuite } from "./memories.mjs";
 import { peopleSuite } from "./people.mjs";
 import { urgesSuite } from "./urges.mjs";
+import { canvasSuite } from "./canvas.mjs";
 import { exportSuite } from "./export.mjs";
 import { navSuite } from "./nav.mjs";
 import { pwaSuite } from "./pwa.mjs";
@@ -63,21 +64,22 @@ for (let i = 0; i < 50; i++) {
 }
 
 let server;
+const env = {
+  ...process.env,
+  NEXT_PUBLIC_BASE_PATH: "",
+  NEXT_PUBLIC_SUPABASE_URL: `http://localhost:${MOCK}`,
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_e2e",
+  // Any valid P-256 public key will do (this one is RFC 8291's published example).
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
+};
 try {
   if (!process.argv.includes("--no-build")) {
     console.log("building in live mode…");
-    const build = spawnSync("npx next build && node scripts/fix-export-segments.mjs", {
+    const build = spawnSync("node scripts/copy-excalidraw-assets.mjs && npx next build && node scripts/fix-export-segments.mjs", {
       cwd: root,
       shell: true,
       encoding: "utf8",
-      env: {
-        ...process.env,
-        NEXT_PUBLIC_BASE_PATH: "",
-        NEXT_PUBLIC_SUPABASE_URL: `http://localhost:${MOCK}`,
-        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_e2e",
-        // Any valid P-256 public key will do (this one is RFC 8291's published example).
-        NEXT_PUBLIC_VAPID_PUBLIC_KEY: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
-      },
+      env,
     });
     if (build.status !== 0) throw new Error(`build failed:\n${build.stdout}\n${build.stderr}`);
     ctx.check("build ran in live mode", /\[content\] live mode/.test(build.stdout));
@@ -122,6 +124,11 @@ try {
     console.log("\n— editing pages —");
     await documentsSuite(ctx);
   }
+  if (only === "canvas") {
+    await adminSuite(ctx);
+    await contentSuite(ctx);
+    await canvasSuite(ctx);
+  }
   if (!only || only === "content" || only === "os") {
     console.log("\n— personal: tasks and notes —");
     await osSuite(ctx);
@@ -141,6 +148,7 @@ try {
     await memoriesSuite(ctx);
     await peopleSuite(ctx);
     await urgesSuite(ctx);
+    await canvasSuite(ctx);
     await navSuite(ctx);
     await pwaSuite(ctx);
     await backupStatusSuite(ctx);
@@ -151,7 +159,7 @@ try {
     const b = ctx.browser;
     for (const mode of ["light", "dark"]) {
       await b.eval(`localStorage.setItem('admin-mode', '${mode}')`);
-      for (const [name, url] of [["overview", "/admin/"], ["posts", "/admin/posts/"], ["editor", "/admin/posts/edit/"], ["messages", "/admin/messages/"], ["security", "/admin/security/"], ["pages", "/admin/pages/about/"], ["tasks", "/admin/tasks/"], ["notes", "/admin/notes/"], ["habits", "/admin/habits/"], ["calendar", "/admin/calendar/"], ["money", "/admin/money/#transactions"], ["budget", "/admin/money/#budget"], ["focus", "/admin/focus/"], ["library", "/admin/library/"], ["learning", "/admin/learning/"], ["review", "/admin/review/"], ["export", "/admin/export/"], ["reminders", "/admin/reminders/"], ["mind", "/admin/mind/"], ["mind-pass", "/admin/mind/pass/"], ["mind-worry", "/admin/mind/worry/"], ["mind-untangle", "/admin/mind/untangle/"], ["mind-ground", "/admin/mind/ground/"], ["mind-folp", "/admin/mind/folp/"], ["mind-fomo", "/admin/mind/fomo/"], ["mind-kind", "/admin/mind/kind/"], ["mind-good", "/admin/mind/good/"], ["mind-treats", "/admin/mind/treats/"], ["mind-values", "/admin/mind/values/"], ["drive", "/admin/drive/"], ["mind-memories", "/admin/mind/memories/"], ["mind-letters", "/admin/mind/letters/"], ["people", "/admin/people/"], ["mind-boundaries", "/admin/mind/boundaries/"], ["mind-urges", "/admin/mind/urges/"]]) {
+      for (const [name, url] of [["overview", "/admin/"], ["posts", "/admin/posts/"], ["editor", "/admin/posts/edit/"], ["messages", "/admin/messages/"], ["security", "/admin/security/"], ["pages", "/admin/pages/about/"], ["tasks", "/admin/tasks/"], ["notes", "/admin/notes/"], ["habits", "/admin/habits/"], ["calendar", "/admin/calendar/"], ["money", "/admin/money/#transactions"], ["budget", "/admin/money/#budget"], ["focus", "/admin/focus/"], ["library", "/admin/library/"], ["learning", "/admin/learning/"], ["review", "/admin/review/"], ["export", "/admin/export/"], ["reminders", "/admin/reminders/"], ["mind", "/admin/mind/"], ["mind-pass", "/admin/mind/pass/"], ["mind-worry", "/admin/mind/worry/"], ["mind-untangle", "/admin/mind/untangle/"], ["mind-ground", "/admin/mind/ground/"], ["mind-folp", "/admin/mind/folp/"], ["mind-fomo", "/admin/mind/fomo/"], ["mind-kind", "/admin/mind/kind/"], ["mind-good", "/admin/mind/good/"], ["mind-treats", "/admin/mind/treats/"], ["mind-values", "/admin/mind/values/"], ["drive", "/admin/drive/"], ["mind-memories", "/admin/mind/memories/"], ["mind-letters", "/admin/mind/letters/"], ["people", "/admin/people/"], ["mind-boundaries", "/admin/mind/boundaries/"], ["mind-urges", "/admin/mind/urges/"], ["whiteboard", "/admin/whiteboard/"], ["mindmaps", "/admin/mindmaps/"]]) {
         await b.goto(`${ctx.base}${url}`, 200);
         await b.waitFor(`!!document.querySelector('main h1, main textarea') && !document.querySelector('.animate-pulse')`, 8000).catch(() => {});
         await new Promise((r) => setTimeout(r, 400));
