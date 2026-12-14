@@ -26,6 +26,8 @@ const PAGES = [
   { url: "/admin/mind/", label: "Mind check-in" },
   { url: "/admin/mind/worry/", label: "Worry time" },
   { url: "/admin/mind/ground/", label: "Ground me" },
+  { url: "/admin/mind/good/", label: "Good things" },
+  { url: "/admin/mind/kind/", label: "Kind self-talk" },
   { url: "/admin/money/", label: "Money" },
   { url: "/admin/learning/", label: "Learning" },
   { url: "/admin/library/", label: "Library" },

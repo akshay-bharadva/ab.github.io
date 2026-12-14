@@ -7,7 +7,9 @@ import { lastSevenDays, type FocusSession } from "./focus";
 import { daysOf, thisWeekCount, weekStart, type Habit, type HabitLog } from "./habits";
 import type { Review, StudySession } from "./learning";
 import type { Source } from "./library";
+import { moodSummary, type Checkin, type Worry } from "./mind";
 import { cents, type Account, type Txn } from "./money";
+import type { GoodThing, Identity, LifeValue } from "./self";
 import { isOpen } from "./tasks";
 
 export type WeekInput = {
@@ -17,6 +19,8 @@ export type WeekInput = {
   money?: { accounts: Account[]; txns: Txn[] };
   learning?: { reviews: Review[]; sessions: StudySession[] };
   library?: Source[];
+  mind?: { checkins: Checkin[]; good?: GoodThing[]; worries?: Worry[] };
+  self?: { identities: Identity[]; values: LifeValue[] };
 };
 
 export type WeekReview = {
@@ -29,6 +33,9 @@ export type WeekReview = {
   money?: { currency: string; income: number; spending: number }[];
   learning?: { reviews: number; remembered: number | null; minutes: number };
   library?: { finished: Source[]; started: Source[] };
+  mind?: { checkins: number; average: number | null; feelings: string[]; good: number; wins: GoodThing[]; lettingGo: number };
+  /** "I'm someone who…" statements, with the linked habit's week when there is one. */
+  identities?: { identity: Identity; value: string | null; habit: { name: string; done: number; goal: number } | null }[];
 };
 
 const localDay = (ts: string) => isoDay(new Date(ts));
@@ -93,6 +100,29 @@ export function weekReview(input: WeekInput, anyDay: string, today: string, now 
 
   if (input.library) {
     r.library = { finished: input.library.filter((s) => s.status === "done" && inWeek(s.finished_on)), started: input.library.filter((s) => inWeek(s.started_on)) };
+  }
+  if (input.mind) {
+    const m = moodSummary(input.mind.checkins, monday, sunday);
+    const good = (input.mind.good ?? []).filter((g) => inWeek(g.day));
+    r.mind = {
+      checkins: m.count,
+      average: m.average,
+      feelings: m.feelings,
+      good: good.filter((g) => g.kind === "good").length,
+      wins: good.filter((g) => g.kind === "win"),
+      lettingGo: (input.mind.worries ?? []).filter((w) => w.status === "let_go" && w.resolved_at && inWeek(localDay(w.resolved_at))).length,
+    };
+  }
+
+  if (input.self) {
+    const values = new Map(input.self.values.map((v) => [v.id, v.name]));
+    r.identities = input.self.identities
+      .filter((i) => !i.archived_at)
+      .sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at))
+      .map((identity) => {
+        const h = identity.habit_id ? r.habits?.find((x) => x.habit.id === identity.habit_id) : undefined;
+        return { identity, value: (identity.value_id && values.get(identity.value_id)) || null, habit: h ? { name: h.habit.name, done: h.done, goal: h.goal } : null };
+      });
   }
   return r;
 }

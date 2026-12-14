@@ -83,6 +83,50 @@ describe("weekReview", () => {
   });
 });
 
+describe("weekReview: mind and who you want to be", () => {
+  const ci = (day: string, mood: number, feelings: string[] = []) => ({ id: day, day, mood, energy: null, feelings, note: "", created_at: "", updated_at: "" });
+  const good = (day: string, kind: "good" | "win" | "kind_words", text = "x") => ({ id: `${day}${kind}${text}`, kind, day, text, source: "", created_at: "", updated_at: "" });
+  it("summarises check-ins, good things, wins and worries let go", () => {
+    const r = weekReview(
+      {
+        mind: {
+          checkins: [ci("2026-12-07", 2, ["tired"]), ci("2026-12-09", 4, ["tired", "calm"]), ci("2026-12-14", 5)],
+          good: [good("2026-12-07", "good"), good("2026-12-08", "good"), good("2026-12-08", "win", "Gave the talk"), good("2026-12-06", "win")],
+          worries: [
+            { id: "w1", text: "a", status: "let_go", task_id: null, note: "", resolved_at: at("2026-12-10"), created_at: "", updated_at: "" },
+            { id: "w2", text: "b", status: "parked", task_id: null, note: "", resolved_at: null, created_at: "", updated_at: "" },
+          ],
+        },
+      },
+      MON,
+      TODAY,
+    );
+    expect(r.mind).toMatchObject({ checkins: 2, average: 3, feelings: ["tired", "calm"], good: 2, lettingGo: 1 });
+    expect(r.mind!.wins.map((w) => w.text)).toEqual(["Gave the talk"]);
+  });
+
+  it("puts each identity next to its value and its habit's week", () => {
+    const habit: Habit = { id: "h1", name: "Walk", color: "green", cadence: "weekly", times_per_week: 3, target: 1, unit: "", sort_order: 0, created_at: at("2026-11-01"), updated_at: "", archived_at: null };
+    const logs: HabitLog[] = [{ id: "l1", habit_id: "h1", day: "2026-12-08", value: 1, created_at: "", updated_at: "" }];
+    const id = (over: object) => ({ id: "i", statement: "s", value_id: null, habit_id: null, sort_order: 0, created_at: "", updated_at: "", archived_at: null, ...over });
+    const r = weekReview(
+      {
+        habits: { habits: [habit], logs },
+        self: {
+          values: [{ id: "v1", name: "Health", why: "", sort_order: 0, created_at: "", updated_at: "", archived_at: null }],
+          identities: [id({ id: "a", statement: "moves every day", value_id: "v1", habit_id: "h1" }), id({ id: "b", statement: "listens", sort_order: 1 }), id({ id: "c", archived_at: "x" })],
+        },
+      },
+      MON,
+      TODAY,
+    );
+    expect(r.identities).toEqual([
+      expect.objectContaining({ value: "Health", habit: { name: "Walk", done: 1, goal: 3 } }),
+      expect.objectContaining({ value: null, habit: null }),
+    ]);
+  });
+});
+
 describe("labels and the reflection note", () => {
   it("labels weeks compactly", () => {
     expect(weekLabel(MON)).toBe("7 – 13 Dec 2026");

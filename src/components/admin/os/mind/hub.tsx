@@ -1,10 +1,11 @@
 "use client";
 
-import { Bell, Check, Hourglass, Leaf, Puzzle, Sparkles, Users, Wind, X } from "lucide-react";
+import { Bell, Check, Compass, Gift, Hourglass, Leaf, MessageCircleHeart, Puzzle, Sparkles, Sun, Users, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { insertRow, OsSetupError, saveCheckin } from "@/lib/os/db";
 import { dayKey, ENERGY, FEELINGS, lowStretch, MOODS, moodPixels, moodSummary, type Checkin } from "@/lib/os/mind";
+import { pick } from "@/lib/os/self";
 import { Button, Card, cx, Field, Input, Skeleton } from "../../admin-ui";
 import { useToast } from "../../toast";
 import { OsProblem } from "../shared";
@@ -19,6 +20,18 @@ const TOOLS = [
   { href: "/admin/mind/ground/", icon: Wind, title: "Ground me", text: "Slow breathing and the 5-4-3-2-1 senses, for when it’s a lot." },
   { href: "/admin/mind/folp/", icon: Users, title: "Fear of losing someone", text: "When you worry someone is drifting away: check the facts, choose one kind step." },
   { href: "/admin/mind/fomo/", icon: Sparkles, title: "FOMO check", text: "Missing out? Remember what you’re choosing instead, and why." },
+];
+
+const GROW = [
+  { href: "/admin/mind/kind/", icon: MessageCircleHeart, title: "Kind self-talk", text: "Answer the harsh inner voice the way you’d talk to a friend." },
+  { href: "/admin/mind/good/", icon: Sun, title: "Good things", text: "Three good things a day, your wins, and kind words people said." },
+  { href: "/admin/mind/treats/", icon: Gift, title: "Treats", text: "A menu of little kindnesses, by time, cost and energy." },
+  { href: "/admin/mind/values/", icon: Compass, title: "Best version", text: "Your values, and who you are when you live by them." },
+];
+
+const SECTIONS = [
+  { id: "tools-h", title: "For hard moments", list: TOOLS },
+  { id: "grow-h", title: "For growing", list: GROW },
 ];
 
 // "Today" in local time, re-read every minute (so a tab left open past midnight moves on).
@@ -91,26 +104,30 @@ function MindHub() {
         )}
       </Card>
 
+      {todays && todays.mood <= 2 && <HoldOnTo day={day} />}
+
       {checkins && checkins.length > 0 && day && <MoodGrid checkins={checkins} today={day} />}
 
-      <section aria-labelledby="tools-h">
-        <h2 id="tools-h" className="mb-2 text-[15px] font-semibold">
-          Tools
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {TOOLS.map((t) => (
-            <li key={t.href}>
-              <Link href={t.href} className="flex h-full gap-3 rounded-xl border border-a-line bg-a-panel p-4 transition-colors hover:border-a-line-strong hover:bg-a-hover">
-                <t.icon className="mt-0.5 size-5 shrink-0 text-a-accent" aria-hidden />
-                <span>
-                  <span className="block text-[13.5px] font-medium">{t.title}</span>
-                  <span className="mt-0.5 block text-[12.5px] text-a-muted">{t.text}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {SECTIONS.map((group) => (
+        <section key={group.id} aria-labelledby={group.id}>
+          <h2 id={group.id} className="mb-2 text-[15px] font-semibold">
+            {group.title}
+          </h2>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {group.list.map((t) => (
+              <li key={t.href}>
+                <Link href={t.href} className="flex h-full gap-3 rounded-xl border border-a-line bg-a-panel p-4 transition-colors hover:border-a-line-strong hover:bg-a-hover">
+                  <t.icon className="mt-0.5 size-5 shrink-0 text-a-accent" aria-hidden />
+                  <span>
+                    <span className="block text-[13.5px] font-medium">{t.title}</span>
+                    <span className="mt-0.5 block text-[12.5px] text-a-muted">{t.text}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
 
       <RemindMe />
     </div>
@@ -274,5 +291,45 @@ function RemindMe() {
         Remind me to check in every evening
       </Button>
     </p>
+  );
+}
+
+/** On a low day: your own kind words and a few things from your evidence file. */
+function HoldOnTo({ day }: { day: string }) {
+  const [phrases] = useRows("self_talk", true);
+  const [good] = useRows("good_things", true);
+  const pinned = pick((phrases ?? []).filter((p) => p.pinned), day, 2);
+  const evidence = pick((good ?? []).filter((g) => g.kind !== "good"), day, 2);
+  return (
+    <Card title="For today" description="Today is hard. A few things worth holding on to." className="border-a-accent/40">
+      {pinned.length + evidence.length > 0 && (
+        <ul className="mb-3 space-y-2 text-[13.5px]" data-testid="hold-on">
+          {pinned.map((p) => (
+            <li key={p.id} className="rounded-lg bg-a-sunken px-3 py-2">
+              {p.kind}
+            </li>
+          ))}
+          {evidence.map((g) => (
+            <li key={g.id} className="rounded-lg bg-a-sunken px-3 py-2">
+              {g.text}
+              {g.source && <span className="block text-[12px] text-a-muted">— {g.source}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+        <Link href="/admin/mind/ground/" className="text-a-accent underline underline-offset-2">
+          Breathe for a minute
+        </Link>
+        <Link href="/admin/mind/treats/" className="text-a-accent underline underline-offset-2">
+          Pick a small treat
+        </Link>
+        {pinned.length === 0 && (
+          <Link href="/admin/mind/kind/" className="text-a-accent underline underline-offset-2">
+            Write yourself a kind word
+          </Link>
+        )}
+      </p>
+    </Card>
   );
 }

@@ -5,7 +5,9 @@ import {
   Brain,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Flame,
+  HeartPulse,
   ListChecks,
   NotebookPen,
   Timer,
@@ -25,6 +27,7 @@ import {
 } from "@/lib/os/db";
 import { duration } from "@/lib/os/focus";
 import { weekStart } from "@/lib/os/habits";
+import { MOODS } from "@/lib/os/mind";
 import { formatMoney } from "@/lib/os/money";
 import {
   findReview,
@@ -126,6 +129,11 @@ export function ReviewScreen() {
       optional(listRows("study_sessions")),
       optional(listAll("sources")),
       optional(listAll("notes")),
+      optional(listRows("checkins")),
+      optional(listRows("good_things")),
+      optional(listRows("worries")),
+      optional(listAll("identities")),
+      optional(listAll("life_values")),
     ]).then(
       ([
         tasks,
@@ -138,6 +146,11 @@ export function ReviewScreen() {
         sessions,
         library,
         n,
+        checkins,
+        good,
+        worries,
+        identities,
+        values,
       ]) => {
         setInput({
           tasks,
@@ -146,6 +159,8 @@ export function ReviewScreen() {
           money: accounts && txns ? { accounts, txns } : undefined,
           learning: reviews && sessions ? { reviews, sessions } : undefined,
           library,
+          mind: checkins ? { checkins, good, worries } : undefined,
+          self: identities && values && identities.length > 0 ? { identities, values } : undefined,
         });
         setNotes(n ?? []);
       },
@@ -325,6 +340,42 @@ export function ReviewScreen() {
                     ))}
                   </ul>
                 )}
+              </Card>
+            )}
+            {week.mind && (week.mind.checkins > 0 || week.mind.good > 0 || week.mind.wins.length > 0) && (
+              <Card icon={HeartPulse} title="Mind" href="/admin/mind/" testid="review-mind">
+                {week.mind.average !== null ? (
+                  <Big note={`average of ${week.mind.checkins} check-in${week.mind.checkins === 1 ? "" : "s"}`}>{MOODS[Math.round(week.mind.average) - 1].label}</Big>
+                ) : (
+                  <p className="text-[13px] text-a-muted">No check-ins this week.</p>
+                )}
+                <ul className="mt-1.5 space-y-0.5 text-[12.5px] text-a-muted">
+                  {week.mind.feelings.length > 0 && <li>Often felt: {week.mind.feelings.join(", ")}</li>}
+                  {week.mind.good > 0 && <li>{week.mind.good} good thing{week.mind.good === 1 ? "" : "s"} noticed</li>}
+                  {week.mind.lettingGo > 0 && <li>{week.mind.lettingGo} worr{week.mind.lettingGo === 1 ? "y" : "ies"} let go</li>}
+                  {week.mind.wins.map((w) => (
+                    <li key={w.id} className="text-a-text">
+                      <span className="text-a-ok">Win</span> {w.text}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+            {week.identities && week.identities.length > 0 && (
+              <Card icon={Compass} title="Who you want to be" href="/admin/mind/values/" testid="review-identities">
+                <ul className="space-y-1 text-[13px]">
+                  {week.identities.map(({ identity, habit }) => (
+                    <li key={identity.id}>
+                      I’m someone who {identity.statement}
+                      {habit && (
+                        <span className={cx("ml-1.5 text-[12px] tabular-nums", habit.goal > 0 && habit.done >= habit.goal ? "text-a-ok" : "text-a-muted")}>
+                          {habit.name} {habit.done}/{habit.goal}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1.5 text-[11.5px] text-a-faint">Did this week look like the person you want to be? A line in the reflection is enough.</p>
               </Card>
             )}
           </div>

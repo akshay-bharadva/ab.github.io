@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Download, ExternalLink, FileText, Flame, HeartPulse, Hourglass, Inbox, LayoutDashboard, Library, LogOut, Menu, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, Wind, X } from "lucide-react";
+import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Download, ExternalLink, FileText, Flame, Gift, HeartPulse, Hourglass, Inbox, LayoutDashboard, Library, LogOut, Menu, MessageCircleHeart, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -123,7 +123,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
         href: "/admin/mind/",
         label: "Check-in & tools",
         icon: HeartPulse,
-        match: (p) => p.startsWith("/admin/mind/") && !p.startsWith("/admin/mind/worry/") && !p.startsWith("/admin/mind/ground/"),
+        match: (p) => p.startsWith("/admin/mind/") && !["worry", "ground", "kind", "good", "treats", "values"].some((x) => p.startsWith(`/admin/mind/${x}/`)),
       },
       {
         href: "/admin/mind/worry/",
@@ -136,6 +136,30 @@ const NAV: { group: string; items: NavItem[] }[] = [
         label: "Ground me",
         icon: Wind,
         match: (p) => p.startsWith("/admin/mind/ground/"),
+      },
+      {
+        href: "/admin/mind/kind/",
+        label: "Kind self-talk",
+        icon: MessageCircleHeart,
+        match: (p) => p.startsWith("/admin/mind/kind/"),
+      },
+      {
+        href: "/admin/mind/good/",
+        label: "Good things",
+        icon: Sun,
+        match: (p) => p.startsWith("/admin/mind/good/"),
+      },
+      {
+        href: "/admin/mind/treats/",
+        label: "Treats",
+        icon: Gift,
+        match: (p) => p.startsWith("/admin/mind/treats/"),
+      },
+      {
+        href: "/admin/mind/values/",
+        label: "Best version",
+        icon: Compass,
+        match: (p) => p.startsWith("/admin/mind/values/"),
       },
     ],
   },

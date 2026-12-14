@@ -102,6 +102,12 @@ const db = {
   "os.mind_entries": [],
   "os.worries": [],
   "os.support_contacts": [],
+  "os.self_talk": [],
+  "os.good_things": [],
+  "os.treats": [],
+  "os.treat_logs": [],
+  "os.life_values": [],
+  "os.identities": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -125,6 +131,12 @@ const OS_DEFAULTS = {
   "os.mind_entries": () => ({ thought: "", before: null, after: null, data: {} }),
   "os.worries": () => ({ status: "parked", task_id: null, note: "", resolved_at: null }),
   "os.support_contacts": () => ({ detail: "", kind: "friend", sort_order: 0 }),
+  "os.self_talk": () => ({ harsh: "", pinned: false }),
+  "os.good_things": () => ({ kind: "good", day: new Date().toISOString().slice(0, 10), source: "" }),
+  "os.treats": () => ({ minutes: 15, cost: 0, energy: 1, sort_order: 0, archived_at: null }),
+  "os.treat_logs": () => ({ treat_id: null, day: new Date().toISOString().slice(0, 10), note: "" }),
+  "os.life_values": () => ({ why: "", sort_order: 0, archived_at: null }),
+  "os.identities": () => ({ value_id: null, habit_id: null, sort_order: 0, archived_at: null }),
   "os.push_subscriptions": () => ({ label: "", last_sent_at: null, failures: 0 }),
   "os.study_sessions": () => ({ studied_on: new Date().toISOString().slice(0, 10), note: "" }),
   "os.focus_sessions": () => ({ task_id: null, kind: "pomodoro", started_at: new Date().toISOString(), ended_at: null, note: "" }),
@@ -133,7 +145,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -222,6 +234,11 @@ function checkRow(table, row, existingId) {
     return { code: "23514", message: "violates check constraint worries_resolved" };
   if (table === "os.support_contacts" && (!row.name || /^\s*(javascript|data|vbscript):/i.test(row.detail ?? "") || !["crisis", "friend", "professional", "other"].includes(row.kind)))
     return { code: "23514", message: "violates check constraint" };
+  if (table === "os.self_talk" && !(row.kind && row.kind.length <= 300)) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.good_things" && (!row.text || !["good", "win", "kind_words"].includes(row.kind))) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.treats" && (!row.name || !(row.cost >= 0 && row.cost <= 2) || !(row.energy >= 1 && row.energy <= 3) || !(row.minutes >= 1 && row.minutes <= 1440))) return { code: "23514", message: "violates check constraint" };
+  if ((table === "os.treat_logs" || table === "os.life_values") && !row.name) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.identities" && !row.statement) return { code: "23514", message: "violates check constraint" };
   if (table === "os.reminders") {
     const ok = row.title && row.title.length <= 80 && /^([01]\d|2[0-3]):[0-5]\d$/.test(row.time) && /^\/admin\/[A-Za-z0-9/_#?=&.-]*$/.test(row.url) && !row.url.includes("//") && (row.once_at || row.days.length > 0) && row.days.every((d) => d >= 1 && d <= 7);
     if (!ok) return { code: "23514", message: "violates check constraint" };
