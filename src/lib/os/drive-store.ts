@@ -1,8 +1,8 @@
 // Drive storage: bytes in the private os-files bucket, details in os.files.
 // Browser only.
 import { adminClient } from "@/lib/admin/client";
-import { deleteRow, insertRow, OsSetupError, updateRow } from "./db";
-import { asWebp, BUCKET, cleanName, fitWithin, MAX_FILE, shouldShrink, storedType, type DriveFile } from "./drive";
+import { deleteRow, insertRow, listRows, OsSetupError, updateRow } from "./db";
+import { asWebp, BUCKET, cleanName, fitWithin, MAX_FILE, shouldShrink, storedType, type DriveFile, type Folder } from "./drive";
 
 const bucket = async () => (await adminClient()).storage.from(BUCKET);
 
@@ -74,4 +74,19 @@ export async function removeFile(id: string): Promise<void> {
   const { error } = await (await bucket()).remove([id]);
   if (error && !/not.?found/i.test(error.message ?? "")) raiseStorage(error);
   await deleteRow("files", id);
+}
+
+/** Links for many files at once (thumbnails): id → URL, for those that exist. */
+export async function fileUrls(ids: string[]): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  const { data, error } = await (await bucket()).createSignedUrls(ids, 600);
+  raiseStorage(error);
+  return Object.fromEntries((data ?? []).flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl] as const] : [])));
+}
+
+/** A top-level folder by name, made if it isn't there (e.g. "Memories"). */
+export async function topFolder(name: string): Promise<string> {
+  const found = (await listRows("folders")).find((f) => f.parent_id === null && f.name === name);
+  if (found) return found.id;
+  return ((await insertRow("folders", { name, parent_id: null })) as Folder).id;
 }

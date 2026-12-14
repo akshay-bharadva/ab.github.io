@@ -111,6 +111,9 @@ const db = {
   "os.identities": [],
   "os.folders": [],
   "os.files": [],
+  "os.memories": [],
+  "os.future_letters": [],
+  "os.looking_forward": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -141,6 +144,9 @@ const OS_DEFAULTS = {
   "os.life_values": () => ({ why: "", sort_order: 0, archived_at: null }),
   "os.identities": () => ({ value_id: null, habit_id: null, sort_order: 0, archived_at: null }),
   "os.folders": () => ({ parent_id: null }),
+  "os.memories": () => ({ day: new Date().toISOString().slice(0, 10), body: "", photo_ids: [] }),
+  "os.future_letters": () => ({ written_on: new Date().toISOString().slice(0, 10), opened_at: null }),
+  "os.looking_forward": () => ({ day: null, done_at: null, memory_id: null }),
   "os.files": () => ({ folder_id: null, mime: "application/octet-stream", size: 0, width: null, height: null, status: "uploading", note: "" }),
   "os.push_subscriptions": () => ({ label: "", last_sent_at: null, failures: 0 }),
   "os.study_sessions": () => ({ studied_on: new Date().toISOString().slice(0, 10), note: "" }),
@@ -150,7 +156,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -162,6 +168,7 @@ function matches(query) {
     if (v.startsWith("eq.")) tests.push((r) => String(r[k]) === v.slice(3));
     else if (v.startsWith("neq.")) tests.push((r) => String(r[k]) !== v.slice(4));
     else if (v.startsWith("gte.")) tests.push((r) => String(r[k]) >= v.slice(4));
+    else if (v.startsWith("lte.")) tests.push((r) => String(r[k]) <= v.slice(4));
     else if (v === "is.null") tests.push((r) => r[k] === null || r[k] === undefined);
     else if (v === "not.is.null") tests.push((r) => r[k] !== null && r[k] !== undefined);
   }
@@ -244,6 +251,9 @@ function checkRow(table, row, existingId) {
   if (table === "os.treats" && (!row.name || !(row.cost >= 0 && row.cost <= 2) || !(row.energy >= 1 && row.energy <= 3) || !(row.minutes >= 1 && row.minutes <= 1440))) return { code: "23514", message: "violates check constraint" };
   if ((table === "os.treat_logs" || table === "os.life_values") && !row.name) return { code: "23514", message: "violates check constraint" };
   if (table === "os.identities" && !row.statement) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.memories" && (!row.title || row.title.length > 200 || (row.photo_ids ?? []).length > 20)) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.looking_forward" && (!row.title || row.title.length > 200)) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.future_letters" && (!row.subject || !row.body || !(row.open_on > row.written_on))) return { code: "23514", message: "violates check constraint future_letters_later" };
   if (table === "os.files" && (!row.name || /[/\\]/.test(row.name) || !(row.size >= 0 && row.size <= 52428800) || !["uploading", "ready"].includes(row.status))) return { code: "23514", message: "violates check constraint" };
   if (table === "os.folders") {
     if (!row.name || /[/\\]/.test(row.name)) return { code: "23514", message: "violates check constraint" };
@@ -340,6 +350,12 @@ async function table(req, res, name, query) {
   if (req.method === "PATCH") {
     const patch = await readBody(req);
     for (const k of ["amount", "opening_balance"]) if (k in patch) patch[k] = Number(patch[k]);
+    // os.future_letters: sealed as written, opened only on its day (with 14 h of time-zone slack).
+    if (name === "os.future_letters")
+      for (const r of hit) {
+        if (["subject", "body", "open_on", "written_on"].some((k) => k in patch && patch[k] !== r[k])) return send(res, 400, { code: "23514", message: "a letter can't be changed once it's sealed" });
+        if (patch.opened_at && !r.opened_at && r.open_on > new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10)) return send(res, 400, { code: "23514", message: `this letter opens on ${r.open_on}` });
+      }
     for (const r of hit) {
       const problem = checkRow(name, { ...r, ...patch }, r.id ?? r.key);
       if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
@@ -361,6 +377,7 @@ async function table(req, res, name, query) {
     // on delete cascade
     const gone = (child, fk) => (db[child] = db[child].filter((x) => !hit.some((h) => h.id === x[fk])));
     if (name === "os.habits") gone("os.habit_logs", "habit_id");
+    if (name === "os.memories") for (const x of db["os.looking_forward"]) if (hit.some((h) => h.id === x.memory_id)) x.memory_id = null;
     if (name === "os.calendars") {
       const events = db["os.events"].filter((e) => hit.some((h) => h.id === e.calendar_id));
       db["os.events"] = db["os.events"].filter((e) => !events.includes(e));

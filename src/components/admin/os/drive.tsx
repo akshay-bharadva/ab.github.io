@@ -2,10 +2,9 @@
 
 import { ChevronRight, Download, ExternalLink, File, FileText, Film, Folder as FolderIcon, FolderPlus, Image as ImageIcon, Loader2, Music, Search, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { adminClient } from "@/lib/admin/client";
 import { deleteRow, insertRow, listRows, updateRow } from "@/lib/os/db";
-import { BUCKET, FREE_STORAGE, folderPath, formatBytes, kindOf, matchesFile, MAX_FILE, uniqueName, usage, type DriveFile, type FileKind, type Folder } from "@/lib/os/drive";
-import { fileUrl, prepare, removeFile, upload } from "@/lib/os/drive-store";
+import { FREE_STORAGE, folderPath, formatBytes, kindOf, matchesFile, MAX_FILE, uniqueName, usage, type DriveFile, type FileKind, type Folder } from "@/lib/os/drive";
+import { fileUrl, fileUrls, prepare, removeFile, upload } from "@/lib/os/drive-store";
 import { Shell } from "../admin-shell";
 import { Button, cx, EmptyState, IconButton, Input, Select, Skeleton, Textarea, Toggle } from "../admin-ui";
 import { GateNotice } from "../screens";
@@ -62,12 +61,8 @@ export function DriveScreen() {
   useEffect(() => {
     if (!imageIds) return;
     let live = true;
-    adminClient()
-      .then((c) => c.storage.from(BUCKET).createSignedUrls(imageIds.split(","), 600))
-      .then(({ data }) => {
-        if (!live || !data) return;
-        setThumbs((t) => ({ ...t, ...Object.fromEntries(data.flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl] as const] : []))) }));
-      })
+    fileUrls(imageIds.split(","))
+      .then((urls) => live && setThumbs((t) => ({ ...t, ...urls })))
       .catch(() => {});
     return () => {
       live = false;

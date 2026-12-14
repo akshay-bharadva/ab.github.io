@@ -1,9 +1,10 @@
 "use client";
 
-import { Bell, Check, Compass, Gift, Hourglass, Leaf, MessageCircleHeart, Puzzle, Sparkles, Sun, Users, Wind, X } from "lucide-react";
+import { Bell, Check, Compass, Gift, Hourglass, Images, Leaf, Mail, MessageCircleHeart, Puzzle, Sparkles, Sun, Users, Wind, X } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { insertRow, OsSetupError, saveCheckin } from "@/lib/os/db";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { insertRow, listLetters, OsSetupError, saveCheckin } from "@/lib/os/db";
+import { letterState, onThisDay, type FutureLetter } from "@/lib/os/memories";
 import { dayKey, ENERGY, FEELINGS, lowStretch, MOODS, moodPixels, moodSummary, type Checkin } from "@/lib/os/mind";
 import { pick } from "@/lib/os/self";
 import { Button, Card, cx, Field, Input, Skeleton } from "../../admin-ui";
@@ -27,6 +28,8 @@ const GROW = [
   { href: "/admin/mind/good/", icon: Sun, title: "Good things", text: "Three good things a day, your wins, and kind words people said." },
   { href: "/admin/mind/treats/", icon: Gift, title: "Treats", text: "A menu of little kindnesses, by time, cost and energy." },
   { href: "/admin/mind/values/", icon: Compass, title: "Best version", text: "Your values, and who you are when you live by them." },
+  { href: "/admin/mind/memories/", icon: Images, title: "Memories", text: "Moments worth keeping, with photos, “On this day”, and things to look forward to." },
+  { href: "/admin/mind/letters/", icon: Mail, title: "Letters to future you", text: "Write now, sealed until the day you choose." },
 ];
 
 const SECTIONS = [
@@ -64,6 +67,7 @@ function MindHub() {
   return (
     <div className="space-y-4">
       <OsProblem error={error ?? loadError} />
+      {day && <Waiting day={day} />}
       {low && (
         <div className="a-pop flex items-start gap-3 rounded-xl border border-a-line bg-a-panel p-4" data-testid="low-note">
           <div className="min-w-0 flex-1 text-[13px]">
@@ -331,5 +335,35 @@ function HoldOnTo({ day }: { day: string }) {
         )}
       </p>
     </Card>
+  );
+}
+
+/** A letter whose day has come, and memories from this day in earlier years. Quiet when there's neither. */
+function Waiting({ day }: { day: string }) {
+  const [letters, setLetters] = useState<FutureLetter[]>([]);
+  const [memories] = useRows("memories", true);
+  useEffect(() => {
+    let live = true;
+    listLetters().then((l) => live && setLetters(l), () => {}); // not set up yet: nothing to show
+    return () => {
+      live = false;
+    };
+  }, []);
+  const ready = letters.filter((l) => letterState(l, day).state === "ready").length;
+  const past = onThisDay(memories ?? [], day).length;
+  if (!ready && !past) return null;
+  return (
+    <div className="flex flex-wrap gap-2" data-testid="waiting">
+      {ready > 0 && (
+        <Link href="/admin/mind/letters/" className="a-pop flex items-center gap-2 rounded-full border border-a-accent/50 bg-a-accent-soft/60 px-3.5 py-1.5 text-[13px] font-medium text-a-accent hover:bg-a-accent-soft">
+          <Mail className="size-3.5" aria-hidden /> {ready === 1 ? "A letter from past you is ready to open" : `${ready} letters from past you are ready to open`}
+        </Link>
+      )}
+      {past > 0 && (
+        <Link href="/admin/mind/memories/" className="a-pop flex items-center gap-2 rounded-full border border-a-line bg-a-panel px-3.5 py-1.5 text-[13px] hover:bg-a-hover">
+          <Images className="size-3.5 text-a-accent" aria-hidden /> On this day: {past === 1 ? "a memory" : `${past} memories`} from earlier years
+        </Link>
+      )}
+    </div>
   );
 }

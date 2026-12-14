@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Inbox, LayoutDashboard, Library, LogOut, Menu, MessageCircleHeart, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, Wind, X } from "lucide-react";
+import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -129,7 +129,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
         href: "/admin/mind/",
         label: "Check-in & tools",
         icon: HeartPulse,
-        match: (p) => p.startsWith("/admin/mind/") && !["worry", "ground", "kind", "good", "treats", "values"].some((x) => p.startsWith(`/admin/mind/${x}/`)),
+        match: (p) => p.startsWith("/admin/mind/") && !["worry", "ground", "kind", "good", "treats", "values", "memories", "letters"].some((x) => p.startsWith(`/admin/mind/${x}/`)),
       },
       {
         href: "/admin/mind/worry/",
@@ -166,6 +166,18 @@ const NAV: { group: string; items: NavItem[] }[] = [
         label: "Best version",
         icon: Compass,
         match: (p) => p.startsWith("/admin/mind/values/"),
+      },
+      {
+        href: "/admin/mind/memories/",
+        label: "Memories",
+        icon: Images,
+        match: (p) => p.startsWith("/admin/mind/memories/"),
+      },
+      {
+        href: "/admin/mind/letters/",
+        label: "Future letters",
+        icon: Mail,
+        match: (p) => p.startsWith("/admin/mind/letters/"),
       },
     ],
   },
