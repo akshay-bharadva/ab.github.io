@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, Briefcase, CalendarDays, ChevronRight, ExternalLink, FileText, Flame, Inbox, LayoutDashboard, Library, LogOut, Menu, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, X } from "lucide-react";
+import { Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, ExternalLink, FileText, Flame, Inbox, LayoutDashboard, Library, LogOut, Menu, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -36,6 +36,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: "/admin/library/", label: "Library", icon: Library, match: (p) => p.startsWith("/admin/library/") },
       { href: "/admin/money/", label: "Money", icon: Wallet, match: (p) => p.startsWith("/admin/money/") },
       { href: "/admin/notes/", label: "Notes", icon: NotebookPen, match: (p) => p.startsWith("/admin/notes/") },
+      { href: "/admin/review/", label: "Weekly review", icon: CalendarCheck, match: (p) => p.startsWith("/admin/review/") },
     ],
   },
   {

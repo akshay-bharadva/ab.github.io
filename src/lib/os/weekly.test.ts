@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import type { Note, Task } from "./db";
+import type { FocusSession } from "./focus";
+import type { Habit, HabitLog } from "./habits";
+import type { Review } from "./learning";
+import type { Source } from "./library";
+import type { Account, Txn } from "./money";
+import { findReview, reviewTitle, weekLabel, weekReview } from "./weekly";
+
+// Week of Mon 7 – Sun 13 Dec 2026; "today" is the following Monday unless said otherwise.
+const MON = "2026-12-07";
+const TODAY = "2026-12-14";
+const at = (day: string, time = "12:00") => new Date(`${day}T${time}:00`).toISOString();
+let n = 0;
+const task = (over: Partial<Task>): Task => ({ id: `t${++n}`, title: `T${n}`, notes_md: "", project_id: null, status: "todo", priority: 4, due_on: null, due_time: null, estimate_min: null, tags: [], completed_at: null, created_at: at("2026-12-01"), updated_at: "", archived_at: null, ...over });
+
+describe("weekReview", () => {
+  it("finds the week from any day in it", () => {
+    const r = weekReview({}, "2026-12-10", TODAY);
+    expect([r.monday, r.sunday, r.days.length]).toEqual([MON, "2026-12-13", 7]);
+    expect(r.tasks).toBeUndefined();
+  });
+
+  it("counts tasks finished and added in the week, and what's still open", () => {
+    const done = task({ status: "done", completed_at: at("2026-12-09") });
+    const doneBefore = task({ status: "done", completed_at: at("2026-12-06") });
+    const added = task({ created_at: at("2026-12-08"), due_on: "2026-12-20" });
+    const overdue = task({ due_on: "2026-12-11" });
+    const r = weekReview({ tasks: [done, doneBefore, added, overdue] }, MON, TODAY);
+    expect(r.tasks!.done).toEqual([done]);
+    expect(r.tasks!.added).toBe(1);
+    expect(r.tasks!.carried).toEqual([overdue]);
+  });
+
+  it("scores habits against the days so far in the current week", () => {
+    const daily: Habit = { id: "h1", name: "Read", color: "blue", cadence: "daily", times_per_week: 7, target: 1, unit: "", sort_order: 0, created_at: at("2026-11-01"), updated_at: "", archived_at: null };
+    const weekly: Habit = { ...daily, id: "h2", name: "Gym", cadence: "weekly", times_per_week: 3 };
+    const log = (habit_id: string, day: string): HabitLog => ({ id: `${habit_id}${day}`, habit_id, day, value: 1, created_at: "", updated_at: "" });
+    const logs = [log("h1", "2026-12-07"), log("h1", "2026-12-08"), log("h2", "2026-12-08")];
+    // Wednesday of that week: 3 days so far.
+    const r = weekReview({ habits: { habits: [daily, weekly], logs } }, MON, "2026-12-09");
+    expect(r.habits!.map((h) => [h.habit.name, h.done, h.goal])).toEqual([
+      ["Read", 2, 3],
+      ["Gym", 1, 3],
+    ]);
+    // A finished week counts all seven days.
+    expect(weekReview({ habits: { habits: [daily], logs } }, MON, TODAY).habits![0].goal).toBe(7);
+  });
+
+  it("adds up focus by day", () => {
+    const s = (day: string, min: number): FocusSession => ({ id: day, task_id: null, kind: "pomodoro", planned_min: min, started_at: at(day, "09:00"), ended_at: new Date(Date.parse(at(day, "09:00")) + min * 60_000).toISOString(), note: "", created_at: "", updated_at: "" });
+    const r = weekReview({ focus: [s("2026-12-07", 25), s("2026-12-09", 50), s("2026-12-14", 25)] }, MON, TODAY);
+    expect(r.focus!.minutes).toBe(75);
+    expect(r.focus!.sessions).toBe(2);
+    expect(r.focus!.perDay.map((d) => d.minutes)).toEqual([25, 0, 50, 0, 0, 0, 0]);
+  });
+
+  it("splits money in and out per currency, leaving transfers out", () => {
+    const acc = (id: string, currency: string) => ({ id, currency }) as Account;
+    const tx = (account_id: string, date: string, amount: string, transfer_id: string | null = null) => ({ id: `${account_id}${date}${amount}`, account_id, date, amount, transfer_id }) as Txn;
+    const r = weekReview({ money: { accounts: [acc("a", "EUR"), acc("b", "USD")], txns: [tx("a", "2026-12-08", "-12.50"), tx("a", "2026-12-09", "2000"), tx("a", "2026-12-10", "-500", "x"), tx("b", "2026-12-11", "-3"), tx("a", "2026-12-14", "-99")] } }, MON, TODAY);
+    expect(r.money).toEqual([
+      { currency: "EUR", income: 200000, spending: 1250 },
+      { currency: "USD", income: 0, spending: 300 },
+    ]);
+  });
+
+  it("sums learning and library activity", () => {
+    const rev = (grade: number, day: string) => ({ id: `${grade}${day}`, topic_id: "t", grade, interval_days: 1, created_at: "", reviewed_at: at(day) }) as Review;
+    const book = (over: Partial<Source>) => ({ id: `s${++n}`, status: "reading", started_on: null, finished_on: null, ...over }) as Source;
+    const finished = book({ status: "done", started_on: "2026-11-01", finished_on: "2026-12-12" });
+    const started = book({ started_on: "2026-12-08" });
+    const r = weekReview(
+      {
+        learning: { reviews: [rev(2, "2026-12-08"), rev(0, "2026-12-09"), rev(3, "2026-12-15")], sessions: [{ studied_on: "2026-12-10", minutes: 30 }, { studied_on: "2026-12-01", minutes: 99 }] as never },
+        library: [finished, started, book({ started_on: "2026-10-01" })],
+      },
+      MON,
+      TODAY,
+    );
+    expect(r.learning).toEqual({ reviews: 2, remembered: 0.5, minutes: 30 });
+    expect(r.library).toEqual({ finished: [finished], started: [started] });
+  });
+});
+
+describe("labels and the reflection note", () => {
+  it("labels weeks compactly", () => {
+    expect(weekLabel(MON)).toBe("7 – 13 Dec 2026");
+    expect(weekLabel("2026-11-30")).toBe("30 Nov – 6 Dec 2026");
+    expect(weekLabel("2026-12-28")).toBe("28 Dec 2026 – 3 Jan 2027");
+  });
+  it("finds the week's note by folder and title", () => {
+    const note = { folder: "Reviews", title: reviewTitle(MON) } as Note;
+    expect(reviewTitle(MON)).toBe("Week of 7 Dec 2026");
+    expect(findReview([{ folder: "", title: reviewTitle(MON) } as Note, note], MON)).toBe(note);
+  });
+});
