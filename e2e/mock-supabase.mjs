@@ -129,7 +129,7 @@ const isOwnerReq = (req) => {
 function matches(query) {
   const tests = [];
   for (const [k, v] of query) {
-    if (["select", "order", "limit", "columns", "on_conflict"].includes(k)) continue;
+    if (["select", "order", "limit", "offset", "columns", "on_conflict"].includes(k)) continue;
     if (v.startsWith("eq.")) tests.push((r) => String(r[k]) === v.slice(3));
     else if (v.startsWith("neq.")) tests.push((r) => String(r[k]) !== v.slice(4));
     else if (v.startsWith("gte.")) tests.push((r) => String(r[k]) >= v.slice(4));
@@ -144,15 +144,29 @@ function project(rows, query) {
   const keep = cols.split(",");
   return rows.map((r) => Object.fromEntries(keep.filter((c) => c in r).map((c) => [c, r[c]])));
 }
+const MAX_ROWS = 1000;
 function ordered(rows, query) {
   const o = query.get("order");
   let out = [...rows];
   if (o) {
-    const [col, dir] = o.split(".");
-    out.sort((a, b) => (String(a[col]) < String(b[col]) ? -1 : String(a[col]) > String(b[col]) ? 1 : 0) * (dir === "desc" ? -1 : 1));
+    // "created_at.desc,id.asc": compare by each key in turn.
+    const keys = o.split(",").map((part) => {
+      const [col, dir] = part.split(".");
+      return { col, sign: dir === "desc" ? -1 : 1 };
+    });
+    const cmp = (a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
+    out.sort((a, b) => {
+      for (const k of keys) {
+        const c = cmp(a[k.col], b[k.col]) * k.sign;
+        if (c) return c;
+      }
+      return 0;
+    });
   }
+  const offset = Number(query.get("offset")) || 0;
   const limit = Number(query.get("limit"));
-  return limit ? out.slice(0, limit) : out;
+  // Like Supabase's default max_rows: never more than 1000 rows in one answer.
+  return out.slice(offset, offset + Math.min(limit || MAX_ROWS, MAX_ROWS));
 }
 const DOC_KEYS = ["site", "home", "about", "now", "uses"];
 /** Like the os.source_dates() trigger: dates follow the status. */
@@ -222,7 +236,14 @@ async function table(req, res, name, query) {
   // Like Postgres: anon has no grant on schema os at all.
   if (name.startsWith("os.") && !bearer(req)) return send(res, 401, { code: "42501", message: "permission denied for schema os" });
   const visible = (r) => owner || PUBLIC_READ[name](r);
-  if (req.method === "GET") return send(res, 200, project(ordered(rows.filter(visible).filter(matches(query)), query), query));
+  if (req.method === "GET") {
+    const all = rows.filter(visible).filter(matches(query));
+    const page = ordered(all, query);
+    const offset = Number(query.get("offset")) || 0;
+    // Prefer: count=exact → Content-Range: from-to/total, as PostgREST does.
+    const extra = /count=exact/.test(req.headers.prefer ?? "") ? { "Content-Range": `${page.length ? `${offset}-${offset + page.length - 1}` : "*"}/${all.length}` } : {};
+    return send(res, 200, project(page, query), extra);
+  }
   if (!owner) return denied(res);
   const now = new Date().toISOString();
   if (req.method === "POST") {
@@ -327,8 +348,10 @@ async function submitMessage(req, res) {
 }
 
 let currentReq;
-function send(res, status, body) {
+function send(res, status, body, extra = {}) {
   res.writeHead(status, {
+    ...extra,
+    "Access-Control-Expose-Headers": "Content-Range",
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
     // "*" does not cover Authorization, so echo what the browser asks for.

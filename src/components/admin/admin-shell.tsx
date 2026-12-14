@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, ExternalLink, FileText, Flame, Inbox, LayoutDashboard, Library, LogOut, Menu, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, X } from "lucide-react";
+import { Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Download, ExternalLink, FileText, Flame, Inbox, LayoutDashboard, Library, LogOut, Menu, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -41,7 +41,10 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
   {
     group: "Settings",
-    items: [{ href: "/admin/security/", label: "Security", icon: ShieldCheck, match: (p) => p.startsWith("/admin/security/") }],
+    items: [
+      { href: "/admin/export/", label: "Export data", icon: Download, match: (p) => p.startsWith("/admin/export/") },
+      { href: "/admin/security/", label: "Security", icon: ShieldCheck, match: (p) => p.startsWith("/admin/security/") },
+    ],
   },
 ];
 

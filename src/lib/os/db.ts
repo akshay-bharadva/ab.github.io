@@ -9,6 +9,7 @@ import type { Habit, HabitLog } from "./habits";
 import type { Review, StudySession, Subject, Topic } from "./learning";
 import type { Highlight, Source } from "./library";
 import type { Account, Budget, Category, Txn } from "./money";
+import { every as everyPage, type Pageable } from "./paging";
 
 export type Color = "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "violet" | "pink";
 export const COLORS: Color[] = ["gray", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"];
@@ -75,18 +76,18 @@ function raise(error: PgError | null): void {
 
 const os = async () => (await adminClient()).schema("os");
 
-/** Every row that isn't archived. */
+const every = <T>(query: () => Pageable) => everyPage<T>(query, raise);
+
+/** Every row that isn't archived, newest first. */
 export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
-  const { data, error } = await (await os()).from(name).select("*").is("archived_at", null).order("created_at", { ascending: false }).limit(5000);
-  raise(error);
-  return (data ?? []) as Tables[N][];
+  const db = await os();
+  return every(() => db.from(name).select("*", { count: "exact" }).is("archived_at", null).order("created_at", { ascending: false }).order("id"));
 }
 
 /** Every row of a table that has no archive state (events, skips). */
 export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions">(name: N): Promise<Tables[N][]> {
-  const { data, error } = await (await os()).from(name).select("*").limit(20000);
-  raise(error);
-  return (data ?? []) as Tables[N][];
+  const db = await os();
+  return every(() => db.from(name).select("*", { count: "exact" }).order("id"));
 }
 
 export async function insertRow<N extends Name>(name: N, row: Partial<Tables[N]>): Promise<Tables[N]> {
@@ -110,9 +111,8 @@ export async function updateRow<N extends Name>(name: N, id: string, patch: Part
 
 /** Habit logs from `since` (YYYY-MM-DD) on. Logs have no archive state. */
 export async function listHabitLogs(since: string): Promise<HabitLog[]> {
-  const { data, error } = await (await os()).from("habit_logs").select("*").gte("day", since).limit(20000);
-  raise(error);
-  return (data ?? []) as HabitLog[];
+  const db = await os();
+  return every(() => db.from("habit_logs").select("*", { count: "exact" }).gte("day", since).order("id"));
 }
 
 /** Sets a day's value for a habit; 0 removes the log. */
@@ -161,4 +161,19 @@ export function explainOsError(e: unknown): { message: string; fix?: string } {
   if (err.code === "23514") return { message: "The database refused a value: check lengths, priority and dates." };
   if (err.code === "42501" || err.code === "PGRST301") return { message: "Your session can’t do that. Sign in again with your code." };
   return { message: err.message ?? "Something went wrong. Try again." };
+}
+
+/**
+ * Every row of a table for "Export my data", archived rows included, ordered
+ * by its key. A table that isn't in the database yet comes back as missing.
+ */
+export async function exportTable(t: { schema: "public" | "os"; name: string; key: string }): Promise<{ rows: Record<string, unknown>[] } | { missing: true }> {
+  const client = await adminClient();
+  const db = t.schema === "os" ? client.schema("os") : client;
+  try {
+    return { rows: await every<Record<string, unknown>>(() => db.from(t.name as never).select("*", { count: "exact" }).order(t.key)) };
+  } catch (e) {
+    if (e instanceof OsSetupError) return { missing: true };
+    throw e;
+  }
 }

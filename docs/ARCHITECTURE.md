@@ -479,6 +479,10 @@ Why the grants matter: if you ever forget an RLS policy, or write a wrong one, `
 
 **Windows builds.** `next build` with `output: "export"` on Windows writes each route's prefetch file (`__next.<segments>.txt`) into nested folders, because the exporter replaces `/` but not `\` in the path. The browser then gets a 404 and Next falls back to a full page load on every in-app link. `scripts/fix-export-segments.mjs` runs after every build (`npm run build` and the e2e build) and moves the files to the names the browser requests; on Linux, including the GitHub Actions deploy, there is nothing to move. An e2e check fails if in-app navigation hits a missing prefetch file.
 
+**Reading whole tables.** Supabase answers at most `max_rows` rows per request (1000 by default) and drops the rest without an error. Every list read (`listAll`, `listRows`, `listHabitLogs`, `exportTable`) therefore goes through `every()` in `src/lib/os/paging.ts`: it asks for an exact count, pages 1000 rows at a time ordered by the primary key, and stops when it has them all. The e2e mock enforces the same 1000-row cap, so a list read that forgets to page fails the tests.
+
+**Export data** (`/admin/export/`, Settings): every table the owner can read (site content, messages and all PersonalOS tables, archived rows included) as one JSON file (`format: "personalos-export"`, with the schema version and any tables the database doesn't have yet) or a CSV per table. Files are built in the browser and never uploaded. CSV cells that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`) get a leading `'`; plain numbers are left alone.
+
 All rows include `id, created_at, updated_at, archived_at`. Single user, so no `user_id` is needed (the owner check covers it).
 
 | Module | Tables → key fields | Primary view |
