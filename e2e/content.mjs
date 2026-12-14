@@ -55,7 +55,8 @@ export async function contentSuite(ctx) {
     await b.waitFor(`location.pathname === '/admin/posts/edit/'`, 4000);
   }
   await ready("/admin/posts/edit/");
-  await b.waitFor(`!!document.querySelector('#f-title')`, 15000); // the form appears after a skeleton
+  if (!(await b.waitFor(`!!document.querySelector('#f-title')`, 15000))) // the form appears after a skeleton
+    console.log("DEBUG editor:", await b.eval(`location.href + ' | ' + document.body.innerText.slice(0, 400) + ' | html ' + document.body.innerHTML.length`), "\nlogs:", b.logs.slice(-8).join("\n"));
 
   // ── Validation ──
   await fill("#f-title", "Written in the Admin!");

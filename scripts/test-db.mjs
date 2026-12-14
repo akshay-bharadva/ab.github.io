@@ -44,7 +44,8 @@ try {
     psql(forPlainPostgres(readFileSync(path.join(migrations, f), "utf8")), `migration ${f}`);
     console.log(`✓ migration ${f}`);
   }
-  for (const f of readdirSync(tests).filter((f) => f.endsWith(".sql") && !f.startsWith("00_")).sort()) {
+  // Numeric order, so 100_ runs after 90_ (a plain sort puts it before 10_).
+  for (const f of readdirSync(tests).filter((f) => f.endsWith(".sql") && !f.startsWith("00_")).sort((a, b) => a.localeCompare(b, "en", { numeric: true }))) {
     const out = psql(readFileSync(path.join(tests, f), "utf8"), `test ${f}`);
     console.log(`✓ ${f}${out.includes("ALL SQL TESTS PASSED") ? " (all assertions passed)" : ""}`);
   }

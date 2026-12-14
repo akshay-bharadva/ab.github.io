@@ -92,6 +92,10 @@ const db = {
   "os.focus_sessions": [],
   "os.sources": [],
   "os.highlights": [],
+  "os.subjects": [],
+  "os.topics": [],
+  "os.reviews": [],
+  "os.study_sessions": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -107,13 +111,17 @@ const OS_DEFAULTS = {
   "os.budgets": () => ({}),
   "os.sources": () => ({ kind: "book", author: "", url: null, status: "want", rating: null, started_on: null, finished_on: null, tags: [], notes_md: "", archived_at: null }),
   "os.highlights": () => ({ note: "", location: "" }),
+  "os.subjects": () => ({ color: "blue", sort_order: 0, archived_at: null }),
+  "os.topics": () => ({ notes_md: "", status: "learning", confidence: null, due_on: new Date().toISOString().slice(0, 10), interval_days: 0, ease: 2.5, reps: 0, lapses: 0, archived_at: null }),
+  "os.reviews": () => ({ reviewed_at: new Date().toISOString() }),
+  "os.study_sessions": () => ({ studied_on: new Date().toISOString().slice(0, 10), note: "" }),
   "os.focus_sessions": () => ({ task_id: null, kind: "pomodoro", started_at: new Date().toISOString(), ended_at: null, note: "" }),
   "os.notes": () => ({ title: "", body_md: "", folder: "", tags: [], pinned: false, journal_date: null, archived_at: null }),
 };
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -172,6 +180,9 @@ function checkRow(table, row, existingId) {
       return { code: "23514", message: "violates check constraint" };
     if (row.started_on && row.finished_on && row.finished_on < row.started_on) return { code: "23514", message: "violates check constraint source_dates" };
   }
+  if (table === "os.topics" && (!row.title || !(Number(row.ease) >= 1.3 && Number(row.ease) <= 5))) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.reviews" && !(row.grade >= 0 && row.grade <= 3)) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.study_sessions" && !(row.minutes >= 1 && row.minutes <= 1440)) return { code: "23514", message: "violates check constraint" };
   if (table === "os.highlights" && !row.quote) return { code: "23514", message: "violates check constraint" };
   if (table === "os.focus_sessions") {
     if (!(row.planned_min >= 1 && row.planned_min <= 240)) return { code: "23514", message: "violates check constraint" };
@@ -283,6 +294,15 @@ async function table(req, res, name, query) {
       db["os.transactions"] = db["os.transactions"].filter((t) => !pairs.has(t.transfer_id));
     }
     if (name === "os.sources") gone("os.highlights", "source_id");
+    if (name === "os.subjects") {
+      const topics = db["os.topics"].filter((t) => hit.some((s) => s.id === t.subject_id));
+      db["os.topics"] = db["os.topics"].filter((t) => !topics.includes(t));
+      for (const child of ["os.reviews", "os.study_sessions"]) db[child] = db[child].filter((x) => !topics.some((t) => t.id === x.topic_id));
+    }
+    if (name === "os.topics") {
+      gone("os.reviews", "topic_id");
+      gone("os.study_sessions", "topic_id");
+    }
     if (name === "os.tasks") for (const f of db["os.focus_sessions"]) if (hit.some((t) => t.id === f.task_id)) f.task_id = null;
     if (name === "os.categories") {
       gone("os.budgets", "category_id");
