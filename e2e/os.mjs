@@ -141,7 +141,9 @@ export async function osSuite(ctx) {
   // Everything survives a reload.
   await sleep(1200);
   await open("/admin/notes/");
-  ctx.check("os: notes persist", (await b.eval(`[...document.querySelectorAll('[data-note]')].map(x => x.dataset.note).sort().join(',')`)).includes("Ideas,Reading list,Trips"));
+  const persisted = await b.eval(`[...document.querySelectorAll('[data-note]')].map(x => x.dataset.note).sort().join(',')`);
+  // Each title on its own: the journal's date-based title sorts anywhere among them.
+  ctx.check("os: notes persist", ["Ideas", "Reading list", "Trips"].every((t) => persisted.split(",").includes(t)), persisted);
 }
 
 // Backup status on Security and the Overview (the workflow writes app.backups).

@@ -6,6 +6,7 @@ import { ConflictError } from "@/lib/admin/content";
 import type { CalEvent, Calendar, EventException } from "./calendar";
 import type { FocusSession } from "./focus";
 import type { Habit, HabitLog } from "./habits";
+import type { Highlight, Source } from "./library";
 import type { Account, Budget, Category, Txn } from "./money";
 
 export type Color = "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "violet" | "pink";
@@ -44,7 +45,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession };
+type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -81,7 +82,7 @@ export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
 }
 
 /** Every row of a table that has no archive state (events, skips). */
-export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions">(name: N): Promise<Tables[N][]> {
+export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions" | "highlights">(name: N): Promise<Tables[N][]> {
   const { data, error } = await (await os()).from(name).select("*").limit(20000);
   raise(error);
   return (data ?? []) as Tables[N][];

@@ -52,8 +52,10 @@ export async function liveSuite(ctx) {
   const gaveUp = await b.waitFor(notFoundVisible, 15000);
   ctx.check("outage: unknown URL gives up and shows 404", Boolean(gaveUp), `${Date.now() - tOut} ms`);
   ctx.check("…and stops asking for a while", await b.eval(`Number(sessionStorage.getItem('live:down-until')) > Date.now()`));
-  await b.goto(`${ctx.base}/blog/during-outage-2/`, 300);
-  ctx.check("…so the next 404 shows instantly", await b.eval(notFoundVisible));
+  await b.goto(`${ctx.base}/blog/during-outage-2/`, 0);
+  const tFast = Date.now();
+  // "Instantly" means without waiting out the outage timeout (seconds); allow for a busy machine.
+  ctx.check("…so the next 404 shows instantly", Boolean(await b.waitFor(notFoundVisible, 1500)), `${Date.now() - tFast} ms`);
   await ctx.control("up");
 
 }

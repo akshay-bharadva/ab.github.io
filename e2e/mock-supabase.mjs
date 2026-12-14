@@ -90,6 +90,8 @@ const db = {
   "os.transactions": [],
   "os.budgets": [],
   "os.focus_sessions": [],
+  "os.sources": [],
+  "os.highlights": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -103,13 +105,15 @@ const OS_DEFAULTS = {
   "os.categories": () => ({ kind: "expense", color: "gray", sort_order: 0, archived_at: null }),
   "os.transactions": () => ({ payee: "", category_id: null, note: "", transfer_id: null }),
   "os.budgets": () => ({}),
+  "os.sources": () => ({ kind: "book", author: "", url: null, status: "want", rating: null, started_on: null, finished_on: null, tags: [], notes_md: "", archived_at: null }),
+  "os.highlights": () => ({ note: "", location: "" }),
   "os.focus_sessions": () => ({ task_id: null, kind: "pomodoro", started_at: new Date().toISOString(), ended_at: null, note: "" }),
   "os.notes": () => ({ title: "", body_md: "", folder: "", tags: [], pinned: false, journal_date: null, archived_at: null }),
 };
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -143,6 +147,15 @@ function ordered(rows, query) {
   return limit ? out.slice(0, limit) : out;
 }
 const DOC_KEYS = ["site", "home", "about", "now", "uses"];
+/** Like the os.source_dates() trigger: dates follow the status. */
+function sourceDates(row, oldStatus) {
+  if (oldStatus !== null && oldStatus === row.status) return;
+  const today = new Date().toISOString().slice(0, 10);
+  if (row.status === "want") Object.assign(row, { started_on: null, finished_on: null });
+  else if (row.status === "reading") Object.assign(row, { started_on: row.started_on ?? today, finished_on: null });
+  else if (row.status === "done") Object.assign(row, { started_on: row.started_on ?? today, finished_on: row.finished_on ?? today });
+}
+
 function checkRow(table, row, existingId) {
   if (table === "os.tasks") {
     if (!row.title || row.title.length > 300) return { code: "23514", message: "violates check constraint on title" };
@@ -154,6 +167,12 @@ function checkRow(table, row, existingId) {
     if (!ok || (row.rrule && !/^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;(INTERVAL=\d+|BYDAY=[A-Z,]+|COUNT=\d+|UNTIL=\d{8}))*$/.test(row.rrule)))
       return { code: "23514", message: "violates check constraint event_times" };
   }
+  if (table === "os.sources") {
+    if (!row.title || (row.url && !/^https?:\/\/\S+$/.test(row.url)) || (row.rating !== null && row.rating !== undefined && !(row.rating >= 1 && row.rating <= 5)))
+      return { code: "23514", message: "violates check constraint" };
+    if (row.started_on && row.finished_on && row.finished_on < row.started_on) return { code: "23514", message: "violates check constraint source_dates" };
+  }
+  if (table === "os.highlights" && !row.quote) return { code: "23514", message: "violates check constraint" };
   if (table === "os.focus_sessions") {
     if (!(row.planned_min >= 1 && row.planned_min <= 240)) return { code: "23514", message: "violates check constraint" };
     if (row.ended_at && !(Date.parse(row.ended_at) > Date.parse(row.started_at))) return { code: "23514", message: "violates check constraint focus_times" };
@@ -219,6 +238,7 @@ async function table(req, res, name, query) {
         return send(res, problem.code === "23505" ? 409 : 400, problem);
       }
       if (name === "os.tasks") row.completed_at = row.status === "done" ? now : null;
+      if (name === "os.sources") sourceDates(row, null);
       rows.push(row);
       created.push(row);
     }
@@ -232,9 +252,11 @@ async function table(req, res, name, query) {
       const problem = checkRow(name, { ...r, ...patch }, r.id ?? r.key);
       if (problem) return send(res, problem.code === "23505" ? 409 : 400, problem);
     }
+    const before = new Map(hit.map((r) => [r, r.status]));
     for (const r of hit) {
       const wasDone = r.status === "done";
       Object.assign(r, patch, name === "messages" ? {} : { updated_at: new Date(Date.now() + 1).toISOString() });
+      if (name === "os.sources") sourceDates(r, before.get(r));
       if (name === "os.tasks" && "status" in patch) r.completed_at = r.status === "done" ? (wasDone ? r.completed_at : new Date().toISOString()) : null;
     }
     return send(res, 200, project(hit, query));
@@ -260,6 +282,7 @@ async function table(req, res, name, query) {
       const pairs = new Set(hit.map((t) => t.transfer_id).filter(Boolean));
       db["os.transactions"] = db["os.transactions"].filter((t) => !pairs.has(t.transfer_id));
     }
+    if (name === "os.sources") gone("os.highlights", "source_id");
     if (name === "os.tasks") for (const f of db["os.focus_sessions"]) if (hit.some((t) => t.id === f.task_id)) f.task_id = null;
     if (name === "os.categories") {
       gone("os.budgets", "category_id");
