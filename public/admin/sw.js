@@ -8,7 +8,7 @@
 //   with every build, so a cached copy is never out of date.
 // - It never touches requests to other origins (Supabase), so your data is
 //   never stored on the device by the app; and never non-GET requests.
-const VERSION = "v1";
+const VERSION = "v2";
 const PAGES = `admin-pages-${VERSION}`;
 const ASSETS = `admin-assets-${VERSION}`;
 const MAX_ASSETS = 300;
@@ -79,4 +79,42 @@ self.addEventListener("fetch", (event) => {
       ),
     );
   }
+});
+
+// ── Reminders (Web Push) ────────────────────────────────────────────────────
+// The send-reminders function sends {title, body, url, tag}. `url` is an admin
+// path like "/admin/review/"; it's resolved inside this app's scope, so a
+// notification can only ever open an admin page.
+const SCOPE = self.registration.scope; // e.g. https://host/base/admin/
+const adminUrl = (path) => (typeof path === "string" && /^\/admin\/[A-Za-z0-9/_#?=&.-]*$/.test(path) && !path.includes("//") ? new URL(path.slice("/admin/".length), SCOPE).href : SCOPE);
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  const title = typeof data.title === "string" && data.title ? data.title.slice(0, 80) : "Reminder";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === "string" ? data.body.slice(0, 300) : "",
+      tag: typeof data.tag === "string" ? data.tag : undefined,
+      icon: new URL("icon-192.png", SCOPE).href,
+      badge: new URL("icon-192.png", SCOPE).href,
+      data: { url: adminUrl(data.url) },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = event.notification.data?.url ?? SCOPE;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      const open = wins.find((w) => w.url.startsWith(SCOPE));
+      if (open) return open.navigate(target).then((w) => (w ?? open).focus());
+      return self.clients.openWindow(target);
+    }),
+  );
 });

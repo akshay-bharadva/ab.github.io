@@ -20,6 +20,7 @@ import { librarySuite } from "./library.mjs";
 import { exportSuite } from "./export.mjs";
 import { navSuite } from "./nav.mjs";
 import { pwaSuite } from "./pwa.mjs";
+import { remindersSuite } from "./reminders.mjs";
 import { reviewSuite } from "./review.mjs";
 import { todaySuite } from "./today.mjs";
 import { moneySuite } from "./money.mjs";
@@ -68,6 +69,8 @@ try {
         NEXT_PUBLIC_BASE_PATH: "",
         NEXT_PUBLIC_SUPABASE_URL: `http://localhost:${MOCK}`,
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_e2e",
+        // Any valid P-256 public key will do (this one is RFC 8291's published example).
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
       },
     });
     if (build.status !== 0) throw new Error(`build failed:\n${build.stdout}\n${build.stderr}`);
@@ -125,6 +128,7 @@ try {
     await todaySuite(ctx);
     await reviewSuite(ctx);
     await exportSuite(ctx);
+    await remindersSuite(ctx);
     await navSuite(ctx);
     await pwaSuite(ctx);
     await backupStatusSuite(ctx);
@@ -135,7 +139,7 @@ try {
     const b = ctx.browser;
     for (const mode of ["light", "dark"]) {
       await b.eval(`localStorage.setItem('admin-mode', '${mode}')`);
-      for (const [name, url] of [["overview", "/admin/"], ["posts", "/admin/posts/"], ["editor", "/admin/posts/edit/"], ["messages", "/admin/messages/"], ["security", "/admin/security/"], ["pages", "/admin/pages/about/"], ["tasks", "/admin/tasks/"], ["notes", "/admin/notes/"], ["habits", "/admin/habits/"], ["calendar", "/admin/calendar/"], ["money", "/admin/money/#transactions"], ["budget", "/admin/money/#budget"], ["focus", "/admin/focus/"], ["library", "/admin/library/"], ["learning", "/admin/learning/"], ["review", "/admin/review/"], ["export", "/admin/export/"]]) {
+      for (const [name, url] of [["overview", "/admin/"], ["posts", "/admin/posts/"], ["editor", "/admin/posts/edit/"], ["messages", "/admin/messages/"], ["security", "/admin/security/"], ["pages", "/admin/pages/about/"], ["tasks", "/admin/tasks/"], ["notes", "/admin/notes/"], ["habits", "/admin/habits/"], ["calendar", "/admin/calendar/"], ["money", "/admin/money/#transactions"], ["budget", "/admin/money/#budget"], ["focus", "/admin/focus/"], ["library", "/admin/library/"], ["learning", "/admin/learning/"], ["review", "/admin/review/"], ["export", "/admin/export/"], ["reminders", "/admin/reminders/"]]) {
         await b.goto(`${ctx.base}${url}`, 200);
         await b.waitFor(`!!document.querySelector('main h1, main textarea') && !document.querySelector('.animate-pulse')`, 8000).catch(() => {});
         await new Promise((r) => setTimeout(r, 400));

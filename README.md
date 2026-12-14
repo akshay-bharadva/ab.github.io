@@ -111,6 +111,7 @@ src/components/          header/footer, appearance panel, effects, cards, TOC, p
 src/app/                 routes: /, /work, /work/[slug], /blog, /blog/[slug], /about, /now, /uses, /contact, rss.xml, sitemap.xml
 supabase/migrations/     database schema, RLS, health, keep-alive, rebuild trigger
 supabase/tests/          SQL tests run by `npm run test:db`
+supabase/functions/      Edge Function that sends reminders (setup: docs/REMINDERS.md)
 scripts/                 DB test runner, Supabase seed
 docs/ARCHITECTURE.md     the full plan
 ```

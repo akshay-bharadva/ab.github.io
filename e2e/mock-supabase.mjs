@@ -96,6 +96,8 @@ const db = {
   "os.topics": [],
   "os.reviews": [],
   "os.study_sessions": [],
+  "os.reminders": [],
+  "os.push_subscriptions": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -114,6 +116,8 @@ const OS_DEFAULTS = {
   "os.subjects": () => ({ color: "blue", sort_order: 0, archived_at: null }),
   "os.topics": () => ({ notes_md: "", status: "learning", confidence: null, due_on: new Date().toISOString().slice(0, 10), interval_days: 0, ease: 2.5, reps: 0, lapses: 0, archived_at: null }),
   "os.reviews": () => ({ reviewed_at: new Date().toISOString() }),
+  "os.reminders": () => ({ body: "", url: "/admin/", time: "09:00", days: [1, 2, 3, 4, 5, 6, 7], once_at: null, tz: "UTC", enabled: true, last_sent_at: null }),
+  "os.push_subscriptions": () => ({ label: "", last_sent_at: null, failures: 0 }),
   "os.study_sessions": () => ({ studied_on: new Date().toISOString().slice(0, 10), note: "" }),
   "os.focus_sessions": () => ({ task_id: null, kind: "pomodoro", started_at: new Date().toISOString(), ended_at: null, note: "" }),
   "os.notes": () => ({ title: "", body_md: "", folder: "", tags: [], pinned: false, journal_date: null, archived_at: null }),
@@ -121,7 +125,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -197,6 +201,14 @@ function checkRow(table, row, existingId) {
   if (table === "os.topics" && (!row.title || !(Number(row.ease) >= 1.3 && Number(row.ease) <= 5))) return { code: "23514", message: "violates check constraint" };
   if (table === "os.reviews" && !(row.grade >= 0 && row.grade <= 3)) return { code: "23514", message: "violates check constraint" };
   if (table === "os.study_sessions" && !(row.minutes >= 1 && row.minutes <= 1440)) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.reminders") {
+    const ok = row.title && row.title.length <= 80 && /^([01]\d|2[0-3]):[0-5]\d$/.test(row.time) && /^\/admin\/[A-Za-z0-9/_#?=&.-]*$/.test(row.url) && !row.url.includes("//") && (row.once_at || row.days.length > 0) && row.days.every((d) => d >= 1 && d <= 7);
+    if (!ok) return { code: "23514", message: "violates check constraint" };
+  }
+  if (table === "os.push_subscriptions") {
+    if (!/^https:\/\/\S+$/.test(row.endpoint) || !/^[A-Za-z0-9_-]{86,88}$/.test(row.p256dh) || !/^[A-Za-z0-9_-]{22,24}$/.test(row.auth)) return { code: "23514", message: "violates check constraint" };
+    if (db["os.push_subscriptions"].some((x) => x.endpoint === row.endpoint && x.id !== existingId)) return { code: "23505", message: "duplicate key value violates unique constraint" };
+  }
   if (table === "os.highlights" && !row.quote) return { code: "23514", message: "violates check constraint" };
   if (table === "os.focus_sessions") {
     if (!(row.planned_min >= 1 && row.planned_min <= 240)) return { code: "23514", message: "violates check constraint" };

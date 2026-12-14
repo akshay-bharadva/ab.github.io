@@ -1,33 +1,6 @@
 "use client";
 
-import {
-  Brain,
-  Briefcase,
-  CalendarCheck,
-  CalendarDays,
-  ChevronRight,
-  Download,
-  ExternalLink,
-  FileText,
-  Flame,
-  Inbox,
-  LayoutDashboard,
-  Library,
-  LogOut,
-  Menu,
-  Monitor,
-  Moon,
-  NotebookPen,
-  PanelsTopLeft,
-  Plus,
-  Search,
-  ShieldCheck,
-  SquareCheckBig,
-  Sun,
-  Timer,
-  Wallet,
-  X,
-} from "lucide-react";
+import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Download, ExternalLink, FileText, Flame, Inbox, LayoutDashboard, Library, LogOut, Menu, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -163,6 +136,12 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "Settings",
     items: [
+      {
+        href: "/admin/reminders/",
+        label: "Reminders",
+        icon: BellRing,
+        match: (p) => p.startsWith("/admin/reminders/"),
+      },
       {
         href: "/admin/export/",
         label: "Export data",

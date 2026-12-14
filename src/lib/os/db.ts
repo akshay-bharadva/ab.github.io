@@ -10,6 +10,7 @@ import type { Review, StudySession, Subject, Topic } from "./learning";
 import type { Highlight, Source } from "./library";
 import type { Account, Budget, Category, Txn } from "./money";
 import { every as everyPage, type Pageable } from "./paging";
+import type { PushDevice, Reminder } from "./reminders";
 
 export type Color = "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "violet" | "pink";
 export const COLORS: Color[] = ["gray", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"];
@@ -47,7 +48,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession };
+type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -85,7 +86,7 @@ export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
 }
 
 /** Every row of a table that has no archive state (events, skips). */
-export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions">(name: N): Promise<Tables[N][]> {
+export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions">(name: N): Promise<Tables[N][]> {
   const db = await os();
   return every(() => db.from(name).select("*", { count: "exact" }).order("id"));
 }
@@ -176,4 +177,11 @@ export async function exportTable(t: { schema: "public" | "os"; name: string; ke
     if (e instanceof OsSetupError) return { missing: true };
     throw e;
   }
+}
+
+/** Saves this device's push subscription; the same endpoint again just updates its keys. */
+export async function saveDevice(row: Pick<PushDevice, "endpoint" | "p256dh" | "auth" | "label">): Promise<PushDevice> {
+  const { data, error } = await (await os()).from("push_subscriptions").upsert(row as never, { onConflict: "endpoint" }).select("*");
+  raise(error);
+  return data![0] as PushDevice;
 }

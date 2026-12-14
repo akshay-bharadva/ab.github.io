@@ -39,6 +39,7 @@ export async function launch() {
   let id = 0;
   const pending = new Map();
   const logs = [];
+  const listeners = new Set();
   ws.addEventListener("message", (e) => {
     const msg = JSON.parse(e.data);
     if (msg.id && pending.has(msg.id)) {
@@ -51,6 +52,7 @@ export async function launch() {
     } else if (msg.method === "Log.entryAdded") {
       logs.push(`${msg.params.entry.level}: ${msg.params.entry.text} ${msg.params.entry.url ?? ""}`);
     }
+    if (msg.method) for (const l of listeners) l(msg);
   });
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
@@ -66,6 +68,11 @@ export async function launch() {
     logs,
     /** Raw DevTools protocol call, for things like network emulation. */
     send,
+    /** Calls `fn` with every protocol event; returns a function that stops it. */
+    onEvent(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
     async goto(url, waitMs = 2500) {
       logs.length = 0;
       await send("Page.navigate", { url });
