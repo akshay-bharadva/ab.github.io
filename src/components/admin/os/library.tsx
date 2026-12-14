@@ -80,7 +80,7 @@ export function LibraryScreen() {
   });
 
   return (
-    <Shell title="Library" crumbs={[{ label: "Personal" }]} wide>
+    <Shell title="Library" crumbs={[{ label: "Grow" }]} wide>
       <div className={cx("grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_420px]")}>
         <div className="min-w-0 space-y-4">
           <header className="flex flex-wrap items-end justify-between gap-3">
@@ -501,7 +501,7 @@ function SourcePanel({
                 <p className="mt-1 flex items-center gap-2 text-[11.5px] text-a-muted">
                   {h.location && <span>{h.location}</span>}
                   {h.note && <span className="min-w-0 flex-1 truncate">{h.note}</span>}
-                  <button type="button" aria-label="Delete highlight" className="ml-auto text-a-faint opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-a-bad" onClick={() => onDeleteHighlight(h.id)}>
+                  <button type="button" aria-label="Delete highlight" className="ml-auto text-a-faint opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-a-bad pointer-coarse:opacity-100" onClick={() => onDeleteHighlight(h.id)}>
                     <Trash2 className="size-3.5" />
                   </button>
                 </p>

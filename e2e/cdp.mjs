@@ -64,6 +64,8 @@ export async function launch() {
 
   return {
     logs,
+    /** Raw DevTools protocol call, for things like network emulation. */
+    send,
     async goto(url, waitMs = 2500) {
       logs.length = 0;
       await send("Page.navigate", { url });

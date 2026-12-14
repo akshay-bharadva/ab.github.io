@@ -606,6 +606,10 @@ html[data-resolving] .resolving-hide { display: none; }
 .admin-app ::selection { background: var(--a-accent-soft); }
 .admin-app :focus-visible { outline: 2px solid var(--a-accent); outline-offset: 2px; }
 .admin-app .prose { font-size: 15px; }
+/* iPhone Safari zooms into any text field under 16px when it's tapped; on touch screens use 16px. */
+@media (pointer: coarse) {
+  .admin-app :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { font-size: 16px; }
+}
 
 @theme inline {
   --color-a-bg: var(--a-bg);

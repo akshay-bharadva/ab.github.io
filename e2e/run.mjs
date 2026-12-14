@@ -18,6 +18,8 @@ import { habitsSuite } from "./habits.mjs";
 import { learningSuite } from "./learning.mjs";
 import { librarySuite } from "./library.mjs";
 import { exportSuite } from "./export.mjs";
+import { navSuite } from "./nav.mjs";
+import { pwaSuite } from "./pwa.mjs";
 import { reviewSuite } from "./review.mjs";
 import { todaySuite } from "./today.mjs";
 import { moneySuite } from "./money.mjs";
@@ -32,6 +34,9 @@ const out = path.join(root, "out");
 let failures = 0;
 const ctx = {
   base: `http://localhost:${SITE}`,
+  // Make the static site unreachable (connections dropped), like being offline, for every
+  // request including the service worker's own, which DevTools' offline mode doesn't cover.
+  siteOffline: false,
   control: (action, body = {}) => fetch(`http://localhost:${MOCK}/__control/${action}`, { method: "POST", body: JSON.stringify(body) }),
   check(name, ok, detail = "") {
     console.log(`${ok ? "✓" : "✗"} ${name}${detail ? `  (${detail})` : ""}`);
@@ -69,9 +74,10 @@ try {
     ctx.check("build ran in live mode", /\[content\] live mode/.test(build.stdout));
   }
 
-  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".txt": "text/plain", ".woff2": "font/woff2", ".ico": "image/x-icon", ".xml": "application/xml" };
+  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".txt": "text/plain", ".woff2": "font/woff2", ".ico": "image/x-icon", ".xml": "application/xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".json": "application/json" };
   server = http
     .createServer((req, res) => {
+      if (ctx.siteOffline) return req.socket.destroy();
       const p = decodeURIComponent(new URL(req.url, ctx.base).pathname);
       let file = path.join(out, p);
       if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, "index.html");
@@ -119,6 +125,8 @@ try {
     await todaySuite(ctx);
     await reviewSuite(ctx);
     await exportSuite(ctx);
+    await navSuite(ctx);
+    await pwaSuite(ctx);
     await backupStatusSuite(ctx);
   }
   // --shots=<dir>: after the suites (still signed in), save admin screens in both modes for a visual check.
@@ -133,6 +141,27 @@ try {
         await new Promise((r) => setTimeout(r, 400));
         await b.screenshot(path.join(shots, `${name}-${mode}.png`));
       }
+    }
+    // The same screens on an iPad (portrait, touch), to check layout and touch sizing.
+    await b.eval(`localStorage.setItem('admin-mode', 'light')`);
+    await b.send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1180, deviceScaleFactor: 1, mobile: true });
+    await b.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    try {
+      const tooWide = [];
+      ctx.check("ipad: touch screens are detected as coarse pointers", await b.eval(`matchMedia('(pointer: coarse)').matches`));
+      for (const [name, url] of [["overview", "/admin/"], ["tasks", "/admin/tasks/"], ["calendar", "/admin/calendar/"], ["notes", "/admin/notes/"], ["money", "/admin/money/#transactions"], ["review", "/admin/review/"]]) {
+        await b.goto(`${ctx.base}${url}`, 200);
+        await b.waitFor(`!!document.querySelector('main h1, main textarea') && !document.querySelector('.animate-pulse')`, 8000).catch(() => {});
+        await new Promise((r) => setTimeout(r, 400));
+        await b.screenshot(path.join(shots, `ipad-${name}.png`));
+        // Nothing wider than the screen: sideways scrolling on a tablet is a layout bug.
+        const wide = await b.eval(`document.documentElement.scrollWidth - innerWidth`);
+        if (wide > 0) tooWide.push(`${name} +${wide}px`);
+      }
+      ctx.check("ipad: no page scrolls sideways", tooWide.length === 0, tooWide.join(", "));
+    } finally {
+      await b.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await b.send("Emulation.clearDeviceMetricsOverride");
     }
     console.log(`screenshots saved to ${shots}`);
   }

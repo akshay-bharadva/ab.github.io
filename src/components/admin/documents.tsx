@@ -286,7 +286,7 @@ export function DocumentEditor({ docKey, fileValue, fileProjects }: { docKey: st
               )}
             </Card>
           )}
-          <p className="flex items-center gap-1.5 pb-8 text-[12px] text-a-faint">
+          <p className="flex items-center gap-1.5 pb-8 text-[12px] text-a-faint pointer-coarse:hidden">
             <FileCode2 className="size-3.5" /> Ctrl+S saves.
           </p>
         </div>

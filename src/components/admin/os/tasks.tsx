@@ -125,7 +125,7 @@ export function TasksScreen() {
   const viewTitle = view.kind === "project" ? (projects?.find((p) => p.id === view.id)?.name ?? "Project") : VIEWS.find((v) => same(v.view, view))!.label;
 
   return (
-    <Shell title="Tasks" crumbs={[{ label: "Personal" }]} wide>
+    <Shell title="Tasks" crumbs={[{ label: "Plan" }]} wide>
       <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         {/* Views and projects */}
         <nav aria-label="Task views" className="lg:sticky lg:top-16">
@@ -172,7 +172,7 @@ export function TasksScreen() {
               ) : (
                 <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{viewTitle}</h1>
               )}
-              <p className="hidden text-[12px] text-a-faint sm:block">
+              <p className="hidden text-[12px] text-a-faint sm:block pointer-coarse:hidden">
                 <Kbd>Q</Kbd> to add · click a task to edit
               </p>
             </header>
@@ -327,7 +327,7 @@ function TaskRow({ task, today, project, selected, onToggle, onOpen }: { task: T
         aria-label={done ? `Mark “${task.title}” as not done` : `Complete “${task.title}”`}
         onClick={onToggle}
         className={cx(
-          "mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors",
+          "mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors relative pointer-coarse:after:absolute pointer-coarse:after:-inset-3 pointer-coarse:after:content-['']",
           done ? "border-a-faint bg-a-faint text-a-bg" : PRIORITY[task.priority].ring,
           !done && "hover:bg-a-hover",
         )}

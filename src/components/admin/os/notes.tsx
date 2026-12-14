@@ -81,9 +81,9 @@ export function NotesScreen() {
   ];
 
   return (
-    <Shell title="Notes" crumbs={[{ label: "Personal" }]} wide>
+    <Shell title="Notes" crumbs={[{ label: "Life" }]} wide>
       <OsProblem error={error} />
-      <div className="grid min-h-[calc(100dvh-8rem)] items-stretch overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a lg:grid-cols-[190px_280px_minmax(0,1fr)]">
+      <div className="grid min-h-[calc(100dvh-8rem)] content-start items-stretch overflow-hidden rounded-xl lg:content-stretch border border-a-line bg-a-panel shadow-a lg:grid-cols-[190px_280px_minmax(0,1fr)]">
         {/* Folders */}
         <nav aria-label="Note folders" className={cx("border-a-line bg-a-sunken/50 p-2 lg:border-r", open ? "hidden lg:block" : "")}>
           <div className="mb-2 grid gap-1.5">

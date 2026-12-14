@@ -1,0 +1,21 @@
+// Sidebar groups: collapse, remembered across pages, and the current page's group stays open.
+export async function navSuite(ctx) {
+  const b = ctx.browser;
+  const q = (s) => JSON.stringify(s);
+  const group = (name) => `[...document.querySelectorAll('nav[aria-label=Admin] button[aria-expanded]')].find(x => x.textContent.trim() === ${q(name)})`;
+  const isOpen = (name) => b.eval(`${group(name)}?.getAttribute('aria-expanded') === 'true'`);
+  const linkVisible = (href) => b.eval(`(() => { const a = document.querySelector('nav[aria-label=Admin] a[href=${q(href)}]'); return !!a && a.offsetParent !== null; })()`);
+
+  await b.goto(`${ctx.base}/admin/`, 300);
+  await b.waitFor(`!!${group("Grow")}`, 10000);
+  ctx.check("nav: modules are grouped", (await b.eval(`[...document.querySelectorAll('nav[aria-label=Admin] button[aria-expanded]')].map(x => x.textContent.trim()).join(',')`)) === "Site,Plan,Life,Grow,Settings");
+  await b.eval(`${group("Grow")}.click()`);
+  ctx.check("nav: a group collapses", !(await isOpen("Grow")) && !(await linkVisible("/admin/library/")));
+  await b.goto(`${ctx.base}/admin/tasks/`, 300);
+  await b.waitFor(`!!${group("Grow")}`, 10000);
+  ctx.check("nav: …and stays collapsed on other pages", !(await isOpen("Grow")));
+  await b.goto(`${ctx.base}/admin/library/`, 300);
+  await b.waitFor(`!!${group("Grow")}`, 10000);
+  ctx.check("nav: the current page's group is always open", (await isOpen("Grow")) && (await linkVisible("/admin/library/")));
+  await b.eval(`localStorage.removeItem('admin-nav-collapsed')`);
+}

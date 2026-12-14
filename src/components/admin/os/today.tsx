@@ -103,7 +103,7 @@ export function TodayPanel() {
               <ul className="space-y-0.5">
                 {plan.tasks.list.map((t) => (
                   <li key={t.id} className="flex items-center gap-2 text-[13px]" data-today-task={t.title}>
-                    <button type="button" aria-label={`Complete ${t.title}`} onClick={() => finish(t)} className="flex size-4 shrink-0 items-center justify-center rounded-full border border-a-line-strong text-transparent hover:border-a-accent hover:text-a-accent">
+                    <button type="button" aria-label={`Complete ${t.title}`} onClick={() => finish(t)} className="relative pointer-coarse:after:absolute pointer-coarse:after:-inset-3 pointer-coarse:after:content-[''] flex size-4 shrink-0 items-center justify-center rounded-full border border-a-line-strong text-transparent hover:border-a-accent hover:text-a-accent">
                       <Check className="size-3" />
                     </button>
                     <span className="min-w-0 flex-1 truncate">{t.title}</span>

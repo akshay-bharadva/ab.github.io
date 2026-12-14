@@ -19,7 +19,8 @@ type ButtonProps = {
 export const buttonClass = (variant: ButtonProps["variant"] = "primary", size: ButtonProps["size"] = "md") =>
   cx(
     "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-[background,color,box-shadow,opacity] disabled:pointer-events-none disabled:opacity-50",
-    size === "sm" ? "h-7 px-2.5 text-[13px]" : "h-8 px-3 text-[13px]",
+    // Touch screens (iPad, phones) get taller targets.
+    size === "sm" ? "h-7 px-2.5 text-[13px] pointer-coarse:h-9" : "h-8 px-3 text-[13px] pointer-coarse:h-10",
     variant === "primary" && "bg-a-text text-a-bg shadow-sm hover:opacity-90",
     variant === "secondary" && "border border-a-line bg-a-panel text-a-text shadow-[0_1px_1px_oklch(0_0_0/0.04)] hover:bg-a-hover",
     variant === "ghost" && "text-a-muted hover:bg-a-hover hover:text-a-text",
@@ -42,7 +43,7 @@ export function IconButton({ label, children, className, ...rest }: { label: str
       aria-label={label}
       title={label}
       {...rest}
-      className={cx("inline-flex size-8 items-center justify-center rounded-md text-a-muted transition-colors hover:bg-a-hover hover:text-a-text", className)}
+      className={cx("inline-flex size-8 items-center justify-center rounded-md text-a-muted pointer-coarse:size-10 transition-colors hover:bg-a-hover hover:text-a-text", className)}
     >
       {children}
     </button>
@@ -54,10 +55,10 @@ export const inputClass =
   "block rounded-md border border-a-line bg-a-panel px-2.5 text-[13px] text-a-text shadow-[0_1px_1px_oklch(0_0_0/0.03)] outline-none transition-[border,box-shadow] placeholder:text-a-faint hover:border-a-line-strong focus:border-a-accent focus:ring-3 focus:ring-a-accent/15 aria-[invalid=true]:border-a-bad aria-[invalid=true]:ring-a-bad/15";
 
 /** Full width unless the caller sets its own width (there's no class merging, so drop the default). */
-const sized = (className?: string) => (className && /(^|\s)(w-|min-w-|flex-1)/.test(className) ? "" : "w-full");
+const sized = (className?: string) => (className && /(^|\s)(w-|min-w-|flex-1|flex-\[)/.test(className) ? "" : "w-full");
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} {...rest} className={cx(inputClass, sized(className), "h-8", className)} />;
+  return <input ref={ref} {...rest} className={cx(inputClass, sized(className), "h-8 pointer-coarse:h-10", className)} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
@@ -65,7 +66,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttrib
 });
 
 export function Select({ className, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...rest} className={cx(inputClass, sized(className), "h-8 pr-7", className)} />;
+  return <select {...rest} className={cx(inputClass, sized(className), "h-8 pr-7 pointer-coarse:h-10", className)} />;
 }
 
 /** Label + control + hint/error, with ids wired for screen readers. */
@@ -200,7 +201,7 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
 }
 
 export function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-a-line bg-a-sunken px-1 font-sans text-[11px] text-a-muted">{children}</kbd>;
+  return <kbd className="pointer-coarse:hidden inline-flex h-5 min-w-5 items-center justify-center rounded border border-a-line bg-a-sunken px-1 font-sans text-[11px] text-a-muted">{children}</kbd>;
 }
 
 export function Spinner({ label = "Loading" }: { label?: string }) {

@@ -483,6 +483,10 @@ Why the grants matter: if you ever forget an RLS policy, or write a wrong one, `
 
 **Export data** (`/admin/export/`, Settings): every table the owner can read (site content, messages and all PersonalOS tables, archived rows included) as one JSON file (`format: "personalos-export"`, with the schema version and any tables the database doesn't have yet) or a CSV per table. Files are built in the browser and never uploaded. CSV cells that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`) get a leading `'`; plain numbers are left alone.
 
+**Installable admin (PWA).** Only the admin layout links `public/admin/manifest.webmanifest` (relative URLs, so it works under any base path), so visitors to the site never get an install prompt. `public/admin/sw.js`, scoped to `/admin/`, keeps the last copy of each admin page (static shells, no personal data) so the app opens offline, caches the hashed `/_next/static/` files, and never touches other origins, so nothing from Supabase is stored on the device. Registered in production builds only.
+
+**Navigation and touch.** The sidebar groups (Site, Plan, Life, Grow, Settings) collapse, remembered per browser; the group holding the current page always stays open. On touch screens (`pointer: coarse`) controls are 36–40 px tall, small checkboxes get a 42 px tap area, text fields use 16 px text (iPhone Safari zooms into smaller ones), hover-only buttons are always shown, and keyboard hints are hidden. The e2e screenshots include iPad portrait views, and a check fails if any of them scrolls sideways.
+
 All rows include `id, created_at, updated_at, archived_at`. Single user, so no `user_id` is needed (the owner check covers it).
 
 | Module | Tables → key fields | Primary view |

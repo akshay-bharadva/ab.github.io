@@ -178,7 +178,7 @@ export function FocusScreen() {
   const weekTotal = week.reduce((s, d) => s + d.minutes, 0);
 
   return (
-    <Shell title="Focus" crumbs={[{ label: "Personal" }]} wide>
+    <Shell title="Focus" crumbs={[{ label: "Plan" }]} wide>
       <header className="mb-4">
         <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Focus</h1>
         <p className="mt-0.5 text-[13px] text-a-muted">One thing at a time, on a timer. It keeps running if you close the tab.</p>

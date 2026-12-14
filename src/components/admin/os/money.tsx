@@ -101,7 +101,7 @@ export function MoneyScreen() {
   const api: MoneyApi | null = data ? { data, setData: (f) => setDataState((d) => (d ? f(d) : d)), onError: setError, mainCurrency } : null;
 
   return (
-    <Shell title="Money" crumbs={[{ label: "Personal" }]} wide>
+    <Shell title="Money" crumbs={[{ label: "Life" }]} wide>
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Money</h1>
@@ -746,7 +746,7 @@ function AddTransaction({ api, memory, payees, defaultAccount }: { api: MoneyApi
               aria-label={d.mode === "in" ? "From (payer)" : "Payee"}
               placeholder={d.mode === "in" ? "From (employer, friend…)" : "Payee (shop, person…)"}
               list="txn-payees"
-              className="min-w-40 flex-1"
+              className="min-w-48 flex-[2]"
               value={d.payee}
               maxLength={200}
               onChange={(e) => {

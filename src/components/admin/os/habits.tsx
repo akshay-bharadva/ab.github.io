@@ -66,7 +66,7 @@ export function HabitsScreen() {
   const open = habits?.find((h) => h.id === openId) ?? null;
 
   return (
-    <Shell title="Habits" crumbs={[{ label: "Personal" }]} wide>
+    <Shell title="Habits" crumbs={[{ label: "Plan" }]} wide>
       <div className={cx("grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_400px]")}>
         <div className="min-w-0">
           <header className="mb-4 flex flex-wrap items-end justify-between gap-3">

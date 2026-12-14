@@ -135,7 +135,7 @@ export function CalendarScreen() {
   const panelKey = selection ? (selection.kind === "new" ? `new:${selection.day}:${selection.time}` : selection.occ.key) : "";
 
   return (
-    <Shell title="Calendar" crumbs={[{ label: "Personal" }]} wide>
+    <Shell title="Calendar" crumbs={[{ label: "Plan" }]} wide>
       <div className={cx("grid items-start gap-5", selection ? "xl:grid-cols-[200px_minmax(0,1fr)_380px]" : "lg:grid-cols-[200px_minmax(0,1fr)]")}>
         <CalendarSidebar
           calendars={calendars}
@@ -338,7 +338,7 @@ function CalendarSidebar({
                     Delete all
                   </button>
                 ) : (
-                  <button type="button" aria-label={`Delete calendar ${c.name}`} onClick={() => setConfirm(c.id)} className="text-a-faint opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-a-bad">
+                  <button type="button" aria-label={`Delete calendar ${c.name}`} onClick={() => setConfirm(c.id)} className="text-a-faint opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-a-bad pointer-coarse:opacity-100">
                     <Trash2 className="size-3.5" />
                   </button>
                 )}
@@ -623,7 +623,7 @@ function AgendaView({ from, to, today, occ, tasks, colorOf, onPick }: { from: st
       <div className="rounded-xl border border-a-line bg-a-panel px-6 py-14 text-center shadow-a">
         <CalendarDays className="mx-auto mb-2 size-5 text-a-faint" />
         <p className="text-[14px] font-medium">Nothing in the next six weeks</p>
-        <p className="mt-1 text-[13px] text-a-muted">Press N to add an event.</p>
+        <p className="mt-1 text-[13px] text-a-muted pointer-coarse:hidden">Press N to add an event.</p>
       </div>
     );
   return (
