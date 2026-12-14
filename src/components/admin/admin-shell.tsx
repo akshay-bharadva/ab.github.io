@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Download, ExternalLink, FileText, Flame, Inbox, LayoutDashboard, Library, LogOut, Menu, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, X } from "lucide-react";
+import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Download, ExternalLink, FileText, Flame, HeartPulse, Hourglass, Inbox, LayoutDashboard, Library, LogOut, Menu, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -113,6 +113,29 @@ const NAV: { group: string; items: NavItem[] }[] = [
         label: "Money",
         icon: Wallet,
         match: (p) => p.startsWith("/admin/money/"),
+      },
+    ],
+  },
+  {
+    group: "Mind",
+    items: [
+      {
+        href: "/admin/mind/",
+        label: "Check-in & tools",
+        icon: HeartPulse,
+        match: (p) => p.startsWith("/admin/mind/") && !p.startsWith("/admin/mind/worry/") && !p.startsWith("/admin/mind/ground/"),
+      },
+      {
+        href: "/admin/mind/worry/",
+        label: "Worry time",
+        icon: Hourglass,
+        match: (p) => p.startsWith("/admin/mind/worry/"),
+      },
+      {
+        href: "/admin/mind/ground/",
+        label: "Ground me",
+        icon: Wind,
+        match: (p) => p.startsWith("/admin/mind/ground/"),
       },
     ],
   },

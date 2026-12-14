@@ -8,6 +8,7 @@ import type { FocusSession } from "./focus";
 import type { Habit, HabitLog } from "./habits";
 import type { Review, StudySession, Subject, Topic } from "./learning";
 import type { Highlight, Source } from "./library";
+import type { Checkin, MindEntry, SupportContact, Worry } from "./mind";
 import type { Account, Budget, Category, Txn } from "./money";
 import { every as everyPage, type Pageable } from "./paging";
 import type { PushDevice, Reminder } from "./reminders";
@@ -48,7 +49,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice };
+type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -86,7 +87,7 @@ export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
 }
 
 /** Every row of a table that has no archive state (events, skips). */
-export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions">(name: N): Promise<Tables[N][]> {
+export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts">(name: N): Promise<Tables[N][]> {
   const db = await os();
   return every(() => db.from(name).select("*", { count: "exact" }).order("id"));
 }
@@ -184,4 +185,11 @@ export async function saveDevice(row: Pick<PushDevice, "endpoint" | "p256dh" | "
   const { data, error } = await (await os()).from("push_subscriptions").upsert(row as never, { onConflict: "endpoint" }).select("*");
   raise(error);
   return data![0] as PushDevice;
+}
+
+/** Saves the day's check-in: one per day, so a second save that day updates it. */
+export async function saveCheckin(row: Pick<Checkin, "day" | "mood" | "energy" | "feelings" | "note">): Promise<Checkin> {
+  const { data, error } = await (await os()).from("checkins").upsert(row as never, { onConflict: "day" }).select("*");
+  raise(error);
+  return data![0] as Checkin;
 }

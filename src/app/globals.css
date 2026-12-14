@@ -551,6 +551,12 @@ html[data-resolving] .resolving-hide { display: none; }
    ══════════════════════════════════════════════════════════════════════════ */
 .admin-app {
   --a-bg: oklch(0.985 0.002 260);
+  /* Mood, a diverging scale: warm for low, grey for okay, cool for good. */
+  --a-mood-1: oklch(0.62 0.16 42);
+  --a-mood-2: oklch(0.82 0.08 55);
+  --a-mood-3: oklch(0.78 0.006 260);
+  --a-mood-4: oklch(0.82 0.07 185);
+  --a-mood-5: oklch(0.58 0.1 190);
   --a-panel: oklch(1 0 0);
   --a-sunken: oklch(0.965 0.003 260);
   --a-hover: oklch(0.95 0.004 260);
@@ -581,6 +587,11 @@ html[data-resolving] .resolving-hide { display: none; }
   -webkit-font-smoothing: antialiased;
 }
 .admin-app[data-mode="dark"] {
+  --a-mood-1: oklch(0.72 0.15 45);
+  --a-mood-2: oklch(0.47 0.08 50);
+  --a-mood-3: oklch(0.44 0.006 260);
+  --a-mood-4: oklch(0.47 0.06 185);
+  --a-mood-5: oklch(0.74 0.1 185);
   --a-bg: oklch(0.155 0.004 260);
   --a-panel: oklch(0.185 0.005 260);
   --a-sunken: oklch(0.135 0.004 260);
@@ -613,6 +624,11 @@ html[data-resolving] .resolving-hide { display: none; }
 
 @theme inline {
   --color-a-bg: var(--a-bg);
+  --color-a-mood-1: var(--a-mood-1);
+  --color-a-mood-2: var(--a-mood-2);
+  --color-a-mood-3: var(--a-mood-3);
+  --color-a-mood-4: var(--a-mood-4);
+  --color-a-mood-5: var(--a-mood-5);
   --color-a-panel: var(--a-panel);
   --color-a-sunken: var(--a-sunken);
   --color-a-hover: var(--a-hover);
@@ -643,4 +659,16 @@ html:has(.admin-app) .scroll-progress { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .a-pop { animation: a-in 160ms var(--ease); }
   .a-fade { animation: a-fade 120ms ease-out; }
+}
+
+/* Mind · Let it pass: the thought drifts off on a leaf, like a stream carrying it away. */
+@keyframes a-drift {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  60% { opacity: 0.8; }
+  100% { transform: translate(min(55vw, 560px), -16px) rotate(6deg); opacity: 0; }
+}
+@keyframes a-fade-out { to { opacity: 0; } }
+.admin-app .a-drift { animation: a-fade-out 4s ease-in forwards; }
+@media (prefers-reduced-motion: no-preference) {
+  .admin-app .a-drift { animation: a-drift 9s cubic-bezier(0.4, 0, 0.6, 1) forwards; }
 }

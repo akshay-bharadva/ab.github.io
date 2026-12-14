@@ -28,6 +28,10 @@ export const EXPORT_TABLES: ExportTable[] = [
   { schema: "os", name: "reviews", label: "Reviews", group: "Learning", key: "id" },
   { schema: "os", name: "study_sessions", label: "Study sessions", group: "Learning", key: "id" },
   { schema: "os", name: "reminders", label: "Reminders", group: "Reminders", key: "id" },
+  { schema: "os", name: "checkins", label: "Check-ins", group: "Mind", key: "id" },
+  { schema: "os", name: "mind_entries", label: "Mind tool entries", group: "Mind", key: "id" },
+  { schema: "os", name: "worries", label: "Worries", group: "Mind", key: "id" },
+  { schema: "os", name: "support_contacts", label: "Support contacts", group: "Mind", key: "id" },
 ];
 
 /** "os.tasks", "public.posts": unique, and what the JSON file is keyed by. */

@@ -8,7 +8,7 @@ export async function navSuite(ctx) {
 
   await b.goto(`${ctx.base}/admin/`, 300);
   await b.waitFor(`!!${group("Grow")}`, 10000);
-  ctx.check("nav: modules are grouped", (await b.eval(`[...document.querySelectorAll('nav[aria-label=Admin] button[aria-expanded]')].map(x => x.textContent.trim()).join(',')`)) === "Site,Plan,Life,Grow,Settings");
+  ctx.check("nav: modules are grouped", (await b.eval(`[...document.querySelectorAll('nav[aria-label=Admin] button[aria-expanded]')].map(x => x.textContent.trim()).join(',')`)) === "Site,Plan,Life,Mind,Grow,Settings");
   await b.eval(`${group("Grow")}.click()`);
   ctx.check("nav: a group collapses", !(await isOpen("Grow")) && !(await linkVisible("/admin/library/")));
   await b.goto(`${ctx.base}/admin/tasks/`, 300);
