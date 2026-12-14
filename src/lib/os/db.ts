@@ -4,6 +4,7 @@
 import { adminClient } from "@/lib/admin/client";
 import { ConflictError } from "@/lib/admin/content";
 import type { CalEvent, Calendar, EventException } from "./calendar";
+import type { DriveFile, Folder } from "./drive";
 import type { FocusSession } from "./focus";
 import type { Habit, HabitLog } from "./habits";
 import type { Review, StudySession, Subject, Topic } from "./learning";
@@ -50,7 +51,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity };
+type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -88,7 +89,7 @@ export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
 }
 
 /** Every row of a table that has no archive state (events, skips). */
-export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts" | "self_talk" | "good_things" | "treat_logs">(name: N): Promise<Tables[N][]> {
+export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts" | "self_talk" | "good_things" | "treat_logs" | "files" | "folders">(name: N): Promise<Tables[N][]> {
   const db = await os();
   return every(() => db.from(name).select("*", { count: "exact" }).order("id"));
 }

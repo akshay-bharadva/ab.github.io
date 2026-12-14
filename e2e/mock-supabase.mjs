@@ -5,6 +5,7 @@
 //   POST /__control/touch    {slug,title}                  → edit a post (new updated_at)
 //   POST /__control/down     / /__control/up               → simulate an outage
 //   POST /__control/owner    {configured:boolean}          → toggle the app.owner row
+//   GET  /__control/storage                                → objects in the os-files bucket
 // Auth (GoTrue) for the admin flow: two accounts, unsigned JWTs carrying
 // `aal`, TOTP enrolment, and a fixed valid code (VALID_TOTP).
 import http from "node:http";
@@ -108,6 +109,8 @@ const db = {
   "os.treat_logs": [],
   "os.life_values": [],
   "os.identities": [],
+  "os.folders": [],
+  "os.files": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -137,6 +140,8 @@ const OS_DEFAULTS = {
   "os.treat_logs": () => ({ treat_id: null, day: new Date().toISOString().slice(0, 10), note: "" }),
   "os.life_values": () => ({ why: "", sort_order: 0, archived_at: null }),
   "os.identities": () => ({ value_id: null, habit_id: null, sort_order: 0, archived_at: null }),
+  "os.folders": () => ({ parent_id: null }),
+  "os.files": () => ({ folder_id: null, mime: "application/octet-stream", size: 0, width: null, height: null, status: "uploading", note: "" }),
   "os.push_subscriptions": () => ({ label: "", last_sent_at: null, failures: 0 }),
   "os.study_sessions": () => ({ studied_on: new Date().toISOString().slice(0, 10), note: "" }),
   "os.focus_sessions": () => ({ task_id: null, kind: "pomodoro", started_at: new Date().toISOString(), ended_at: null, note: "" }),
@@ -145,7 +150,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -239,6 +244,11 @@ function checkRow(table, row, existingId) {
   if (table === "os.treats" && (!row.name || !(row.cost >= 0 && row.cost <= 2) || !(row.energy >= 1 && row.energy <= 3) || !(row.minutes >= 1 && row.minutes <= 1440))) return { code: "23514", message: "violates check constraint" };
   if ((table === "os.treat_logs" || table === "os.life_values") && !row.name) return { code: "23514", message: "violates check constraint" };
   if (table === "os.identities" && !row.statement) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.files" && (!row.name || /[/\\]/.test(row.name) || !(row.size >= 0 && row.size <= 52428800) || !["uploading", "ready"].includes(row.status))) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.folders") {
+    if (!row.name || /[/\\]/.test(row.name)) return { code: "23514", message: "violates check constraint" };
+    if (db["os.folders"].some((x) => x.name === row.name && (x.parent_id ?? null) === (row.parent_id ?? null) && x.id !== existingId)) return { code: "23505", message: "duplicate key value violates unique constraint folders_unique_name" };
+  }
   if (table === "os.reminders") {
     const ok = row.title && row.title.length <= 80 && /^([01]\d|2[0-3]):[0-5]\d$/.test(row.time) && /^\/admin\/[A-Za-z0-9/_#?=&.-]*$/.test(row.url) && !row.url.includes("//") && (row.once_at || row.days.length > 0) && row.days.every((d) => d >= 1 && d <= 7);
     if (!ok) return { code: "23514", message: "violates check constraint" };
@@ -344,6 +354,9 @@ async function table(req, res, name, query) {
     return send(res, 200, project(hit, query));
   }
   if (req.method === "DELETE") {
+    // os.folders: on delete restrict, as in the migration.
+    if (name === "os.folders" && hit.some((h) => db["os.files"].some((f) => f.folder_id === h.id) || db["os.folders"].some((f) => f.parent_id === h.id)))
+      return send(res, 409, { code: "23503", message: "update or delete on table \"folders\" violates foreign key constraint" });
     db[name] = rows.filter((r) => !hit.includes(r));
     // on delete cascade
     const gone = (child, fk) => (db[child] = db[child].filter((x) => !hit.some((h) => h.id === x[fk])));
@@ -397,16 +410,73 @@ async function submitMessage(req, res) {
   return send(res, 200, true);
 }
 
+// ── Storage: the os-files bucket (private: owner with MFA only, 50 MB a file) ──
+const objects = new Map(); // name → { bytes: Buffer, type }
+const signed = new Map(); // token → name
+const OBJECT_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+async function readRaw(req) {
+  const parts = [];
+  for await (const c of req) parts.push(c);
+  return Buffer.concat(parts);
+}
+const sign = (name) => {
+  const token = randomUUID();
+  signed.set(token, name);
+  return `/object/sign/os-files/${name}?token=${token}`;
+};
+async function storage(req, res, url) {
+  const route = url.pathname.slice("/storage/v1".length);
+  // Signed links work without a session, like Supabase's.
+  const dl = /^\/object\/sign\/os-files\/([^/]+)$/.exec(route);
+  if (req.method === "GET" && dl) {
+    const name = signed.get(url.searchParams.get("token") ?? "");
+    const obj = name === dl[1] ? objects.get(name) : undefined;
+    if (!obj) return send(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+    const download = url.searchParams.get("download");
+    res.writeHead(200, {
+      "Content-Type": obj.type,
+      "Content-Length": obj.bytes.length,
+      "Access-Control-Allow-Origin": "*",
+      ...(download !== null ? { "Content-Disposition": `attachment; filename="${encodeURIComponent(download || name)}"` } : {}),
+    });
+    return res.end(obj.bytes);
+  }
+  if (!isOwnerReq(req)) return send(res, 400, { statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" });
+  if (req.method === "POST" && dl) {
+    if (!objects.has(dl[1])) return send(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+    return send(res, 200, { signedURL: sign(dl[1]) });
+  }
+  if (req.method === "POST" && route === "/object/sign/os-files") {
+    const body = await readBody(req);
+    return send(res, 200, (body.paths ?? []).map((p) => (objects.has(p) ? { path: p, signedURL: sign(p), error: null } : { path: p, signedURL: null, error: "Either the object does not exist or you do not have access to it" })));
+  }
+  const up = /^\/object\/os-files\/([^/]+)$/.exec(route);
+  if (req.method === "POST" && up) {
+    if (!OBJECT_NAME.test(up[1])) return send(res, 400, { statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" });
+    const bytes = await readRaw(req);
+    if (bytes.length > 52428800) return send(res, 413, { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" });
+    if (objects.has(up[1]) && req.headers["x-upsert"] !== "true") return send(res, 400, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
+    objects.set(up[1], { bytes, type: req.headers["content-type"] ?? "application/octet-stream" });
+    return send(res, 200, { Id: randomUUID(), Key: `os-files/${up[1]}` });
+  }
+  if (req.method === "DELETE" && route === "/object/os-files") {
+    const body = await readBody(req);
+    const gone = (body.prefixes ?? []).filter((p) => objects.delete(p));
+    return send(res, 200, gone.map((name) => ({ name, bucket_id: "os-files" })));
+  }
+  return send(res, 404, { statusCode: "404", error: "not_found", message: `mock storage: no route for ${req.method} ${route}` });
+}
+
 let currentReq;
 function send(res, status, body, extra = {}) {
   res.writeHead(status, {
     ...extra,
-    "Access-Control-Expose-Headers": "Content-Range",
+    "Access-Control-Expose-Headers": "Content-Range, Content-Disposition",
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
     // "*" does not cover Authorization, so echo what the browser asks for.
     "Access-Control-Allow-Headers": currentReq?.headers["access-control-request-headers"] ?? "*",
-    "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
   });
   res.end(status === 204 ? undefined : JSON.stringify(body));
 }
@@ -422,9 +492,12 @@ http
     currentReq = req;
     const url = new URL(req.url, `http://localhost:${port}`);
     if (req.method === "OPTIONS") return send(res, 204, {});
+    if (url.pathname.startsWith("/storage/v1/")) return storage(req, res, url);
 
     if (url.pathname.startsWith("/__control/")) {
       const action = url.pathname.slice("/__control/".length);
+      // What's in the bucket, for checks: name, size, stored type.
+      if (action === "storage") return send(res, 200, [...objects].map(([name, o]) => ({ name, size: o.bytes.length, type: o.type })));
       const body = await readBody(req);
       if (action === "down") down = true;
       else if (action === "up") down = false;

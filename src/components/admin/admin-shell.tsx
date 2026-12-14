@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Download, ExternalLink, FileText, Flame, Gift, HeartPulse, Hourglass, Inbox, LayoutDashboard, Library, LogOut, Menu, MessageCircleHeart, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, Wind, X } from "lucide-react";
+import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Inbox, LayoutDashboard, Library, LogOut, Menu, MessageCircleHeart, Monitor, Moon, NotebookPen, PanelsTopLeft, Plus, Search, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -113,6 +113,12 @@ const NAV: { group: string; items: NavItem[] }[] = [
         label: "Money",
         icon: Wallet,
         match: (p) => p.startsWith("/admin/money/"),
+      },
+      {
+        href: "/admin/drive/",
+        label: "Drive",
+        icon: HardDrive,
+        match: (p) => p.startsWith("/admin/drive/"),
       },
     ],
   },
