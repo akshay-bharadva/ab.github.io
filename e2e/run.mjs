@@ -20,6 +20,7 @@ import { librarySuite } from "./library.mjs";
 import { driveSuite } from "./drive.mjs";
 import { memoriesSuite } from "./memories.mjs";
 import { peopleSuite } from "./people.mjs";
+import { urgesSuite } from "./urges.mjs";
 import { exportSuite } from "./export.mjs";
 import { navSuite } from "./nav.mjs";
 import { pwaSuite } from "./pwa.mjs";
@@ -139,6 +140,7 @@ try {
     await driveSuite(ctx);
     await memoriesSuite(ctx);
     await peopleSuite(ctx);
+    await urgesSuite(ctx);
     await navSuite(ctx);
     await pwaSuite(ctx);
     await backupStatusSuite(ctx);
@@ -149,7 +151,7 @@ try {
     const b = ctx.browser;
     for (const mode of ["light", "dark"]) {
       await b.eval(`localStorage.setItem('admin-mode', '${mode}')`);
-      for (const [name, url] of [["overview", "/admin/"], ["posts", "/admin/posts/"], ["editor", "/admin/posts/edit/"], ["messages", "/admin/messages/"], ["security", "/admin/security/"], ["pages", "/admin/pages/about/"], ["tasks", "/admin/tasks/"], ["notes", "/admin/notes/"], ["habits", "/admin/habits/"], ["calendar", "/admin/calendar/"], ["money", "/admin/money/#transactions"], ["budget", "/admin/money/#budget"], ["focus", "/admin/focus/"], ["library", "/admin/library/"], ["learning", "/admin/learning/"], ["review", "/admin/review/"], ["export", "/admin/export/"], ["reminders", "/admin/reminders/"], ["mind", "/admin/mind/"], ["mind-pass", "/admin/mind/pass/"], ["mind-worry", "/admin/mind/worry/"], ["mind-untangle", "/admin/mind/untangle/"], ["mind-ground", "/admin/mind/ground/"], ["mind-folp", "/admin/mind/folp/"], ["mind-fomo", "/admin/mind/fomo/"], ["mind-kind", "/admin/mind/kind/"], ["mind-good", "/admin/mind/good/"], ["mind-treats", "/admin/mind/treats/"], ["mind-values", "/admin/mind/values/"], ["drive", "/admin/drive/"], ["mind-memories", "/admin/mind/memories/"], ["mind-letters", "/admin/mind/letters/"], ["people", "/admin/people/"], ["mind-boundaries", "/admin/mind/boundaries/"]]) {
+      for (const [name, url] of [["overview", "/admin/"], ["posts", "/admin/posts/"], ["editor", "/admin/posts/edit/"], ["messages", "/admin/messages/"], ["security", "/admin/security/"], ["pages", "/admin/pages/about/"], ["tasks", "/admin/tasks/"], ["notes", "/admin/notes/"], ["habits", "/admin/habits/"], ["calendar", "/admin/calendar/"], ["money", "/admin/money/#transactions"], ["budget", "/admin/money/#budget"], ["focus", "/admin/focus/"], ["library", "/admin/library/"], ["learning", "/admin/learning/"], ["review", "/admin/review/"], ["export", "/admin/export/"], ["reminders", "/admin/reminders/"], ["mind", "/admin/mind/"], ["mind-pass", "/admin/mind/pass/"], ["mind-worry", "/admin/mind/worry/"], ["mind-untangle", "/admin/mind/untangle/"], ["mind-ground", "/admin/mind/ground/"], ["mind-folp", "/admin/mind/folp/"], ["mind-fomo", "/admin/mind/fomo/"], ["mind-kind", "/admin/mind/kind/"], ["mind-good", "/admin/mind/good/"], ["mind-treats", "/admin/mind/treats/"], ["mind-values", "/admin/mind/values/"], ["drive", "/admin/drive/"], ["mind-memories", "/admin/mind/memories/"], ["mind-letters", "/admin/mind/letters/"], ["people", "/admin/people/"], ["mind-boundaries", "/admin/mind/boundaries/"], ["mind-urges", "/admin/mind/urges/"]]) {
         await b.goto(`${ctx.base}${url}`, 200);
         await b.waitFor(`!!document.querySelector('main h1, main textarea') && !document.querySelector('.animate-pulse')`, 8000).catch(() => {});
         await new Promise((r) => setTimeout(r, 400));

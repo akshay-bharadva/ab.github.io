@@ -118,6 +118,9 @@ const db = {
   "os.interactions": [],
   "os.boundaries": [],
   "os.boundary_logs": [],
+  "os.urges": [],
+  "os.urge_plans": [],
+  "os.urge_logs": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -150,6 +153,9 @@ const OS_DEFAULTS = {
   "os.folders": () => ({ parent_id: null }),
   "os.memories": () => ({ day: new Date().toISOString().slice(0, 10), body: "", photo_ids: [] }),
   "os.future_letters": () => ({ written_on: new Date().toISOString().slice(0, 10), opened_at: null }),
+  "os.urges": () => ({ goal: "quit", started_on: new Date().toISOString().slice(0, 10), reasons: "", plan: "", sort_order: 0, archived_at: null }),
+  "os.urge_plans": () => ({ sort_order: 0 }),
+  "os.urge_logs": () => ({ at: new Date().toISOString(), after: null, acted: false, trigger: "", place: "", feeling: "", helped: "", surfed_seconds: null, plan_id: null, note: "" }),
   "os.people": () => ({ relation: "", contact: "", birth_month: null, birth_day: null, birth_year: null, reach_every_days: null, notes: "", archived_at: null }),
   "os.interactions": () => ({ day: new Date().toISOString().slice(0, 10), kind: "met", feeling: null, initiated: null, note: "" }),
   "os.boundaries": () => ({ why: "", script: "", sort_order: 0, archived_at: null }),
@@ -164,7 +170,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -259,6 +265,9 @@ function checkRow(table, row, existingId) {
   if (table === "os.treats" && (!row.name || !(row.cost >= 0 && row.cost <= 2) || !(row.energy >= 1 && row.energy <= 3) || !(row.minutes >= 1 && row.minutes <= 1440))) return { code: "23514", message: "violates check constraint" };
   if ((table === "os.treat_logs" || table === "os.life_values") && !row.name) return { code: "23514", message: "violates check constraint" };
   if (table === "os.identities" && !row.statement) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.urges" && (!row.name || row.name.length > 80 || !["quit", "cut_down"].includes(row.goal))) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.urge_plans" && (!row.if_text || !row.then_text)) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.urge_logs" && (!(row.before >= 0 && row.before <= 10) || (row.after != null && !(row.after >= 0 && row.after <= 10)))) return { code: "23514", message: "violates check constraint" };
   if (table === "os.people") {
     const max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     if (!row.name || row.name.length > 120 || /^\s*(javascript|data|vbscript):/i.test(row.contact ?? "")) return { code: "23514", message: "violates check constraint" };
@@ -393,6 +402,11 @@ async function table(req, res, name, query) {
     // on delete cascade
     const gone = (child, fk) => (db[child] = db[child].filter((x) => !hit.some((h) => h.id === x[fk])));
     if (name === "os.habits") gone("os.habit_logs", "habit_id");
+    if (name === "os.urges") {
+      gone("os.urge_plans", "urge_id");
+      gone("os.urge_logs", "urge_id");
+    }
+    if (name === "os.urge_plans") for (const x of db["os.urge_logs"]) if (hit.some((h) => h.id === x.plan_id)) x.plan_id = null;
     if (name === "os.people") {
       gone("os.interactions", "person_id");
       for (const x of db["os.boundary_logs"]) if (hit.some((h) => h.id === x.person_id)) x.person_id = null;

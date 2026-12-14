@@ -218,3 +218,13 @@ export function Shift({ before, after }: { before: number | null; after: number 
     </span>
   );
 }
+
+/** Whether the person asked for less motion (pacers fade instead of growing). For useSyncExternalStore. */
+export const reducedMotion = {
+  subscribe(cb: () => void) {
+    const m = matchMedia("(prefers-reduced-motion: reduce)");
+    m.addEventListener("change", cb);
+    return () => m.removeEventListener("change", cb);
+  },
+  get: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+};

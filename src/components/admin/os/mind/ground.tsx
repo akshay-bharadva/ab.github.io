@@ -6,7 +6,7 @@ import { insertRow, OsSetupError } from "@/lib/os/db";
 import { PATTERNS, PHASE_LABEL, phaseAt, SENSES, type MindEntry } from "@/lib/os/mind";
 import { Button, Card, cx, Select } from "../../admin-ui";
 import { OsProblem } from "../shared";
-import { MindPage, useRows } from "./shared";
+import { MindPage, reducedMotion, useRows } from "./shared";
 
 export function GroundScreen() {
   return (
@@ -15,15 +15,6 @@ export function GroundScreen() {
     </MindPage>
   );
 }
-
-const reducedMotion = {
-  subscribe(cb: () => void) {
-    const m = matchMedia("(prefers-reduced-motion: reduce)");
-    m.addEventListener("change", cb);
-    return () => m.removeEventListener("change", cb);
-  },
-  get: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
-};
 
 function Ground() {
   const [entries, setEntries, loadError] = useRows("mind_entries", true);

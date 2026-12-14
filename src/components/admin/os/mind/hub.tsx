@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Check, Compass, Gift, Hourglass, Images, Leaf, Mail, MessageCircleHeart, Puzzle, Shield, Sparkles, Sun, Users, Wind, X } from "lucide-react";
+import { Bell, Check, Compass, Gift, Hourglass, Images, Leaf, Mail, MessageCircleHeart, Puzzle, Shield, Sparkles, Sun, Users, Waves, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { insertRow, listLetters, OsSetupError, saveCheckin } from "@/lib/os/db";
@@ -21,6 +21,7 @@ const TOOLS = [
   { href: "/admin/mind/ground/", icon: Wind, title: "Ground me", text: "Slow breathing and the 5-4-3-2-1 senses, for when it’s a lot." },
   { href: "/admin/mind/folp/", icon: Users, title: "Fear of losing someone", text: "When you worry someone is drifting away: check the facts, choose one kind step." },
   { href: "/admin/mind/fomo/", icon: Sparkles, title: "FOMO check", text: "Missing out? Remember what you’re choosing instead, and why." },
+  { href: "/admin/mind/urges/", icon: Waves, title: "Ride out an urge", text: "Scrolling, spending, a substance: notice the urge and let it rise and fall without acting." },
 ];
 
 const GROW = [
