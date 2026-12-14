@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, CalendarDays, Check, CheckCircle2, Flame, ListTodo, Timer } from "lucide-react";
+import { Brain, CalendarDays, Check, CheckCircle2, Flame, ListTodo, ShieldAlert, ShoppingCart, Timer } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { hhmm } from "@/lib/os/calendar";
@@ -16,7 +16,7 @@ import { COLOR_CLASS, OsProblem } from "./shared";
 const optional = <T,>(p: Promise<T>): Promise<T | undefined> => p.catch((e) => (e instanceof OsSetupError ? undefined : Promise.reject(e)));
 
 async function load(today: string): Promise<TodayInput> {
-  const [tasks, events, exceptions, habits, logs, topics, focus] = await Promise.all([
+  const [tasks, events, exceptions, habits, logs, topics, focus, items] = await Promise.all([
     optional(listAll("tasks")),
     optional(listRows("events")),
     optional(listRows("event_exceptions")),
@@ -24,6 +24,7 @@ async function load(today: string): Promise<TodayInput> {
     optional(listHabitLogs(addDaysIso(today, -7))),
     optional(listAll("topics")),
     optional(listRows("focus_sessions")),
+    optional(listAll("items")),
   ]);
   return {
     tasks,
@@ -31,6 +32,7 @@ async function load(today: string): Promise<TodayInput> {
     habits: habits && logs ? { habits, logs } : undefined,
     topics,
     focus,
+    items,
   };
 }
 
@@ -159,7 +161,7 @@ export function TodayPanel() {
             </Section>
           )}
 
-          {(plan.reviews !== undefined || plan.focusMin !== undefined) && (
+          {(plan.reviews !== undefined || plan.focusMin !== undefined || plan.home?.warranties || plan.home?.low) && (
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
               {plan.reviews !== undefined && (
                 <Link href="/admin/learning/" className="flex items-center gap-1.5 hover:text-a-accent" data-testid="today-reviews">
@@ -171,6 +173,18 @@ export function TodayPanel() {
                 <Link href="/admin/focus/" className="flex items-center gap-1.5 hover:text-a-accent" data-testid="today-focus">
                   <Timer className="size-3.5 text-a-muted" />
                   {plan.focusMin ? `${duration(plan.focusMin)} focused` : "No focus time yet"}
+                </Link>
+              )}
+              {!!plan.home?.warranties && (
+                <Link href="/admin/inventory/#soon" className="flex items-center gap-1.5 hover:text-a-accent" data-testid="today-warranties">
+                  <ShieldAlert className="size-3.5 text-a-muted" />
+                  {plan.home.warranties === 1 ? "A warranty ends soon" : `${plan.home.warranties} warranties end soon`}
+                </Link>
+              )}
+              {!!plan.home?.low && (
+                <Link href="/admin/inventory/#shopping" className="flex items-center gap-1.5 hover:text-a-accent" data-testid="today-low">
+                  <ShoppingCart className="size-3.5 text-a-muted" />
+                  {plan.home.low} low on stock
                 </Link>
               )}
             </div>

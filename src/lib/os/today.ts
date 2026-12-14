@@ -6,6 +6,7 @@ import type { Task } from "./db";
 import { lastSevenDays, type FocusSession } from "./focus";
 import { daysOf, dueToday, isDone, type Habit, type HabitLog } from "./habits";
 import { dueQueue, type Topic } from "./learning";
+import { shoppingList, warranties, type Item } from "./inventory";
 import { compareTasks, isOpen } from "./tasks";
 
 export type TodayInput = {
@@ -14,6 +15,7 @@ export type TodayInput = {
   habits?: { habits: Habit[]; logs: HabitLog[] };
   topics?: Topic[];
   focus?: FocusSession[];
+  items?: Item[];
 };
 
 export type TodayPlan = {
@@ -22,6 +24,8 @@ export type TodayPlan = {
   habits?: { left: Habit[]; done: number; total: number };
   reviews?: number;
   focusMin?: number;
+  /** Inventory: warranties ending within two weeks (or just ended), and items low on stock. */
+  home?: { warranties: number; low: number };
   /** Nothing left anywhere. */
   clear: boolean;
 };
@@ -47,6 +51,7 @@ export function todayPlan(input: TodayInput, today: string, now = Date.now(), ma
     plan.reviews = dueQueue(input.topics, today).length;
     if (plan.reviews) plan.clear = false;
   }
+  if (input.items) plan.home = { warranties: warranties(input.items, today, 14).filter((w) => w.days >= -7).length, low: shoppingList(input.items).length };
   if (input.focus) plan.focusMin = lastSevenDays(input.focus, today, now).at(-1)?.minutes ?? 0;
   return plan;
 }

@@ -6,6 +6,8 @@
 //   POST /__control/down     / /__control/up               → simulate an outage
 //   POST /__control/owner    {configured:boolean}          → toggle the app.owner row
 //   GET  /__control/storage                                → objects in the os-files bucket
+//   GET  /__fixtures/feed.xml, /__fixtures/blog/            → a feed, and a page that links to an Atom feed
+//   POST /__control/feed     {items:number}                 → how many items feed.xml has (default 3)
 // Auth (GoTrue) for the admin flow: two accounts, unsigned JWTs carrying
 // `aal`, TOTP enrolment, and a fixed valid code (VALID_TOTP).
 import http from "node:http";
@@ -123,6 +125,11 @@ const db = {
   "os.urge_logs": [],
   "os.boards": [],
   "os.mindmaps": [],
+  "os.feeds": [],
+  "os.feed_items": [],
+  "os.try_list": [],
+  "os.places": [],
+  "os.items": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -157,6 +164,11 @@ const OS_DEFAULTS = {
   "os.future_letters": () => ({ written_on: new Date().toISOString().slice(0, 10), opened_at: null }),
   "os.boards": () => ({ title: "Untitled board", scene: { elements: [], appState: {} }, files: {}, archived_at: null }),
   "os.mindmaps": () => ({ title: "Untitled map", nodes: [], archived_at: null }),
+  "os.places": () => ({ parent_id: null, sort_order: 0 }),
+  "os.feeds": () => ({ title: "", site_url: null, folder: "", etag: null, last_modified: null, last_fetched_at: null, last_ok_at: null, error: "" }),
+  "os.feed_items": () => ({ url: null, title: "", author: "", summary: "", published_at: null, read_at: null, saved_at: null, source_id: null }),
+  "os.try_list": () => ({ kind: "other", where_text: "", url: null, notes: "", status: "want", done_on: null, memory_id: null }),
+  "os.items": () => ({ place_id: null, category: "", quantity: 1, unit: "", min_quantity: null, photo_id: null, receipt_id: null, price: null, currency: null, bought_on: null, warranty_until: null, lent_to: null, lent_on: null, buy_task_id: null, notes: "", archived_at: null }),
   "os.urges": () => ({ goal: "quit", started_on: new Date().toISOString().slice(0, 10), reasons: "", plan: "", sort_order: 0, archived_at: null }),
   "os.urge_plans": () => ({ sort_order: 0 }),
   "os.urge_logs": () => ({ at: new Date().toISOString(), after: null, acted: false, trigger: "", place: "", feeling: "", helped: "", surfed_seconds: null, plan_id: null, note: "" }),
@@ -174,7 +186,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.boards": () => false, "os.mindmaps": () => false, "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.feeds": () => false, "os.feed_items": () => false, "os.try_list": () => false, "os.places": () => false, "os.items": () => false, "os.boards": () => false, "os.mindmaps": () => false, "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -270,6 +282,10 @@ function checkRow(table, row, existingId) {
   if ((table === "os.treat_logs" || table === "os.life_values") && !row.name) return { code: "23514", message: "violates check constraint" };
   if (table === "os.identities" && !row.statement) return { code: "23514", message: "violates check constraint" };
   if (table === "os.boards" && (!row.title || typeof row.scene !== "object" || Array.isArray(row.scene) || !Array.isArray(row.scene?.elements) || JSON.stringify(row.scene).length > 5000000)) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.feeds" && (!/^https?:\/\/\S+$/.test(row.url ?? "") || db["os.feeds"].some((f) => f.url === row.url && f.id !== row.id))) return { code: row.url && /^https?:/.test(row.url) ? "23505" : "23514", message: "violates constraint" };
+  if (table === "os.try_list" && (!row.title || !["place", "food", "experience", "hobby", "other"].includes(row.kind) || (row.status === "done") !== !!row.done_on || (row.url && !/^https?:\/\/\S+$/.test(row.url)))) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.items" && (!row.name || Number(row.quantity) < 0 || (row.currency != null && !/^[A-Z]{3}$/.test(row.currency)) || (row.warranty_until && row.bought_on && row.warranty_until < row.bought_on))) return { code: "23514", message: "violates check constraint" };
+  if (table === "os.places" && (!row.name || row.parent_id === row.id)) return { code: "23514", message: "violates check constraint" };
   if (table === "os.mindmaps" && (!row.title || !Array.isArray(row.nodes) || row.nodes.length > 2000)) return { code: "23514", message: "violates check constraint" };
   if (table === "os.urges" && (!row.name || row.name.length > 80 || !["quit", "cut_down"].includes(row.goal))) return { code: "23514", message: "violates check constraint" };
   if (table === "os.urge_plans" && (!row.if_text || !row.then_text)) return { code: "23514", message: "violates check constraint" };
@@ -327,6 +343,42 @@ function checkRow(table, row, existingId) {
   if (row.status === "published" && !row.published_at) return { code: "23514", message: "published rows need published_at" };
   return null;
 }
+// ── Discover's fetcher: the secret key reaches these three functions only ──
+const SECRET = "sb_secret_e2e";
+let fixtureItems = 3;
+const fixtureFeed = () => `<?xml version="1.0"?><rss version="2.0"><channel><title>Slow Notes</title><link>http://localhost:${port}/</link>${Array.from(
+  { length: fixtureItems },
+  (_, i) => `<item><title>Note ${i + 1}</title><link>http://localhost:${port}/notes/${i + 1}</link><guid>note-${i + 1}</guid><pubDate>${new Date(Date.UTC(2026, 11, 1 + i, 9)).toUTCString()}</pubDate><description>&lt;p&gt;Thoughts &amp;amp; things, part ${i + 1}.&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;</description></item>`,
+).join("")}</channel></rss>`;
+const fixtureAtom = () => `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title><link href="http://localhost:${port}/__fixtures/blog/"/><entry><title>Hello from Atom</title><link href="http://localhost:${port}/__fixtures/blog/hello"/><id>hello</id><updated>2026-12-12T10:00:00Z</updated></entry></feed>`;
+async function feedRpc(req, res, fn) {
+  if (req.headers.apikey !== SECRET) return send(res, 401, { code: "42501", message: "permission denied for function" });
+  const body = await readBody(req);
+  const now = new Date().toISOString();
+  if (fn === "feeds_to_fetch") return send(res, 200, db["os.feeds"].map((f) => ({ id: f.id, url: f.url, etag: f.etag, last_modified: f.last_modified })));
+  if (fn === "feed_result") {
+    const f = db["os.feeds"].find((x) => x.id === body.p_id);
+    if (!f) return send(res, 200, 0);
+    f.last_fetched_at = now;
+    if (body.p_error) {
+      f.error = body.p_error.slice(0, 500);
+      return send(res, 200, 0);
+    }
+    const meta = body.p_meta ?? {};
+    Object.assign(f, { last_ok_at: now, error: "", title: f.title || (meta.title ?? ""), site_url: meta.site_url || f.site_url, etag: meta.etag ?? null, last_modified: meta.last_modified ?? null, updated_at: now });
+    if (meta.url && !db["os.feeds"].some((o) => o.url === meta.url && o.id !== f.id)) f.url = meta.url;
+    let added = 0;
+    for (const i of body.p_items ?? []) {
+      if (!i.guid || db["os.feed_items"].some((x) => x.feed_id === f.id && x.guid === i.guid)) continue;
+      db["os.feed_items"].push({ id: randomUUID(), feed_id: f.id, guid: i.guid, url: /^https?:\/\/\S+$/.test(i.url ?? "") ? i.url : null, title: i.title ?? "", author: i.author ?? "", summary: i.summary ?? "", published_at: i.published_at ?? null, read_at: null, saved_at: null, source_id: null, created_at: now, updated_at: now });
+      added++;
+    }
+    return send(res, 200, added);
+  }
+  if (fn === "feeds_prune") return send(res, 200, 0);
+  return send(res, 404, { message: `mock: no function ${fn}` });
+}
+
 const count = (rows) => rows.reduce((acc, r) => ({ ...acc, [r.status]: (acc[r.status] ?? 0) + 1 }), {});
 const denied = (res) => send(res, 401, { code: "42501", message: "permission denied" });
 
@@ -417,6 +469,26 @@ async function table(req, res, name, query) {
       gone("os.interactions", "person_id");
       for (const x of db["os.boundary_logs"]) if (hit.some((h) => h.id === x.person_id)) x.person_id = null;
     }
+    // Inventory: a place takes the places inside it; items there, and links to deleted things, become null.
+    if (name === "os.places") {
+      const all = new Set(hit.map((h) => h.id));
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const p of db["os.places"])
+          if (p.parent_id && all.has(p.parent_id) && !all.has(p.id)) {
+            all.add(p.id);
+            grew = true;
+          }
+      }
+      db["os.places"] = db["os.places"].filter((p) => !all.has(p.id));
+      for (const x of db["os.items"]) if (all.has(x.place_id)) x.place_id = null;
+    }
+    if (name === "os.feeds") gone("os.feed_items", "feed_id");
+    if (name === "os.memories") for (const x of db["os.try_list"]) if (hit.some((h) => h.id === x.memory_id)) x.memory_id = null;
+    if (name === "os.sources") for (const x of db["os.feed_items"]) if (hit.some((h) => h.id === x.source_id)) x.source_id = null;
+    if (name === "os.people") for (const x of db["os.items"]) if (hit.some((h) => h.id === x.lent_to)) x.lent_to = null;
+    if (name === "os.tasks") for (const x of db["os.items"]) if (hit.some((h) => h.id === x.buy_task_id)) x.buy_task_id = null;
+    if (name === "os.files") for (const x of db["os.items"]) for (const k of ["photo_id", "receipt_id"]) if (hit.some((h) => h.id === x[k])) x[k] = null;
     if (name === "os.boundaries") for (const x of db["os.boundary_logs"]) if (hit.some((h) => h.id === x.boundary_id)) x.boundary_id = null;
     if (name === "os.memories") for (const x of db["os.looking_forward"]) if (hit.some((h) => h.id === x.memory_id)) x.memory_id = null;
     if (name === "os.calendars") {
@@ -561,6 +633,7 @@ http
       else if (action === "up") down = false;
       else if (action === "os-exposed") osExposed = body.exposed;
       else if (action === "backup") lastBackup = body.backup;
+      else if (action === "feed") fixtureItems = body.items ?? 3;
       else if (action === "publish") {
         db.posts = db.posts.filter((p) => p.slug !== body.slug);
         db.posts.push(post(body.slug, body.title, body.body_md));
@@ -671,6 +744,16 @@ http
       });
     }
     if (url.pathname === "/rest/v1/rpc/submit_message") return submitMessage(req, res);
+    if (url.pathname.startsWith("/rest/v1/rpc/feed")) return feedRpc(req, res, url.pathname.slice(13));
+    const fixture = {
+      "/__fixtures/feed.xml": ["application/rss+xml; charset=utf-8", fixtureFeed],
+      "/__fixtures/atom.xml": ["application/atom+xml", fixtureAtom],
+      "/__fixtures/blog/": ["text/html", () => `<!doctype html><html><head><title>Blog</title><link rel="alternate" type="application/atom+xml" href="/__fixtures/atom.xml"></head><body>Hi</body></html>`],
+    }[url.pathname];
+    if (fixture) {
+      res.writeHead(200, { "Content-Type": fixture[0] });
+      return res.end(fixture[1]());
+    }
     const m = /^\/rest\/v1\/([a-z_]+)$/.exec(url.pathname);
     if (m) {
       // supabase-js names the schema in a header; only exposed schemas answer.

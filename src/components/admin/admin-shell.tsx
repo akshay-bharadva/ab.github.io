@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Timer, Wallet, Waves, Wind, X } from "lucide-react";
+import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -121,6 +121,12 @@ const NAV: { group: string; items: NavItem[] }[] = [
         match: (p) => p.startsWith("/admin/people/"),
       },
       {
+        href: "/admin/inventory/",
+        label: "Inventory",
+        icon: Package,
+        match: (p) => p.startsWith("/admin/inventory/"),
+      },
+      {
         href: "/admin/drive/",
         label: "Drive",
         icon: HardDrive,
@@ -213,6 +219,12 @@ const NAV: { group: string; items: NavItem[] }[] = [
         label: "Library",
         icon: Library,
         match: (p) => p.startsWith("/admin/library/"),
+      },
+      {
+        href: "/admin/discover/",
+        label: "Discover",
+        icon: Telescope,
+        match: (p) => p.startsWith("/admin/discover/"),
       },
       {
         href: "/admin/whiteboard/",

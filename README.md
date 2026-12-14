@@ -97,6 +97,8 @@ The database, not the page, decides access: owner data needs the account in `app
 
 Keep-alive: `.github/workflows/keepalive.yml` writes a heartbeat row every 3 days so the free project isn't paused, and stops GitHub disabling the schedule after 60 quiet days.
 
+Feeds: `.github/workflows/feeds.yml` fetches the feeds you follow in Discover every 3 hours, using the same `SUPABASE_SECRET_KEY` secret. That key can only call the three feed functions in the database, nothing else.
+
 Auto-rebuild on publish (optional): see the header of `supabase/migrations/20261210000200_rebuild_on_publish.sql`.
 
 **Never** put the secret key in a `NEXT_PUBLIC_` variable. The build stops if you do.

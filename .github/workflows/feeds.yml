@@ -1,0 +1,62 @@
+name: Discover feeds
+
+# Fetches the feeds followed in Discover and stores new items. Browsers can't
+# fetch most feeds (no CORS), so this does it every 3 hours. The secret key
+# only reaches three database functions (feeds_to_fetch, feed_result,
+# feeds_prune), never the tables. Nothing is installed: Node runs the
+# TypeScript directly. Does nothing in static mode.
+# Design: docs/ARCHITECTURE.md §11 (Discover).
+
+on:
+  schedule:
+    - cron: "23 */3 * * *" # every 3 hours; an odd minute dodges the top-of-hour queue
+  workflow_dispatch:
+
+permissions:
+  actions: write # needed to re-enable this workflow
+  contents: read
+
+concurrency:
+  group: feeds
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Detect mode
+        id: mode
+        env:
+          URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SECRET: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then
+            echo "::notice::Static mode (no Supabase URL or SUPABASE_SECRET_KEY): no feeds to fetch."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.mode.outputs.enabled == 'true'
+        with:
+          sparse-checkout: |
+            scripts/fetch-feeds.mts
+            src/lib/os/feeds.ts
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        if: steps.mode.outputs.enabled == 'true'
+        with:
+          node-version: 24
+
+      - name: Fetch feeds
+        if: steps.mode.outputs.enabled == 'true'
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/fetch-feeds.mts
+
+      - name: Keep this schedule from being disabled
+        uses: gautamkrishnar/keepalive-workflow@v2
