@@ -10,6 +10,7 @@ import path from "node:path";
 import { adminSuite } from "./admin.mjs";
 import { launch } from "./cdp.mjs";
 import { contentSuite } from "./content.mjs";
+import { editorSuite } from "./editor.mjs";
 import { documentsSuite } from "./documents.mjs";
 import { liveSuite } from "./live.mjs";
 import { calendarSuite } from "./calendar.mjs";
@@ -127,7 +128,7 @@ try {
     console.log("\n— editing pages —");
     await documentsSuite(ctx);
   }
-  const solo = { canvas: canvasSuite, inventory: inventorySuite, discover: discoverSuite, analytics: analyticsSuite }[only];
+  const solo = { editor: editorSuite, canvas: canvasSuite, inventory: inventorySuite, discover: discoverSuite, analytics: analyticsSuite }[only];
   if (solo) {
     await adminSuite(ctx);
     await contentSuite(ctx);
@@ -136,6 +137,7 @@ try {
   if (!only || only === "content" || only === "os") {
     console.log("\n— personal: tasks and notes —");
     await osSuite(ctx);
+    await editorSuite(ctx);
     await habitsSuite(ctx);
     await calendarSuite(ctx);
     await moneySuite(ctx);

@@ -6,13 +6,14 @@ import { ConflictError } from "@/lib/admin/content";
 import { timeAgo } from "@/lib/admin/time";
 import { todayIso } from "@/lib/os/dates";
 import { deleteRow, insertRow, listAll, updateRow, type Note } from "@/lib/os/db";
-import { backlinks, filterNotes, findByTitle, folders, snippet, wikiToMarkdown, type NoteFilter } from "@/lib/os/notes";
+import { backlinks, filterNotes, findByTitle, folders, snippet, type NoteFilter } from "@/lib/os/notes";
 import { Shell } from "../admin-shell";
 import { Button, cx, EmptyState, IconButton, Input, Kbd, Notice, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
-import { MarkdownView, OsProblem, useMarkdown } from "./shared";
+import { PageEditor } from "../editor";
+import { OsProblem } from "./shared";
 
 const sameFilter = (a: NoteFilter, b: NoteFilter) => a.kind === b.kind && (a.kind !== "folder" || (b.kind === "folder" && a.name === b.name));
 const journalTitle = (day: string) => {
@@ -218,7 +219,6 @@ function NoteEditor({
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(note));
   const [tagsText, setTagsText] = useState(note.tags.join(", "));
-  const [mode, setMode] = useState<"write" | "preview">(note.body_md ? "preview" : "write");
   const [state, setState] = useState<"saved" | "dirty" | "saving" | "conflict">("saved");
   const [confirm, setConfirm] = useState(false);
   // The latest values, for saves started by timers and on leaving the note.
@@ -270,7 +270,7 @@ function NoteEditor({
     if (state !== "conflict") setState("dirty");
   };
 
-  const html = useMarkdown(draft.body_md || "_Nothing written yet._", mode === "preview", wikiToMarkdown);
+  const titles = useMemo(() => all.filter((n) => n.id !== note.id && n.title).map((n) => n.title), [all, note.id]);
   const links = useMemo(() => backlinks({ ...note, title: draft.title }, all), [note, draft.title, all]);
 
   return (
@@ -279,13 +279,6 @@ function NoteEditor({
         <IconButton label="Back to the list" className="lg:hidden" onClick={onBack}>
           <ArrowLeft className="size-4" />
         </IconButton>
-        <div role="tablist" aria-label="Note view" className="flex rounded-md bg-a-sunken p-0.5 text-[12.5px]">
-          {(["write", "preview"] as const).map((m) => (
-            <button key={m} role="tab" type="button" aria-selected={mode === m} onClick={() => setMode(m)} className="h-6 rounded px-2.5 text-a-muted aria-selected:bg-a-panel aria-selected:text-a-text aria-selected:shadow-sm">
-              {m === "write" ? "Write" : "Read"}
-            </button>
-          ))}
-        </div>
         <span className="ml-2 text-[12px] text-a-faint" aria-live="polite" data-save-state={state}>
           {state === "saving" ? "Saving…" : state === "dirty" ? "Unsaved" : state === "conflict" ? "Not saved" : "Saved"}
         </span>
@@ -357,36 +350,19 @@ function NoteEditor({
         </div>
 
         <div className="mt-5">
-          {mode === "write" ? (
-            <>
-              <label htmlFor="note-body" className="sr-only">
-                Note
-              </label>
-              <textarea
-                id="note-body"
-                value={draft.body_md}
-                onChange={(e) => edit({ body_md: e.target.value })}
-                placeholder={"Write in Markdown. Link other notes with [[Note title]]."}
-                autoFocus={Boolean(note.title)}
-                spellCheck
-                className="block min-h-[50vh] w-full resize-none bg-transparent font-mono text-[13.5px] leading-[1.75] outline-none placeholder:text-a-faint [field-sizing:content]"
-              />
-            </>
-          ) : (
-            <MarkdownView
-              html={html}
-              empty=""
-              onClick={(e) => {
-                const a = (e.target as HTMLElement).closest("a");
-                const href = a?.getAttribute("href") ?? "";
-                if (href.startsWith("#note:")) {
-                  e.preventDefault();
-                  save();
-                  onFollow(decodeURIComponent(href.slice(6)));
-                }
-              }}
-            />
-          )}
+          <PageEditor
+            kind="note"
+            label="Note"
+            value={draft.body_md}
+            onChange={(body_md) => edit({ body_md })}
+            placeholder="Start writing, or type / for blocks"
+            titles={titles}
+            onFollow={(title) => {
+              save();
+              onFollow(title);
+            }}
+            autoFocus={Boolean(note.title)}
+          />
         </div>
 
         <section aria-label="Backlinks" className="mt-10 border-t border-a-line pt-4">

@@ -672,3 +672,68 @@ html:has(.admin-app) .scroll-progress { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .admin-app .a-drift { animation: a-drift 9s cubic-bezier(0.4, 0, 0.6, 1) forwards; }
 }
+
+/* ── Page editor (notes, posts): a page you write on, Notion-style ───────── */
+.page-editor .ProseMirror {
+  outline: none;
+  min-height: 45vh;
+  padding-bottom: 20vh; /* room to click below the last line */
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--a-text);
+  overflow-wrap: anywhere;
+}
+.page-editor .ProseMirror > * + * { margin-top: 0.45em; }
+.page-editor .ProseMirror > :first-child { margin-top: 0; }
+.page-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) { font-weight: 650; letter-spacing: -0.015em; line-height: 1.3; }
+.page-editor .ProseMirror h1 { font-size: 1.8em; margin-top: 1.3em; }
+.page-editor .ProseMirror h2 { font-size: 1.4em; margin-top: 1.1em; }
+.page-editor .ProseMirror h3 { font-size: 1.17em; margin-top: 0.9em; }
+.page-editor .ProseMirror :is(h4, h5, h6) { font-size: 1em; margin-top: 0.8em; }
+.page-editor .ProseMirror :is(ul, ol) { padding-left: 1.5em; }
+.page-editor .ProseMirror ul { list-style: disc; }
+.page-editor .ProseMirror ul ul { list-style: circle; }
+.page-editor .ProseMirror ol { list-style: decimal; }
+.page-editor .ProseMirror li > p { margin: 0; }
+.page-editor .ProseMirror li + li { margin-top: 0.15em; }
+.page-editor .ProseMirror li::marker { color: var(--a-muted); }
+.page-editor .ProseMirror ul[data-type="taskList"] { list-style: none; padding-left: 0.15em; }
+.page-editor .ProseMirror ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 0.55em; }
+.page-editor .ProseMirror ul[data-type="taskList"] li > label { margin-top: 0.28em; user-select: none; }
+.page-editor .ProseMirror ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
+.page-editor .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--a-muted); text-decoration: line-through; text-decoration-color: var(--a-faint); }
+.page-editor .ProseMirror input[type="checkbox"] { width: 1.05em; height: 1.05em; accent-color: var(--a-accent); cursor: pointer; }
+.page-editor .ProseMirror blockquote { border-left: 3px solid var(--a-line-strong); padding-left: 1em; color: var(--a-muted); }
+.page-editor .ProseMirror pre {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  background: var(--a-sunken);
+  border: 1px solid var(--a-line);
+  border-radius: 8px;
+  padding: 0.85em 1em;
+  overflow-x: auto;
+  white-space: pre;
+}
+.page-editor .ProseMirror :not(pre) > code { font-family: var(--font-mono); font-size: 0.86em; padding: 0.12em 0.35em; border-radius: 4px; background: var(--a-sunken); border: 1px solid var(--a-line); }
+.page-editor .ProseMirror a { color: var(--a-accent); text-decoration: underline; text-underline-offset: 2px; cursor: text; }
+.page-editor .ProseMirror a.wiki-link { text-decoration: none; background: var(--a-accent-soft); padding: 0.05em 0.4em; border-radius: 5px; cursor: pointer; font-weight: 500; }
+.page-editor .ProseMirror a.wiki-link:hover { text-decoration: underline; }
+.page-editor .ProseMirror hr { border: none; border-top: 1px solid var(--a-line-strong); margin-block: 1.2em; }
+.page-editor .ProseMirror img { max-width: 100%; border-radius: 8px; border: 1px solid var(--a-line); }
+.page-editor .ProseMirror .tableWrapper { overflow-x: auto; }
+.page-editor .ProseMirror table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 14px; }
+.page-editor .ProseMirror :is(th, td) { border: 1px solid var(--a-line); padding: 0.4em 0.6em; vertical-align: top; position: relative; }
+.page-editor .ProseMirror :is(th, td) > p { margin: 0; }
+.page-editor .ProseMirror th { background: var(--a-sunken); font-weight: 600; text-align: left; }
+.page-editor .ProseMirror .selectedCell::after { content: ""; position: absolute; inset: 0; background: var(--a-accent-soft); opacity: 0.6; pointer-events: none; }
+.page-editor .ProseMirror .ProseMirror-selectednode { outline: 2px solid var(--a-accent); outline-offset: 2px; border-radius: 4px; }
+.page-editor .ProseMirror .is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--a-faint);
+  pointer-events: none;
+}
+.page-editor .ProseMirror .suggestion { background: var(--a-accent-soft); border-radius: 3px; }
+.page-editor .ProseMirror ::selection { background: color-mix(in oklch, var(--a-accent) 22%, transparent); }

@@ -104,29 +104,31 @@ export async function osSuite(ctx) {
   await press("New note");
   await b.waitFor(`!!document.querySelector('#note-title')`);
   await fill("#note-title", "Reading list");
-  await press("Write");
-  await fill("#note-body", "- Dune\n\n<img src=x onerror=\"window.__osxss=1\">");
+  // HTML can't be shown as a page: it's written (and kept) in the Markdown view.
+  await b.waitFor(`document.querySelector('[data-editor-view]')?.dataset.editorView === 'page'`, 15000);
+  await press("Markdown");
+  await fill("[data-testid=markdown-source]", "- Dune\n\n<img src=x onerror=\"window.__osxss=1\">");
   ctx.check("os: notes autosave", Boolean(await b.waitFor(`document.querySelector('[data-save-state]')?.dataset.saveState === 'saved' && document.body.innerText.includes('Saved')`, 5000)));
   await press("New note");
   await sleep(300);
   await fill("#note-title", "Ideas");
-  await press("Write");
-  await fill("#note-body", "See [[Reading list]] and [[Trips]].");
+  await b.waitFor(`document.querySelector('[data-editor-view]')?.dataset.editorView === 'page' && !!document.querySelector('[data-testid=page-editor]')`, 15000);
+  await press("Markdown");
+  await fill("[data-testid=markdown-source]", "See [[Reading list]] and [[Trips]].");
+  await press("Page");
   await sleep(1200);
-  await press("Read");
-  await b.waitFor(`!!document.querySelector('.prose a[href^="#note:"]')`);
-  await b.eval(`[...document.querySelectorAll('.prose a')].find(a => a.textContent === 'Reading list').click()`);
+  const chip = (t) => `[...document.querySelectorAll('[data-testid=page-editor] a[data-wiki]')].find(a => a.dataset.wiki === ${JSON.stringify(t)})`;
+  await b.waitFor(`!!${chip("Reading list")}`);
+  await b.eval(`${chip("Reading list")}.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))`);
   ctx.check("os: a [[link]] opens that note", Boolean(await b.waitFor(`document.querySelector('#note-title')?.value === 'Reading list'`)));
   ctx.check("…which lists the note linking to it", Boolean(await b.waitFor(`document.querySelector('[aria-label=Backlinks]')?.innerText.includes('Ideas')`)));
-  await press("Read");
   await sleep(600);
-  ctx.check("os: note previews are sanitised", (await b.eval(`window.__osxss`)) === undefined && (await b.eval(`!document.querySelector('.prose img[onerror]')`)));
+  ctx.check("os: notes never run what's written in them", (await b.eval(`window.__osxss`)) === undefined && (await b.eval(`!document.querySelector('img[onerror]')`)));
 
   await b.eval(`[...document.querySelectorAll('[data-note]')].find(x => x.dataset.note === 'Ideas').click()`);
   await b.waitFor(`document.querySelector('#note-title')?.value === 'Ideas'`);
-  await press("Read");
-  await b.waitFor(`!!document.querySelector('.prose a[href^="#note:"]')`);
-  await b.eval(`[...document.querySelectorAll('.prose a')].find(a => a.textContent === 'Trips').click()`);
+  await b.waitFor(`!!${chip("Trips")}`, 15000);
+  await b.eval(`${chip("Trips")}.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))`);
   ctx.check("os: a link to a missing note starts it", Boolean(await b.waitFor(`document.querySelector('#note-title')?.value === 'Trips'`)) && (await has("Started “Trips”")));
 
   // Journal: one per day.

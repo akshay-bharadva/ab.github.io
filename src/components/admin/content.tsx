@@ -1,9 +1,9 @@
 "use client";
 
-import { Archive, Bold, Code, Columns2, ExternalLink, FileText, Heading2, Italic, Link2, List, Plus, Quote, Search, Trash2 } from "lucide-react";
+import { Archive, ExternalLink, FileText, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ConflictError, deleteItem, getItem, listItems, saveItem, type Kind, type ListRow } from "@/lib/admin/content";
 import {
   emptyPost,
@@ -23,6 +23,7 @@ import {
 import { timeAgo } from "@/lib/admin/time";
 import { basePath, formatDate } from "@/lib/site-url";
 import { PageTitle, Shell } from "./admin-shell";
+import { PageEditor } from "./editor";
 import { Button, buttonClass, Card, cx, EmptyState, Field, Input, inputClass, Loading, Notice, Select, Skeleton, Spinner, StatusBadge, Textarea, Toggle } from "./admin-ui";
 import { GateNotice } from "./screens";
 import { useToast } from "./toast";
@@ -153,13 +154,10 @@ export function ContentList({ kind }: { kind: Kind }) {
   );
 }
 
-// ── Markdown editor ──────────────────────────────────────────────────────────
-type Mode = "write" | "split" | "preview";
-
-function usePreview(source: string, enabled: boolean) {
+// ── Body editor ──────────────────────────────────────────────────────────────
+function usePreview(source: string) {
   const [html, setHtml] = useState("");
   useEffect(() => {
-    if (!enabled) return;
     let cancelled = false;
     const t = setTimeout(() => {
       // Same pipeline and sanitising the public site uses for database content.
@@ -171,128 +169,32 @@ function usePreview(source: string, enabled: boolean) {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [source, enabled]);
+  }, [source]);
   return html;
 }
 
-const TOOLS = [
-  { key: "heading", label: "Heading", icon: Heading2 },
-  { key: "bold", label: "Bold (Ctrl+B)", icon: Bold },
-  { key: "italic", label: "Italic (Ctrl+I)", icon: Italic },
-  { key: "link", label: "Link (Ctrl+K)", icon: Link2 },
-  { key: "code", label: "Code", icon: Code },
-  { key: "quote", label: "Quote", icon: Quote },
-  { key: "list", label: "List", icon: List },
-] as const;
-type ToolKey = (typeof TOOLS)[number]["key"];
-
-function BodyEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [mode, setMode] = useState<Mode>("write");
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const html = usePreview(value, mode !== "write");
-
-  /** Wrap the selection (or a placeholder) and keep it selected. */
-  const wrap = (before: string, after = before, placeholder = "text") => {
-    const el = ref.current;
-    if (!el) return;
-    const { selectionStart: s, selectionEnd: e } = el;
-    const picked = value.slice(s, e) || placeholder;
-    onChange(value.slice(0, s) + before + picked + after + value.slice(e));
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(s + before.length, s + before.length + picked.length);
-    });
-  };
-  /** Prefix every selected line (headings, lists, quotes). */
-  const prefix = (p: string) => {
-    const el = ref.current;
-    if (!el) return;
-    const s = value.lastIndexOf("\n", el.selectionStart - 1) + 1;
-    const e = el.selectionEnd;
-    onChange(value.slice(0, s) + value.slice(s, e).replace(/^/gm, p) + value.slice(e));
-    requestAnimationFrame(() => el.focus());
-  };
-  const apply = (tool: ToolKey) => {
-    if (tool === "heading") prefix("## ");
-    else if (tool === "bold") wrap("**");
-    else if (tool === "italic") wrap("_");
-    else if (tool === "link") wrap("[", "](https://)", "link text");
-    else if (tool === "code") wrap("`");
-    else if (tool === "quote") prefix("> ");
-    else prefix("- ");
-  };
-
-  const editor = (
-    <textarea
-      ref={ref}
-      aria-labelledby="body-label"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => {
-        if (!(e.metaKey || e.ctrlKey)) return;
-        const tool = ({ b: "bold", i: "italic", k: "link" } as const)[e.key.toLowerCase() as "b" | "i" | "k"];
-        if (!tool) return;
-        e.preventDefault();
-        e.stopPropagation(); // Ctrl+K here means "link", not the command menu
-        apply(tool);
-      }}
-      spellCheck
-      placeholder={"Start writing…\n\n## Headings, **bold**, `code`, lists and tables work like on GitHub."}
-      className="block min-h-[55vh] w-full resize-none bg-transparent font-mono text-[13.5px] leading-[1.75] text-a-text outline-none placeholder:text-a-faint [field-sizing:content]"
-    />
-  );
-  const preview = (
-    <div data-testid="preview" className="min-h-[55vh]">
+/** How the body will look on the live site. */
+function SitePreview({ source }: { source: string }) {
+  const html = usePreview(source);
+  return (
+    <div data-testid="preview" className="min-h-[45vh]">
       {html ? <div className="prose max-w-none" dangerouslySetInnerHTML={{ __html: html }} /> : <Spinner label="Rendering…" />}
     </div>
   );
+}
 
+function BodyEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="rounded-xl border border-a-line bg-a-panel shadow-a">
-      <div className="sticky top-12 z-10 flex items-center gap-1 rounded-t-xl border-b border-a-line bg-a-panel/95 px-2 py-1.5 backdrop-blur">
-        <span id="body-label" className="sr-only">
-          Body
-        </span>
-        <div className={cx("flex items-center gap-0.5", mode === "preview" && "invisible")}>
-          {TOOLS.map((t) => (
-            <button key={t.key} type="button" title={t.label} aria-label={t.label} onClick={() => apply(t.key)} className="flex size-7 items-center justify-center rounded text-a-muted hover:bg-a-hover hover:text-a-text">
-              <t.icon className="size-4" />
-            </button>
-          ))}
-        </div>
-        <div role="tablist" aria-label="Editor view" className="ml-auto flex rounded-md bg-a-sunken p-0.5 text-[12.5px]">
-          {(
-            [
-              ["write", "Write"],
-              ["split", "Split"],
-              ["preview", "Preview"],
-            ] as const
-          ).map(([m, label]) => (
-            <button
-              key={m}
-              role="tab"
-              type="button"
-              aria-selected={mode === m}
-              onClick={() => setMode(m)}
-              className={cx("h-6 items-center gap-1 rounded px-2.5 text-a-muted aria-selected:bg-a-panel aria-selected:text-a-text aria-selected:shadow-sm", m === "split" ? "hidden lg:flex" : "flex")}
-            >
-              {m === "split" && <Columns2 className="size-3.5" />}
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      {mode === "write" && <div className="px-5 py-4">{editor}</div>}
-      {mode === "preview" && <div className="px-6 py-5">{preview}</div>}
-      {mode === "split" && (
-        <div className="grid grid-cols-2 divide-x divide-a-line">
-          <div className="px-5 py-4">{editor}</div>
-          <div className="px-6 py-5">{preview}</div>
-        </div>
-      )}
-      <p className="border-t border-a-line px-4 py-2 text-[12px] text-a-faint">
-        Markdown · {value.trim() ? value.trim().split(/\s+/).length : 0} words · Images: add to <code>public/media/</code> and use <code>/media/name.png</code>
-      </p>
+    <div className="rounded-xl border border-a-line bg-a-panel px-5 py-4 shadow-a">
+      <PageEditor
+        kind="post"
+        label="Body"
+        value={value}
+        onChange={onChange}
+        placeholder="Start writing, or type / for blocks"
+        preview={(md) => <SitePreview source={md} />}
+        toolbar={<span className="text-[12px] text-a-faint">Images: add to <code>public/media/</code> and use <code>/media/name.png</code></span>}
+      />
     </div>
   );
 }

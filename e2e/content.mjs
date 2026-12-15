@@ -66,14 +66,19 @@ export async function contentSuite(ctx) {
 
   // ── Preview, with an injection attempt ──
   await fill("#f-excerpt", "A post written and published from the admin.");
-  await fill('textarea[aria-labelledby="body-label"]', '## Section\n\nHello **admin**.\n\n<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>\n\n[click me](javascript:window.__xss=3)\n\n```ts\nconst x = 1;\n```');
+  // HTML in the body keeps the page in the Markdown view, so type it there.
+  await b.waitFor(`document.querySelector('[data-editor-view]')?.dataset.editorView === 'page'`, 15000);
+  await press("Markdown");
+  await b.waitFor(`!!document.querySelector('[data-testid=markdown-source]')`);
+  await fill('[data-testid=markdown-source]', '## Section\n\nHello **admin**.\n\n<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>\n\n[click me](javascript:window.__xss=3)\n\n```ts\nconst x = 1;\n```');
   await press("Preview");
   const preview = await b.waitFor(`document.querySelector('[data-testid=preview] .prose strong')?.textContent`);
   ctx.check("preview renders the markdown", preview === "admin");
   ctx.check("…with highlighted code", await b.eval(`!!document.querySelector('[data-testid=preview] pre.shiki')`));
   await sleep(300);
   ctx.check("…and never runs injected scripts or handlers", await b.eval(`window.__xss === undefined && !document.querySelector('[data-testid=preview] [onerror], [data-testid=preview] script, [data-testid=preview] a[href^="javascript"]')`));
-  await press("Write");
+  await press("Page");
+  ctx.check("a body with HTML stays in the Markdown view", Boolean(await b.waitFor(`document.querySelector('[data-editor-view]')?.dataset.editorView === 'markdown' && document.body.innerText.includes('This page opens as Markdown')`)));
 
   // ── Publish ──
   await press("Publish");
