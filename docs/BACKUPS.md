@@ -10,7 +10,14 @@ The free Supabase plan has no backups you can download, and a project left pause
 
 The unencrypted dump only exists briefly on the GitHub runner and is deleted at the end of the step. The workflow refuses to push to a public repository or to this one. `npm run test:db` runs the same script against a test database on every deploy, then decrypts the newest file and restores it. That checks that encryption, the 12-file limit and a working restore (with row-level security still on) all hold.
 
-**Drive files are not included** (this covers memory photos, whiteboard pictures and inventory photos and receipts, which are kept in Drive). The dump holds each file's name, folder and details, but not the file itself, which lives in Supabase Storage. Keep your own copy of anything irreplaceable (Drive → a file → Download) until file backups are added.
+**Drive files** (memory photos, whiteboard pictures, inventory photos and receipts) live in Supabase Storage, not in the database, so the same run backs them up separately with `scripts/backup-files.mts`:
+
+- Each file is downloaded and encrypted to your public key once, as `files/<id>.age` in the backup repository. Drive never changes a stored file, so later runs only add new ones: a weekly run moves just that week's photos.
+- `files/manifest.json` lists each file's id, size and type. Names, folders and notes are in the encrypted database backup, not here.
+- A file you delete from Drive stays in the backup for 90 days, then is removed.
+- The bytes go from the download straight into `age`; nothing unencrypted is written to disk.
+- Git keeps removed files in the repository's history, so the backup repository grows to about the size of everything you've ever stored (the free Drive limit is 1 GB). If it gets big, start a fresh backup repository.
+- This part uses the `SUPABASE_SECRET_KEY` secret you already have for reminders and feeds. Without it, the database is still backed up and the run notes that files were skipped. If some files fail, the database backup is still saved, the run fails so GitHub emails you, and the files are tried again next week.
 
 ## Set it up (about ten minutes, once)
 
@@ -65,6 +72,14 @@ pg_restore --list db.dump | grep "TABLE os"     # quick look at what's inside
    insert into app.owner (id) select id from auth.users where email = 'you@example.com';
    ```
 5. Sign in to `/admin`, enrol your authenticators again, and update the site's `NEXT_PUBLIC_SUPABASE_*` variables and the `SUPABASE_*` secrets to the new project.
+
+6. **Drive files**, after the database: check out the backup repository, then
+   ```sh
+   SUPABASE_URL=https://<new project>.supabase.co SUPABASE_SECRET_KEY=<new secret key> \
+   AGE_IDENTITY=portfolio-backup-key.txt IN_DIR=<backup repo>/files \
+     node scripts/restore-files.mts
+   ```
+   It puts every file back under its own id, so the restored database finds them, and skips any already there (safe to run twice). Files marked as deleted in the manifest are left out. Run the Drive migration first: it creates the `os-files` bucket.
 
 **Just to look**, without Supabase: `docker run -d -e POSTGRES_PASSWORD=x -p 5433:5432 postgres:17`, then `pg_restore --no-owner -d postgres://postgres:x@localhost:5433/postgres db.dump` (errors about missing `auth` functions are expected there).
 

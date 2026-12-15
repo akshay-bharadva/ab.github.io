@@ -2,6 +2,8 @@ name: Encrypted database backup
 
 # Weekly: dump the public, os and app schemas, encrypt with your age public
 # key, and push the file to a separate PRIVATE repository, keeping the last 12.
+# Drive's files go there too, each encrypted once (scripts/backup-files.mts);
+# that part needs the SUPABASE_SECRET_KEY secret, and is skipped without it.
 # Only your age private key (kept offline) can decrypt them.
 # Setup and restore: docs/BACKUPS.md. Does nothing until configured.
 
@@ -51,7 +53,9 @@ jobs:
         if: steps.cfg.outputs.enabled == 'true'
         with:
           path: site
-          sparse-checkout: scripts/backup.sh
+          sparse-checkout: |
+            scripts/backup.sh
+            scripts/backup-files.mts
           sparse-checkout-cone-mode: false
 
       - name: Check the backup repository is private
@@ -99,6 +103,29 @@ jobs:
           RECORD: "0" # logged below, only once the file is safely pushed
         run: bash site/scripts/backup.sh
 
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          node-version: 24
+
+      - name: Encrypt new Drive files
+        id: files
+        if: steps.cfg.outputs.enabled == 'true'
+        # A file that fails mustn't hold back the database backup: push first, report below.
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          OUT_DIR: vault/files
+          KEEP_DAYS: "90"
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SECRET_KEY" ]; then
+            echo "::notice::Drive files are not backed up: add the SUPABASE_SECRET_KEY secret. See docs/BACKUPS.md."
+            exit 0
+          fi
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON site/scripts/backup-files.mts
+
       - name: Push to the backup repository
         if: steps.cfg.outputs.enabled == 'true'
         working-directory: vault
@@ -106,7 +133,8 @@ jobs:
           git config user.name "backup-bot"
           git config user.email "backup-bot@users.noreply.github.com"
           git add -A backups
-          git commit -q -m "Backup ${{ steps.dump.outputs.file }}"
+          if [ -d files ]; then git add -A files; fi
+          git commit -q -m "Backup ${{ steps.dump.outputs.file }} (+${{ steps.files.outputs.files_added || 0 }} files)"
           git push -q
 
       - name: Log the backup
@@ -120,6 +148,12 @@ jobs:
           insert into app.backups (file, size_bytes) values (:'file', :size);
           SQL
           echo "Backed up $FILE ($SIZE bytes)."
+
+      - name: Report Drive files that weren't backed up
+        if: steps.cfg.outputs.enabled == 'true' && steps.files.outcome == 'failure'
+        run: |
+          echo "::error::Some Drive files couldn't be backed up (see 'Encrypt new Drive files'). The database backup was saved; the files are tried again next week."
+          exit 1
 
       - name: Keep this schedule from being disabled
         uses: gautamkrishnar/keepalive-workflow@v2

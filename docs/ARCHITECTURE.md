@@ -531,7 +531,7 @@ All rows include `id, created_at, updated_at, archived_at`. Single user, so no `
 Money uses `numeric`, never float. Dates use `date`, and timestamps use `timestamptz`. Keep the ~25-table double-entry design from foliokit only if you really need investments/loans. The 6 tables above cover personal budgeting.
 
 ### 11.5 Backups (critical for life data)
-**Built:** `.github/workflows/backup.yml` + `scripts/backup.sh`; setup and restore in [BACKUPS.md](BACKUPS.md). Drive's files (Storage) are not backed up yet, only their names and details; see Drive above.
+**Built:** `.github/workflows/backup.yml` + `scripts/backup.sh`; setup and restore in [BACKUPS.md](BACKUPS.md). Drive's files (Storage) are backed up incrementally by `scripts/backup-files.mts` in the same run: each object encrypted once as `files/<id>.age`, a manifest of ids, sizes and types, deleted files kept 90 days; `scripts/restore-files.mts` puts them back.
 The Supabase free tier has no point-in-time recovery or downloadable backups, and a project paused for a long time can eventually be lost. Add `backup.yml`:
 - Weekly cron + manual trigger: `pg_dump --schema=public --schema=os --schema=app` using the DB connection string (secret), then `age`-encrypt it with your public key.
 - Push the encrypted dump to a **separate private repo** (never the public portfolio repo), keeping the last 12. Also dump `os-files` storage.
