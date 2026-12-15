@@ -100,6 +100,26 @@ export async function osSuite(ctx) {
   ctx.check("…and deleted, keeping its tasks", (await has("Project deleted")) && Boolean(await b.waitFor(`!!document.querySelector('[data-task="Call mom"]')`)));
 
   // ── Notes ──
+  // With nothing open: the journal, today's prompt, and an entry from a week ago.
+  const token = await b.eval(`JSON.parse(sessionStorage.getItem('admin-auth')).access_token`);
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000);
+  const weekAgoDay = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, "0")}-${String(weekAgo.getDate()).padStart(2, "0")}`;
+  await fetch("http://localhost:8787/rest/v1/notes", {
+    method: "POST",
+    headers: { apikey: "x", Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Accept-Profile": "os", "Content-Profile": "os", Prefer: "return=representation" },
+    body: JSON.stringify({ title: `Journal ${weekAgoDay}`, journal_date: weekAgoDay, body_md: "Walked by the lake at dusk." }),
+  });
+  await open("/admin/notes/");
+  const prompt = await b.waitFor(`document.querySelector('[data-testid=journal-prompt]')?.textContent`);
+  ctx.check("os: with no note open, Notes offers today's journal prompt", Boolean(prompt) && (await has("Write today’s entry")), prompt);
+  ctx.check("…and an entry worth looking back on", Boolean(await b.waitFor(`document.querySelector('[data-testid=journal-lookback]')?.innerText.includes('A week ago') && document.querySelector('[data-testid=journal-lookback]').innerText.includes('Walked by the lake')`)));
+  const shots = process.argv.find((a) => a.startsWith("--shots="))?.slice(8);
+  if (shots) await b.screenshot(`${shots}/notes-journal-home.png`);
+  await b.eval(`document.querySelector('[data-testid=journal-lookback] button').click()`);
+  ctx.check("…which opens", Boolean(await b.waitFor(`document.querySelector('#note-title')?.value === ${JSON.stringify(`Journal ${weekAgoDay}`)}`)));
+  await open("/admin/notes/");
+  await press("Write today’s entry");
+  ctx.check("…and today's entry starts with that prompt", Boolean(await b.waitFor(`document.querySelector('[data-testid=page-editor] [data-placeholder]')?.dataset.placeholder === ${JSON.stringify(prompt)}`, 15000)));
   await open("/admin/notes/");
   await press("New note");
   await b.waitFor(`!!document.querySelector('#note-title')`);

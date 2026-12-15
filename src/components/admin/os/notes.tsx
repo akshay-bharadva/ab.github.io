@@ -6,7 +6,8 @@ import { ConflictError } from "@/lib/admin/content";
 import { timeAgo } from "@/lib/admin/time";
 import { todayIso } from "@/lib/os/dates";
 import { deleteRow, insertRow, listAll, updateRow, type Note } from "@/lib/os/db";
-import { backlinks, filterNotes, findByTitle, folders, journalTitle, snippet, type NoteFilter } from "@/lib/os/notes";
+import { dayRun } from "@/lib/os/cheer";
+import { backlinks, filterNotes, findByTitle, folders, journalLookback, journalPrompt, journalTitle, snippet, type NoteFilter } from "@/lib/os/notes";
 import { Shell } from "../admin-shell";
 import { Button, cx, EmptyState, IconButton, Input, Kbd, Notice, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
@@ -177,11 +178,7 @@ export function NotesScreen() {
               }}
             />
           ) : (
-            <div className="flex h-full items-center justify-center">
-              <EmptyState icon={<NotebookPen className="size-5" />} title="Pick a note or start one">
-                Link notes with <code>[[Note title]]</code>.
-              </EmptyState>
-            </div>
+            <JournalHome notes={notes} onWrite={openJournal} onOpen={setOpenId} />
           )}
         </div>
       </div>
@@ -351,7 +348,7 @@ function NoteEditor({
             label="Note"
             value={draft.body_md}
             onChange={(body_md) => edit({ body_md })}
-            placeholder="Start writing, or type / for blocks"
+            placeholder={note.journal_date && !draft.body_md.trim() ? journalPrompt(note.journal_date) : "Start writing, or type / for blocks"}
             titles={titles}
             onFollow={(title) => {
               save();
@@ -387,5 +384,64 @@ function NoteEditor({
         </p>
       </div>
     </article>
+  );
+}
+
+/** What the editor side shows with no note open: the journal, a prompt for today, and entries worth looking back on. */
+function JournalHome({ notes, onWrite, onOpen }: { notes: Note[] | null; onWrite: () => void; onOpen: (id: string) => void }) {
+  const today = todayIso();
+  const written = (notes ?? []).filter((n) => n.journal_date && n.body_md.trim());
+  const run = dayRun(
+    written.map((n) => n.journal_date!),
+    today,
+  );
+  const wroteToday = written.some((n) => n.journal_date === today);
+  const back = journalLookback(notes ?? [], today);
+  const rhythm = wroteToday
+    ? run.current > 1
+      ? `You’ve written ${run.current} days in a row.`
+      : "You’ve written today."
+    : run.current > 0
+      ? `${run.current} ${run.current === 1 ? "day" : "days"} in a row so far. Today keeps it going.`
+      : written.length
+        ? "Pick it up again whenever you like. A line is enough."
+        : "A few lines a day add up to something you’ll love reading later.";
+  return (
+    <div className="mx-auto flex h-full max-w-lg flex-col justify-center gap-6 px-6 py-10" data-testid="journal-home">
+      <section className="space-y-3">
+        <p className="flex items-center gap-1.5 text-[12px] font-medium text-a-accent">
+          <CalendarHeart className="size-3.5" /> Journal
+        </p>
+        <p className="text-[20px] leading-snug font-semibold tracking-[-0.01em]" data-testid="journal-prompt">
+          {journalPrompt(today)}
+        </p>
+        <p className="text-[13px] text-a-muted" data-testid="journal-rhythm">
+          {rhythm}
+        </p>
+        <Button icon={<NotebookPen className="size-4" />} onClick={onWrite}>
+          {wroteToday ? "Open today’s entry" : "Write today’s entry"}
+        </Button>
+      </section>
+      {back.length > 0 && (
+        <section aria-labelledby="look-back-h" className="space-y-2">
+          <h2 id="look-back-h" className="text-[12px] font-medium text-a-muted">
+            Looking back
+          </h2>
+          <ul className="space-y-1.5" data-testid="journal-lookback">
+            {back.map(({ label, note }) => (
+              <li key={note.id}>
+                <button type="button" onClick={() => onOpen(note.id)} className="block w-full rounded-lg border border-a-line bg-a-panel px-3 py-2 text-left hover:bg-a-hover">
+                  <span className="block text-[12px] font-medium text-a-accent">{label}</span>
+                  <span className="mt-0.5 line-clamp-2 block text-[13px] text-a-muted">{snippet(note.body_md)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="text-[12px] text-a-faint">
+        Or pick a note on the left. Link notes with <code>[[Note title]]</code>.
+      </p>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "./db";
-import { backlinks, filterNotes, folders, linksIn, snippet, wikiToMarkdown } from "./notes";
+import { backlinks, filterNotes, folders, JOURNAL_PROMPTS, journalLookback, journalPrompt, linksIn, snippet, wikiToMarkdown } from "./notes";
 
 let n = 0;
 const note = (over: Partial<Note>): Note => ({
@@ -59,5 +59,22 @@ describe("notes", () => {
   it("snippet skips headings markup and empty lines", () => {
     expect(snippet("\n\n# Books\n- x")).toBe("Books");
     expect(snippet("See [[Trips]] *soon*")).toBe("See Trips soon");
+  });
+});
+
+describe("journal", () => {
+  const j = (journal_date: string, body_md = "Wrote things") => ({ id: journal_date, journal_date, body_md });
+  it("has one prompt a day", () => {
+    expect(journalPrompt("2026-12-15")).toBe(journalPrompt("2026-12-15"));
+    expect(JOURNAL_PROMPTS).toContain(journalPrompt("2026-12-15"));
+    expect(new Set(["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15"].map(journalPrompt)).size).toBeGreaterThan(1);
+  });
+  it("looks back a year (or more), a month and a week, only at entries with writing", () => {
+    const notes = [j("2025-12-15"), j("2023-12-15"), j("2026-11-15"), j("2026-12-08", "  "), j("2026-12-14"), { id: "x", journal_date: null, body_md: "not a journal" }];
+    expect(journalLookback(notes, "2026-12-15").map((x) => x.label)).toEqual(["A year ago today", "3 years ago today", "A month ago"]);
+  });
+  it("handles short months and leap days", () => {
+    expect(journalLookback([j("2026-02-28")], "2026-03-31").map((x) => x.label)).toEqual(["A month ago"]);
+    expect(journalLookback([j("2024-02-28")], "2025-02-28").map((x) => x.label)).toEqual(["A year ago today"]);
   });
 });
