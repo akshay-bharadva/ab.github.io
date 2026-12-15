@@ -6,7 +6,7 @@ import { deleteRow, insertRow } from "@/lib/os/db";
 import { cleanUntangle, TRAPS, type MindEntry, type UntangleData } from "@/lib/os/mind";
 import { Button, Card, cx, Field, IconButton, Input, Skeleton, Textarea } from "../../admin-ui";
 import { OsProblem } from "../shared";
-import { fmtWhen, MindPage, Rating, Shift, useRows } from "./shared";
+import { fmtWhen, MindPage, Rating, Shift, useRows, WrapUp } from "./shared";
 
 export function UntangleScreen() {
   return (
@@ -44,6 +44,8 @@ function Untangle() {
   const [open, setOpen] = useState<string | null>(null);
   const set = (p: Partial<UntangleData>) => setD((x) => ({ ...x, ...p }));
   const past = (entries ?? []).filter((e) => e.kind === "untangle");
+  // The entry just saved: its wrap-up shows until "Do another".
+  const [done, setDone] = useState<MindEntry | null>(null);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +56,7 @@ function Untangle() {
     try {
       const row = (await insertRow("mind_entries", { kind: "untangle", thought: thought.trim(), before, after, data: cleanUntangle(d) })) as MindEntry;
       setEntries((xs) => [row, ...(xs ?? [])]);
+      setDone(row);
       setD(EMPTY);
       setThought("");
       setBefore(70);
@@ -70,6 +73,10 @@ function Untangle() {
     <div className="space-y-4">
       <OsProblem error={error ?? loadError} />
       <Card>
+        {done ? (
+          <WrapUp entry={done} past={past.filter((e) => e.id !== done.id)} measure="How much you believe the first thought" onAgain={() => setDone(null)} />
+        ) : (
+          <>
         <form onSubmit={save} className="space-y-4" aria-label="Untangle a thought">
           <Step n={1} title="What happened?">
             <Field id="u-situation" label="The situation, just the facts" hint="Where, when, who: as a camera would record it.">
@@ -136,6 +143,8 @@ function Untangle() {
             Save
           </Button>
         </form>
+          </>
+        )}
       </Card>
 
       <section aria-labelledby="u-h">

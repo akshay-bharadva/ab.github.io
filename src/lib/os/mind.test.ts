@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanUntangle, contactHref, defusionSteps, folpStats, lowStretch, moodPixels, moodSummary, needsFollowUp, PATTERNS, phaseAt, shift, type Checkin } from "./mind";
+import { cleanUntangle, contactHref, defusionSteps, folpStats, lowStretch, moodPixels, moodSummary, needsFollowUp, PATTERNS, phaseAt, shift, wrapUp, type Checkin } from "./mind";
 
 const ci = (day: string, mood: number, feelings: string[] = []): Checkin => ({ id: day, day, mood, energy: null, feelings, note: "", created_at: "", updated_at: "" });
 
@@ -97,5 +97,22 @@ describe("contactHref", () => {
     expect(contactHref("Text HOME to 85258")).toBeNull();
     expect(contactHref("sam@example.com")).toBe("mailto:sam@example.com");
     expect(contactHref("sam@example.com?bcc=x@y.z")).toBeNull();
+  });
+});
+
+describe("wrapping up a tool", () => {
+  it("speaks to how much it eased", () => {
+    expect(wrapUp({ before: 80, after: 40 }, []).title).toBe("That has much less grip now.");
+    expect(wrapUp({ before: 60, after: 50 }, []).title).toBe("A little more room than before.");
+    expect(wrapUp({ before: 50, after: 50 }, []).title).toBe("You stayed with it, and that counts.");
+    expect(wrapUp({ before: 40, after: 60 }, []).body).toMatch(/^Some thoughts take a few rounds/);
+  });
+  it("counts practice and the average ease", () => {
+    expect(wrapUp({ before: 80, after: 40 }, []).practice).toBe("Your first time with this tool.");
+    expect(wrapUp({ before: 80, after: 60 }, [{ before: 70, after: 30 }, { before: 50, after: 50 }]).practice).toBe("Your third time. On average it eases by 20 points.");
+    expect(wrapUp({ before: 50, after: 60 }, [{ before: 50, after: 50 }]).practice).toBe("Your second time.");
+    expect(wrapUp({ before: 50, after: 40 }, Array.from({ length: 11 }, () => ({ before: null, after: null }))).practice).toBe("Your 12th time. On average it eases by 10 points.");
+    const many = (n: number) => wrapUp({ before: 50, after: 50 }, Array.from({ length: n - 1 }, () => ({ before: 50, after: 50 }))).practice;
+    expect([many(21), many(22), many(23), many(111), many(104)]).toEqual(["Your 21st time.", "Your 22nd time.", "Your 23rd time.", "Your 111th time.", "Your 104th time."]);
   });
 });

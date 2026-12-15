@@ -6,7 +6,7 @@ import { deleteRow, insertRow } from "@/lib/os/db";
 import { defusionSteps, type MindEntry } from "@/lib/os/mind";
 import { Button, Card, Field, IconButton, Skeleton, Textarea } from "../../admin-ui";
 import { OsProblem } from "../shared";
-import { fmtWhen, MindPage, Rating, Shift, useRows } from "./shared";
+import { fmtWhen, MindPage, Rating, Shift, useRows, WrapUp } from "./shared";
 
 export function PassScreen() {
   return (
@@ -29,6 +29,8 @@ function Pass() {
   const [busy, setBusy] = useState(false);
   const steps = defusionSteps(thought);
   const past = (entries ?? []).filter((e) => e.kind === "pass");
+  // The entry just saved: its wrap-up shows until "Do another".
+  const [done, setDone] = useState<MindEntry | null>(null);
 
   const reset = () => {
     setThought("");
@@ -43,6 +45,7 @@ function Pass() {
     try {
       const e = (await insertRow("mind_entries", { kind: "pass", thought: thought.trim(), before, after })) as MindEntry;
       setEntries((xs) => [e, ...(xs ?? [])]);
+      setDone(e);
       reset();
     } catch (e) {
       setError(e);
@@ -55,6 +58,10 @@ function Pass() {
     <div className="space-y-4">
       <OsProblem error={error ?? loadError} />
       <Card>
+        {done ? (
+          <WrapUp entry={done} past={past.filter((e) => e.id !== done.id)} measure="How much you believe the thought" onAgain={() => setDone(null)} />
+        ) : (
+          <>
         {stage === "write" && (
           <form
             className="space-y-4"
@@ -124,6 +131,8 @@ function Pass() {
               </Button>
             </div>
           </div>
+        )}
+          </>
         )}
       </Card>
 

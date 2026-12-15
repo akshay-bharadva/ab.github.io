@@ -1,10 +1,10 @@
 "use client";
 
-import { ExternalLink, LifeBuoy, Phone, Plus, Trash2, Wind, X } from "lucide-react";
+import { ArrowLeft, ExternalLink, LifeBuoy, Phone, Plus, RotateCcw, Trash2, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { deleteRow, insertRow, listRows, OsSetupError } from "@/lib/os/db";
-import { contactHref, HELPLINE_DIRECTORY, type ContactKind, type SupportContact } from "@/lib/os/mind";
+import { contactHref, HELPLINE_DIRECTORY, wrapUp, type ContactKind, type MindEntry, type SupportContact } from "@/lib/os/mind";
 import { Shell } from "../../admin-shell";
 import { Button, cx, Field, IconButton, Input, Select } from "../../admin-ui";
 import { GateNotice } from "../../screens";
@@ -228,3 +228,43 @@ export const reducedMotion = {
   },
   get: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
 };
+
+/**
+ * Shown after a tool is saved: how the rating moved, said kindly whichever
+ * way it went, and how practice adds up. `past` excludes this entry.
+ */
+export function WrapUp({ entry, past, measure, onAgain, againLabel = "Do another" }: { entry: Pick<MindEntry, "before" | "after">; past: Pick<MindEntry, "before" | "after">[]; measure: string; onAgain: () => void; againLabel?: string }) {
+  const w = wrapUp(entry, past);
+  const bar = (label: string, value: number | null, now: boolean) =>
+    value === null ? null : (
+      <div className="flex items-center gap-3 text-[12.5px]">
+        <span className="w-12 shrink-0 text-a-muted">{label}</span>
+        <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-a-sunken">
+          <span className={cx("block h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none", now ? "bg-a-accent" : "bg-a-line-strong")} style={{ width: `${Math.max(2, value)}%` }} />
+        </span>
+        <span className="w-8 shrink-0 text-right font-medium tabular-nums">{value}</span>
+      </div>
+    );
+  return (
+    <div className="a-pop space-y-4" data-testid="wrap-up" data-change={w.change}>
+      <div>
+        <p className="text-[17px] font-semibold tracking-[-0.01em]">{w.title}</p>
+        <p className="mt-1 text-[13px] text-a-muted">{w.body}</p>
+      </div>
+      <figure className="space-y-1.5" aria-label={`${measure}: ${entry.before ?? "?"} before, ${entry.after ?? "?"} now`}>
+        <figcaption className="text-[12px] font-medium text-a-muted">{measure}</figcaption>
+        {bar("Before", entry.before, false)}
+        {bar("Now", entry.after, true)}
+      </figure>
+      <p className="text-[12.5px] text-a-faint">{w.practice}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" icon={<RotateCcw className="size-3.5" />} onClick={onAgain}>
+          {againLabel}
+        </Button>
+        <Link href="/admin/mind/" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text">
+          <ArrowLeft className="size-3.5" /> Back to Mind
+        </Link>
+      </div>
+    </div>
+  );
+}

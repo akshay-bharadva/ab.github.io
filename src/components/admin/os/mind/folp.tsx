@@ -7,7 +7,7 @@ import { folpStats, needsFollowUp, type MindEntry, type Outcome } from "@/lib/os
 import { Button, Card, cx, Field, IconButton, Input, Skeleton, Textarea } from "../../admin-ui";
 import { useToast } from "../../toast";
 import { OsProblem } from "../shared";
-import { fmtWhen, MindPage, Rating, Shift, useRows } from "./shared";
+import { fmtWhen, MindPage, Rating, Shift, useRows, WrapUp } from "./shared";
 
 export function FolpScreen() {
   return (
@@ -50,6 +50,8 @@ function Folp() {
   const [busy, setBusy] = useState(false);
   const now = useSyncExternalStore(clock.subscribe, clock.get, () => 0);
   const past = (entries ?? []).filter((e) => e.kind === "folp");
+  // The entry just saved: its wrap-up shows until "Do another".
+  const [done, setDone] = useState<MindEntry | null>(null);
   const due = now ? past.filter((e) => needsFollowUp(e, now)) : [];
   const stats = folpStats(past);
 
@@ -63,6 +65,7 @@ function Folp() {
       if (action === "park") await insertRow("worries", { text: `${data.who}: ${fear.trim()}`.slice(0, 500) });
       const row = (await insertRow("mind_entries", { kind: "folp", thought: fear.trim(), before, after, data })) as MindEntry;
       setEntries((xs) => [row, ...(xs ?? [])]);
+      setDone(row);
       toast({ tone: "ok", title: "Saved", body: action === "reach-out" ? "Added “Reach out” to your tasks." : action === "park" ? "Parked for Worry time." : "In two weeks you can look back on it." });
       setWho("");
       setFear("");
@@ -110,6 +113,10 @@ function Folp() {
       ))}
 
       <Card>
+        {done ? (
+          <WrapUp entry={done} past={past.filter((e) => e.id !== done.id)} measure="How likely it feels" onAgain={() => setDone(null)} />
+        ) : (
+          <>
         <form onSubmit={save} className="space-y-4" aria-label="Check the fear">
           <div className="grid gap-3 sm:grid-cols-[14rem_1fr]">
             <Field id="f-who" label="Who is it about?">
@@ -156,6 +163,8 @@ function Folp() {
             Save
           </Button>
         </form>
+          </>
+        )}
       </Card>
 
       <section aria-labelledby="f-h">

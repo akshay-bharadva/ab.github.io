@@ -6,7 +6,7 @@ import { deleteRow, insertRow } from "@/lib/os/db";
 import type { MindEntry } from "@/lib/os/mind";
 import { Button, Card, Field, IconButton, Input, Skeleton, Textarea } from "../../admin-ui";
 import { OsProblem } from "../shared";
-import { fmtWhen, MindPage, Rating, Shift, useRows } from "./shared";
+import { fmtWhen, MindPage, Rating, Shift, useRows, WrapUp } from "./shared";
 
 export function FomoScreen() {
   return (
@@ -26,6 +26,8 @@ function Fomo() {
   const [after, setAfter] = useState(40);
   const [busy, setBusy] = useState(false);
   const past = (entries ?? []).filter((e) => e.kind === "fomo");
+  // The entry just saved: its wrap-up shows until "Do another".
+  const [done, setDone] = useState<MindEntry | null>(null);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +36,7 @@ function Fomo() {
     try {
       const row = (await insertRow("mind_entries", { kind: "fomo", thought: missing.trim(), before, after, data: { instead: instead.trim().slice(0, 1000), why: why.trim().slice(0, 1000) } })) as MindEntry;
       setEntries((xs) => [row, ...(xs ?? [])]);
+      setDone(row);
       setMissing("");
       setInstead("");
       setWhy("");
@@ -50,6 +53,10 @@ function Fomo() {
     <div className="space-y-4">
       <OsProblem error={error ?? loadError} />
       <Card>
+        {done ? (
+          <WrapUp entry={done} past={past.filter((e) => e.id !== done.id)} measure="How strong the pull is" onAgain={() => setDone(null)} />
+        ) : (
+          <>
         <form onSubmit={save} className="space-y-4" aria-label="FOMO check">
           <Field id="fo-missing" label="What do you feel you’re missing?">
             <Input id="fo-missing" value={missing} maxLength={2000} onChange={(e) => setMissing(e.target.value)} placeholder="Friends are all at the party" />
@@ -68,6 +75,8 @@ function Fomo() {
             Save
           </Button>
         </form>
+          </>
+        )}
       </Card>
 
       <section aria-labelledby="fo-h">

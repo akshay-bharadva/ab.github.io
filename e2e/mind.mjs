@@ -93,6 +93,12 @@ export async function mindSuite(ctx) {
   await fill("#pass-after", 30);
   await click("Save");
   ctx.check("mind: Let it pass saves the change in belief", Boolean(await b.waitFor(`document.querySelector('[data-testid=pass-history]')?.innerText.includes('80 → 30')`)));
+  const wrap = await b.waitFor(`document.querySelector('[data-testid=wrap-up]')?.innerText`);
+  ctx.check("mind: finishing a tool shows how much it eased, kindly", (wrap ?? "").includes("That has much less grip now.") && wrap.includes("Your first time with this tool.") && (await b.eval(`document.querySelector('[data-testid=wrap-up]').dataset.change`)) === "-50", wrap);
+  const shots = process.argv.find((a) => a.startsWith("--shots="))?.slice(8);
+  if (shots) await b.screenshot(`${shots}/mind-wrap-up.png`);
+  await click("Do another");
+  ctx.check("…and “Do another” starts fresh", Boolean(await b.waitFor(`!document.querySelector('[data-testid=wrap-up]') && document.querySelector('#pass-thought')?.value === ''`)));
 
   // Worry time.
   await open("worry/");

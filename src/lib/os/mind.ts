@@ -211,3 +211,31 @@ export function contactHref(detail: string): string | null {
 
 /** An international directory of free, confidential helplines. */
 export const HELPLINE_DIRECTORY = "https://findahelpline.com/";
+
+// ── Wrapping up a tool ───────────────────────────────────────────────────────
+const ORDINAL = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+const ordinal = (n: number) => {
+  if (ORDINAL[n]) return ORDINAL[n];
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return `${n}${teen ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+};
+
+export type WrapUp = { title: string; body: string; practice: string; change: number };
+
+/**
+ * What to say after a tool: how the rating moved this time, kindly whichever
+ * way it went, and how practice is adding up (`past` excludes this one).
+ */
+export function wrapUp(entry: Pick<MindEntry, "before" | "after">, past: Pick<MindEntry, "before" | "after">[]): WrapUp {
+  const change = entry.before !== null && entry.after !== null ? entry.after - entry.before : 0;
+  const title = change <= -20 ? "That has much less grip now." : change < 0 ? "A little more room than before." : change === 0 ? "You stayed with it, and that counts." : "It’s still loud, and that’s okay.";
+  const body =
+    change > 0
+      ? "Some thoughts take a few rounds. Grounding, a walk, or talking it through with someone you trust can help too."
+      : "Noticing a thought instead of obeying it is a skill. It gets easier each time.";
+  const all = [...past, entry].filter((e) => e.before !== null && e.after !== null);
+  const eased = all.length ? Math.round(all.reduce((n, e) => n + (e.before! - e.after!), 0) / all.length) : 0;
+  const n = past.length + 1;
+  const practice = n === 1 ? "Your first time with this tool." : `Your ${ordinal(n)} time.${eased > 0 ? ` On average it eases by ${eased} points.` : ""}`;
+  return { title, body, practice, change };
+}
