@@ -101,6 +101,57 @@ export async function canvasSuite(ctx) {
   await mouse("mouseReleased", box.x + 500, box.y + box.h - 120);
   ctx.check("whiteboard: a change elsewhere stops saving with a notice", !!(await b.waitFor(`document.querySelector('[data-testid=board-status]')?.dataset.status === 'conflict' && document.querySelector('main').innerText.includes('changed in another tab')`, 10000)));
 
+  // Pictures: one on the canvas, one left over from before. Deleting the
+  // picture removes both from Drive; deleting the board removes the rest.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  const inDrive = async () => (await (await fetch("http://localhost:8787/__control/storage")).json()).map((o) => o.name);
+  const putPicture = async (name) => {
+    const [row] = await api("files", { method: "POST", body: JSON.stringify({ name, mime: "image/png", size: png.length, status: "ready" }) });
+    await fetch(`http://localhost:8787/storage/v1/object/os-files/${row.id}`, { method: "POST", headers: { apikey: "x", Authorization: `Bearer ${await token()}`, "Content-Type": "image/png" }, body: png });
+    return row.id;
+  };
+  const onCanvas = await putPicture("on canvas.png");
+  const leftover = await putPicture("leftover.png");
+  const kept = await putPicture("kept.png");
+  const image = (id, fileId, x) => ({ id, type: "image", fileId, status: "saved", scale: [1, 1], x, y: 100, width: 160, height: 160, angle: 0, strokeColor: "transparent", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 1, strokeStyle: "solid", roughness: 0, opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false });
+  const [pics] = await api("boards", {
+    method: "POST",
+    body: JSON.stringify({ title: "Pictures", scene: { elements: [image("img1", "f1", 0), image("img2", "f3", 600)], appState: {} }, files: { f1: { drive_id: onCanvas, mime: "image/png" }, f2: { drive_id: leftover, mime: "image/png" }, f3: { drive_id: kept, mime: "image/png" } } }),
+  });
+  await b.goto(`${ctx.base}/admin/whiteboard/?id=${pics.id}`, 200);
+  await b.waitFor(`!!document.querySelector('[data-testid=canvas] canvas.interactive')`, 25000);
+  await sleep(1200);
+  // The pictures are centred on screen (0–160 and 600–760 across): click the left one's middle.
+  const view = await b.eval(`(() => { const r = document.querySelector('[data-testid=canvas] canvas.interactive').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
+  await b.eval(`document.querySelector('[data-testid=canvas] .excalidraw')?.focus?.(); true`);
+  await key("v");
+  await mouse("mousePressed", view.x + view.w / 2 - 300, view.y + view.h / 2);
+  await mouse("mouseReleased", view.x + view.w / 2 - 300, view.y + view.h / 2);
+  await key("Delete");
+  await b.waitFor(`document.querySelector('[data-testid=board-status]').dataset.status === 'saved'`, 10000);
+  const afterPic = (await api(`boards?id=eq.${pics.id}`))[0];
+  ctx.check("whiteboard: a deleted picture leaves the board's list", JSON.stringify(Object.keys(afterPic.files)) === JSON.stringify(["f3"]) && afterPic.scene.elements.length === 1);
+  const eventually = async (fn, ms = 5000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await fn()) return true;
+    return false;
+  };
+  ctx.check(
+    "whiteboard: deleted and leftover pictures are removed from Drive",
+    await eventually(async () => {
+      const s = await inDrive();
+      const rows = (await api("files")).map((r) => r.id).filter((id) => [onCanvas, leftover, kept].includes(id));
+      return !s.includes(onCanvas) && !s.includes(leftover) && s.includes(kept) && JSON.stringify(rows) === JSON.stringify([kept]);
+    }),
+  );
+  // Deleting the board takes its remaining picture with it.
+  await b.goto(`${ctx.base}/admin/whiteboard/`, 200);
+  await ready("[data-testid=boards]");
+  await b.eval(`document.querySelector('[data-board="Pictures"] button[aria-label="Delete Pictures"]').click()`);
+  await b.waitFor(`[...document.querySelectorAll('[data-board="Pictures"] button')].some((x) => x.textContent === 'Delete')`);
+  await b.eval(`[...document.querySelectorAll('[data-board="Pictures"] button')].find((x) => x.textContent === 'Delete').click()`);
+  await b.waitFor(`!document.querySelector('[data-board="Pictures"]')`);
+  ctx.check("whiteboard: deleting a board removes its pictures from Drive", await eventually(async () => !(await inDrive()).includes(kept) && !(await api(`files?id=eq.${kept}`)).length));
+
   // ── Mind maps ──
   await b.goto(`${ctx.base}/admin/mindmaps/`, 200);
   await ready("main h1");

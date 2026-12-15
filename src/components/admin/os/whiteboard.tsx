@@ -10,10 +10,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ConflictError } from "@/lib/admin/content";
 import { deleteRow, getRow, insertRow, listTitles, updateRow } from "@/lib/os/db";
-import { fileUrls, topFolder, upload } from "@/lib/os/drive-store";
+import { fileUrls, removeFile, topFolder, upload } from "@/lib/os/drive-store";
 import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
-import { sceneToSave, type Board } from "@/lib/os/mindmap";
+import { boardFiles, sceneToSave, type Board } from "@/lib/os/mindmap";
 import { Shell } from "../admin-shell";
 import { Button, cx, EmptyState, Input, Notice, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
@@ -119,13 +119,17 @@ function Boards() {
                 </Link>
                 {confirm === b.id ? (
                   <div className="flex flex-wrap items-center gap-2 border-t border-a-line px-4 py-2 text-[12px]">
-                    <span>Delete this board? Any pictures on it stay in Drive.</span>
+                    <span>Delete this board and the pictures on it?</span>
                     <Button
                       size="sm"
                       variant="danger"
                       onClick={async () => {
                         try {
+                          const full = (await getRow("boards", b.id)) as Board | null;
                           await deleteRow("boards", b.id);
+                          // Its pictures were only ever this board's copies.
+                          const ids = new Set(Object.values(full?.files ?? {}).map((f) => f.drive_id));
+                          await Promise.all([...ids].map((id) => removeFile(id).catch(() => {})));
                           setBoards((xs) => xs?.filter((x) => x.id !== b.id) ?? null);
                         } catch (e) {
                           setError(e);
@@ -239,10 +243,14 @@ function Canvas({ board }: { board: Board }) {
             if (status === "conflict" || (!now && !Object.keys(patch).length)) break;
             mark("saving");
             try {
-              // New pictures go to Drive first; the board keeps only their Drive ids.
-              const files: Board["files"] = { ...saved.current.files };
-              for (const [fileId, f] of Object.entries(now?.files ?? {})) {
-                if (files[fileId] || uploading.current.has(fileId)) continue;
+              // New pictures go to Drive first; the board keeps only their Drive ids,
+              // and only for pictures still on it (Excalidraw keeps removed ones in
+              // memory, so an undo just uploads the picture again).
+              const { keep, gone, missing } = now ? boardFiles(now.elements as never, saved.current.files) : { keep: saved.current.files, gone: [], missing: [] };
+              const files: Board["files"] = { ...keep };
+              for (const fileId of missing) {
+                const f = now?.files[fileId];
+                if (!f || uploading.current.has(fileId)) continue; // not loaded: nothing to upload
                 uploading.current.add(fileId);
                 try {
                   const blob = await (await fetch(f.dataURL)).blob();
@@ -257,6 +265,8 @@ function Canvas({ board }: { board: Board }) {
               const row = (await updateRow("boards", board.id, { ...scene, files, ...patch }, saved.current.updatedAt)) as Board;
               saved.current = { updatedAt: row.updated_at, version: now ? versionOf(now.elements) : saved.current.version, files };
               setError(null);
+              // Only once the board no longer points at them. A failure leaves a stray picture in Drive, nothing worse.
+              for (const driveId of gone) void removeFile(driveId).catch(() => {});
             } catch (e) {
               if (e instanceof ConflictError) mark("conflict");
               else {

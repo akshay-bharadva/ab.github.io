@@ -253,6 +253,24 @@ export function outline(nodes: MapNode[], from = rootOf(nodes).id): string {
   return lines.join("\n");
 }
 
+/**
+ * Which of a board's stored pictures the drawing still uses. `keep` is the
+ * board's new picture list, `gone` the Drive files no longer on the canvas, and
+ * `missing` the pictures on the canvas that aren't stored yet.
+ */
+export function boardFiles(elements: readonly { type?: string; isDeleted?: boolean; fileId?: string | null }[], stored: Board["files"]) {
+  const used = new Set(elements.flatMap((e) => (e.type === "image" && !e.isDeleted && e.fileId ? [e.fileId] : [])));
+  const keep: Board["files"] = {};
+  const gone: string[] = [];
+  for (const [fileId, f] of Object.entries(stored)) {
+    if (used.has(fileId)) keep[fileId] = f;
+    else gone.push(f.drive_id);
+  }
+  // Two entries can share a Drive file (a copied board): never delete one still kept.
+  const kept = new Set(Object.values(keep).map((f) => f.drive_id));
+  return { keep, gone: [...new Set(gone)].filter((id) => !kept.has(id)), missing: [...used].filter((id) => !stored[id]) };
+}
+
 /** What a board stores of Excalidraw's state: the drawing and a few view settings, never the selection or the UI. */
 export function sceneToSave(elements: readonly { isDeleted?: boolean }[], appState: Record<string, unknown>) {
   const keep = ["viewBackgroundColor", "gridSize", "gridModeEnabled", "currentItemFontFamily", "currentItemStrokeColor", "currentItemBackgroundColor"];

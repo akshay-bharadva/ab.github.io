@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addChild, addSibling, childrenOf, descendantCounts, layout, neighbour, outline, remove, reparent, repair, sceneToSave, shift, update, visible, type MapNode } from "./mindmap";
+import { addChild, addSibling, boardFiles, childrenOf, descendantCounts, layout, neighbour, outline, remove, reparent, repair, sceneToSave, shift, update, visible, type MapNode } from "./mindmap";
 
 const root: MapNode = { id: "r", text: "Trip", parent: null, order: 0 };
 const base = () => {
@@ -121,5 +121,21 @@ describe("navigation and export", () => {
   it("saves the drawing, not the selection", () => {
     const s = sceneToSave([{ isDeleted: false }, { isDeleted: true }], { viewBackgroundColor: "#fff", selectedElementIds: { x: true }, zoom: 2 });
     expect(s).toEqual({ elements: [{ isDeleted: false }], appState: { viewBackgroundColor: "#fff" } });
+  });
+  it("keeps only the pictures still on the board", () => {
+    const stored = { a: { drive_id: "d1", mime: "image/png" }, b: { drive_id: "d2", mime: "image/png" }, c: { drive_id: "d3", mime: "image/png" } };
+    const els = [
+      { type: "image", fileId: "a" },
+      { type: "image", fileId: "a" }, // a copy of the same picture
+      { type: "image", fileId: "b", isDeleted: true },
+      { type: "image", fileId: "new" },
+      { type: "rectangle" },
+    ];
+    expect(boardFiles(els, stored)).toEqual({ keep: { a: stored.a }, gone: ["d2", "d3"], missing: ["new"] });
+  });
+  it("never deletes a Drive file another kept picture uses", () => {
+    const stored = { a: { drive_id: "d1", mime: "image/png" }, b: { drive_id: "d1", mime: "image/png" } };
+    expect(boardFiles([{ type: "image", fileId: "a" }], stored).gone).toEqual([]);
+    expect(boardFiles([], stored).gone).toEqual(["d1"]);
   });
 });
