@@ -35,6 +35,7 @@ import {
   REVIEW_TEMPLATE,
   reviewTitle,
   weekLabel,
+  weekSentence,
   weekReview,
   type WeekInput,
   type WeekReview,
@@ -224,6 +225,11 @@ export function ReviewScreen() {
         </div>
       </header>
       <OsProblem error={error} />
+      {week && prev && (
+        <p data-testid="week-sentence" className="a-fade mb-4 rounded-xl border border-a-line border-l-[3px] border-l-a-accent bg-a-panel px-4 py-3 text-[15px] leading-relaxed font-medium shadow-a">
+          {weekSentence(week, prev, thisWeek)}
+        </p>
+      )}
 
       {!week || !prev ? (
         <div className="grid gap-4 md:grid-cols-3">

@@ -8,8 +8,10 @@ import { addDaysIso, dueLabel, todayIso } from "@/lib/os/dates";
 import { listAll, listHabitLogs, listRows, OsSetupError, setHabitLog, updateRow, type Task } from "@/lib/os/db";
 import { duration } from "@/lib/os/focus";
 import type { HabitLog } from "@/lib/os/habits";
+import { allDoneCheer } from "@/lib/os/cheer";
 import { todayPlan, type TodayInput } from "@/lib/os/today";
 import { cx, Skeleton } from "../admin-ui";
+import { useCheer } from "./cheer";
 import { COLOR_CLASS, OsProblem } from "./shared";
 
 // Each module loads on its own: one whose migration hasn't run is left out.
@@ -55,6 +57,7 @@ export function TodayPanel() {
   const [today] = useState(todayIso);
   const [input, setInput] = useState<TodayInput | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const cheer = useCheer();
 
   useEffect(() => {
     load(today).then(setInput, (e) => {
@@ -69,6 +72,7 @@ export function TodayPanel() {
   if (none && !error) return null; // PersonalOS isn't set up: keep the Overview about the site.
 
   const finish = async (task: Task) => {
+    if (plan.tasks && plan.tasks.total === 1) cheer({ title: "Today’s list is clear", body: "Everything due is done. Nice." });
     setInput((i) => i && { ...i, tasks: i.tasks?.map((t) => (t.id === task.id ? { ...t, status: "done" } : t)) });
     try {
       await updateRow("tasks", task.id, { status: "done" });
@@ -78,6 +82,8 @@ export function TodayPanel() {
     }
   };
   const tick = async (habitId: string, target: number) => {
+    // This panel only loads a week of history, so it cheers the day, not streaks.
+    if (plan.habits && plan.habits.left.length === 1 && plan.habits.left[0].id === habitId) cheer(allDoneCheer(plan.habits.total));
     try {
       const saved = await setHabitLog(habitId, today, target);
       if (saved) setInput((i) => (i?.habits ? { ...i, habits: { ...i.habits, logs: [...i.habits.logs.filter((l: HabitLog) => !(l.habit_id === habitId && l.day === today)), saved] } } : i));

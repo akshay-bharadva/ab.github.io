@@ -35,6 +35,8 @@ export async function reviewSuite(ctx) {
   await post("transactions", { account_id: acc.id, date: today, amount: "100.00", payee: "Refund" });
 
   await open();
+  const sentence = await b.waitFor(`document.querySelector('[data-testid=week-sentence]')?.textContent`).catch(() => null);
+  ctx.check("review: opens with the week in a sentence", /^So far this week, you finished \d+ tasks?/.test(sentence ?? ""), sentence);
   ctx.check("review: tasks finished this week are listed", (await card("review-tasks")).includes("Review: shipped it"));
   const money = await card("review-money");
   ctx.check("review: money in and out per currency", money.includes("CHF") && money.includes("42.00") && money.includes("100.00"), money.replace(/\s+/g, " ").slice(0, 200));

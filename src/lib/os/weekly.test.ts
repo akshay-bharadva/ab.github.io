@@ -5,7 +5,7 @@ import type { Habit, HabitLog } from "./habits";
 import type { Review } from "./learning";
 import type { Source } from "./library";
 import type { Account, Txn } from "./money";
-import { findReview, reviewTitle, weekLabel, weekReview } from "./weekly";
+import { findReview, reviewTitle, weekLabel, weekReview, weekSentence, type WeekReview } from "./weekly";
 
 // Week of Mon 7 – Sun 13 Dec 2026; "today" is the following Monday unless said otherwise.
 const MON = "2026-12-07";
@@ -137,5 +137,27 @@ describe("labels and the reflection note", () => {
     const note = { folder: "Reviews", title: reviewTitle(MON) } as Note;
     expect(reviewTitle(MON)).toBe("Week of 7 Dec 2026");
     expect(findReview([{ folder: "", title: reviewTitle(MON) } as Note, note], MON)).toBe(note);
+  });
+});
+
+describe("the week in a sentence", () => {
+  const base = { monday: "2026-12-07", sunday: "2026-12-13", days: [] };
+  const tasks = (n: number) => ({ done: Array.from({ length: n }, (_, i) => ({ id: `t${i}` }) as Task), added: 0, carried: [] });
+  const habit = (done: number, goal: number) => ({ habit: { id: `h${done}${goal}` } as Habit, done, goal });
+
+  it("picks the best bits and compares tasks with the week before", () => {
+    const week = { ...base, tasks: tasks(12), habits: [habit(7, 7), habit(3, 3), habit(1, 7), habit(0, 3)], focus: { minutes: 300, perDay: [], sessions: 4 } } as WeekReview;
+    expect(weekSentence(week, { ...base, tasks: tasks(8) } as WeekReview, false)).toBe("This week you finished 12 tasks (4 more than the week before), kept 2 of 4 habits on track and focused for 5 h.");
+  });
+  it("says it simply when there's one thing, and so far for this week", () => {
+    expect(weekSentence({ ...base, tasks: tasks(1) } as WeekReview, null, true)).toBe("So far this week, you finished 1 task.");
+    expect(weekSentence({ ...base, habits: [habit(2, 2)] } as WeekReview, null, true)).toBe("So far this week, you kept your habit on track.");
+  });
+  it("is kind about a quiet week", () => {
+    expect(weekSentence({ ...base, tasks: tasks(0) } as WeekReview, null, false)).toBe("A quiet week. Rest counts too.");
+  });
+  it("keeps to a few things", () => {
+    const busy = { ...base, tasks: tasks(2), focus: { minutes: 30, perDay: [], sessions: 1 }, mind: { checkins: 5, average: 3, feelings: [], good: 3, wins: [], lettingGo: 0 }, learning: { reviews: 9, remembered: null, minutes: 0 } } as WeekReview;
+    expect(weekSentence(busy, null, false)).toBe("This week you finished 2 tasks, focused for 30 min, wrote down 3 good things and checked in on 5 days.");
   });
 });

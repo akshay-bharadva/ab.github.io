@@ -3,7 +3,7 @@
 // are left out. Days are local "YYYY-MM-DD"; timestamps count on their local day.
 import { addDaysIso, isoDay } from "./dates";
 import type { Note, Task } from "./db";
-import { lastSevenDays, type FocusSession } from "./focus";
+import { duration, lastSevenDays, type FocusSession } from "./focus";
 import { daysOf, thisWeekCount, weekStart, type Habit, type HabitLog } from "./habits";
 import type { Review, StudySession } from "./learning";
 import type { Source } from "./library";
@@ -143,3 +143,31 @@ export const REVIEW_TEMPLATE = "## What went well\n\n\n## What didn’t\n\n\n## 
 
 /** This week's reflection note, if it was written. */
 export const findReview = (notes: Note[], monday: string) => notes.find((n) => n.folder === REVIEW_FOLDER && n.title === reviewTitle(monday));
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const list = (parts: string[]) => (parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
+
+/**
+ * The week in one sentence, from its best bits: "This week you finished 12
+ * tasks (4 more than the week before), kept 3 of 4 habits on track and
+ * focused for 5 h." A quiet week is said kindly.
+ */
+export function weekSentence(week: WeekReview, prev: WeekReview | null, current: boolean, max = 4): string {
+  const parts: string[] = [];
+  const done = week.tasks?.done.length ?? 0;
+  if (done) {
+    const diff = done - (prev?.tasks?.done.length ?? done);
+    parts.push(`finished ${count(done, "task")}${diff > 0 ? ` (${diff} more than the week before)` : ""}`);
+  }
+  const habits = (week.habits ?? []).filter((h) => h.goal > 0);
+  const onTrack = habits.filter((h) => h.done >= h.goal).length;
+  if (habits.length && onTrack) parts.push(onTrack === habits.length ? (habits.length === 1 ? "kept your habit on track" : `kept all ${habits.length} habits on track`) : `kept ${onTrack} of ${habits.length} habits on track`);
+  if (week.focus?.minutes) parts.push(`focused for ${duration(week.focus.minutes)}`);
+  if (week.mind?.good) parts.push(`wrote down ${count(week.mind.good, "good thing")}`);
+  if (week.mind?.checkins) parts.push(`checked in on ${count(week.mind.checkins, "day")}`);
+  const finished = week.library?.finished ?? [];
+  if (finished.length) parts.push(finished.length === 1 ? `finished “${finished[0].title}”` : `finished ${finished.length} books and articles`);
+  if (week.learning?.reviews) parts.push(`did ${count(week.learning.reviews, "review")}`);
+  if (!parts.length) return current ? "Nothing logged yet this week. There’s still time, and rest counts too." : "A quiet week. Rest counts too.";
+  return `${current ? "So far this week, you" : "This week you"} ${list(parts.slice(0, max))}.`;
+}

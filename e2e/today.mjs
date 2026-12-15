@@ -47,4 +47,13 @@ export async function todaySuite(ctx) {
   ctx.check("today: a habit ticked here is saved", !(await b.eval(`!!document.querySelector('[aria-label=${q(`Mark ${habit.name} done`)}]')`)));
   const saved = await api(`tasks?id=eq.${overdue.id}&select=status`);
   ctx.check("…as done in the database", saved[0]?.status === "done", JSON.stringify(saved));
+
+  // Finishing everything due from the Overview says so.
+  for (let i = 0; i < 20; i++) {
+    const left = await b.eval(`document.querySelectorAll('[data-today-task] button[aria-label^="Complete"]').length`);
+    if (!left) break;
+    await b.eval(`document.querySelector('[data-today-task] button[aria-label^="Complete"]').click()`);
+    await sleep(250);
+  }
+  ctx.check("today: finishing the last task due gets a cheer", Boolean(await b.waitFor(`document.body.innerText.includes('Today’s list is clear')`).catch(() => false)));
 }

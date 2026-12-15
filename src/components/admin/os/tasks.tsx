@@ -11,6 +11,7 @@ import { Button, cx, EmptyState, IconButton, Input, Kbd, Select, Skeleton, Texta
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
+import { Burst } from "./cheer";
 import { COLOR_CLASS, OsProblem, PRIORITY } from "./shared";
 
 const VIEWS: { view: View; label: string; icon: typeof Inbox; count: "today" | "upcoming" | "inbox" | "all" | null }[] = [
@@ -77,18 +78,30 @@ export function TasksScreen() {
     (task: Task) => {
       const reopen = !isOpen(task);
       patch(task, { status: reopen ? "todo" : "done" });
-      if (!reopen)
+      // Was this the last thing due today (or overdue)? Then say so.
+      const due = (tasks ?? []).filter((t) => isOpen(t) && t.due_on !== null && t.due_on <= today);
+      const cleared = !reopen && due.length > 0 && due.every((t) => t.id === task.id);
+      if (!reopen) {
+        const name = `Completed “${task.title.length > 40 ? task.title.slice(0, 40) + "…" : task.title}”`;
+        const undo = (
+          <button type="button" className="font-medium text-a-text underline underline-offset-2" onClick={() => patch({ ...task, status: "done" }, { status: task.status })}>
+            Undo
+          </button>
+        );
         toast({
           tone: "ok",
-          title: `Completed “${task.title.length > 40 ? task.title.slice(0, 40) + "…" : task.title}”`,
-          body: (
-            <button type="button" className="font-medium text-a-text underline underline-offset-2" onClick={() => patch({ ...task, status: "done" }, { status: task.status })}>
-              Undo
-            </button>
+          title: cleared ? "Today’s list is clear" : name,
+          body: cleared ? (
+            <>
+              {name}. {undo}
+            </>
+          ) : (
+            undo
           ),
         });
+      }
     },
-    [patch, toast],
+    [patch, toast, tasks, today],
   );
 
   const ensureProject = useCallback(
@@ -318,6 +331,8 @@ function Chip({ icon, children }: { icon?: React.ReactNode; children: React.Reac
 function TaskRow({ task, today, project, selected, onToggle, onOpen }: { task: Task; today: string; project?: Project; selected: boolean; onToggle: () => void; onOpen: () => void }) {
   const done = !isOpen(task);
   const overdue = !done && task.due_on !== null && task.due_on < today;
+  // Bumped when it's ticked here, to play the pop once.
+  const [pop, setPop] = useState(0);
   return (
     <li className={cx("group flex items-start gap-3 rounded-md px-2 py-2 hover:bg-a-hover", selected && "bg-a-accent-soft hover:bg-a-accent-soft")} data-task={task.title}>
       <button
@@ -325,14 +340,18 @@ function TaskRow({ task, today, project, selected, onToggle, onOpen }: { task: T
         role="checkbox"
         aria-checked={done}
         aria-label={done ? `Mark “${task.title}” as not done` : `Complete “${task.title}”`}
-        onClick={onToggle}
+        onClick={() => {
+          if (!done) setPop((p) => p + 1);
+          onToggle();
+        }}
         className={cx(
           "mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors relative pointer-coarse:after:absolute pointer-coarse:after:-inset-3 pointer-coarse:after:content-['']",
           done ? "border-a-faint bg-a-faint text-a-bg" : PRIORITY[task.priority].ring,
           !done && "hover:bg-a-hover",
         )}
       >
-        {done ? <Check className="size-3" strokeWidth={3} /> : <Check className="size-3 opacity-0 group-hover:opacity-40" strokeWidth={3} />}
+        {done ? <Check key={pop} className={cx("size-3", pop > 0 && "a-tick")} strokeWidth={3} /> : <Check className="size-3 opacity-0 group-hover:opacity-40" strokeWidth={3} />}
+        {done && pop > 0 && <Burst key={`b${pop}`} className="text-a-accent" dots={6} />}
       </button>
       <button type="button" onClick={onOpen} aria-expanded={selected} className="min-w-0 flex-1 text-left">
         <span className={cx("block text-[13.5px] leading-snug", done && "text-a-faint line-through")}>{task.title}</span>
