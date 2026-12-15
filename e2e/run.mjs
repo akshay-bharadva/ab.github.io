@@ -11,6 +11,7 @@ import { adminSuite } from "./admin.mjs";
 import { launch } from "./cdp.mjs";
 import { contentSuite } from "./content.mjs";
 import { editorSuite } from "./editor.mjs";
+import { dailySuite } from "./daily.mjs";
 import { documentsSuite } from "./documents.mjs";
 import { liveSuite } from "./live.mjs";
 import { calendarSuite } from "./calendar.mjs";
@@ -128,7 +129,7 @@ try {
     console.log("\n— editing pages —");
     await documentsSuite(ctx);
   }
-  const solo = { editor: editorSuite, canvas: canvasSuite, inventory: inventorySuite, discover: discoverSuite, analytics: analyticsSuite }[only];
+  const solo = { daily: dailySuite, editor: editorSuite, canvas: canvasSuite, inventory: inventorySuite, discover: discoverSuite, analytics: analyticsSuite }[only];
   if (solo) {
     await adminSuite(ctx);
     await contentSuite(ctx);
@@ -158,6 +159,7 @@ try {
     await inventorySuite(ctx);
     await discoverSuite(ctx);
     await analyticsSuite(ctx);
+    await dailySuite(ctx);
     await navSuite(ctx);
     await pwaSuite(ctx);
     await backupStatusSuite(ctx);

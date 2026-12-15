@@ -2,6 +2,12 @@ import type { Note } from "./db";
 
 export type NoteFilter = { kind: "all" } | { kind: "pinned" } | { kind: "journal" } | { kind: "folder"; name: string };
 
+/** "Tuesday, 15 December 2026": the title of a day's journal note. */
+export function journalTitle(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
 const WIKI = /\[\[([^[\]\n]{1,200})\]\]/g;
 
 /** Titles a note links to with [[Title]]. */

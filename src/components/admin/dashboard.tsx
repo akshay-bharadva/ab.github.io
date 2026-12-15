@@ -8,6 +8,7 @@ import { listItems, listMessages, type ListRow, type Message } from "@/lib/admin
 import { daysSince, timeAgo } from "@/lib/admin/time";
 import { PageTitle, Shell } from "./admin-shell";
 import { Badge, Button, buttonClass, Card, cx, EmptyState, Notice, Skeleton, StatusBadge } from "./admin-ui";
+import { DailyHome } from "./os/daily";
 import { TodayPanel } from "./os/today";
 import { EnrollTotp, GateNotice, SignOutButton } from "./screens";
 import { useToast } from "./toast";
@@ -104,6 +105,7 @@ export function DashboardScreen() {
 
       <Notice tone="bad">{error}</Notice>
 
+      <DailyHome />
       <TodayPanel />
 
       {/* Health strip */}

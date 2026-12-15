@@ -6,7 +6,7 @@ import { ConflictError } from "@/lib/admin/content";
 import { timeAgo } from "@/lib/admin/time";
 import { todayIso } from "@/lib/os/dates";
 import { deleteRow, insertRow, listAll, updateRow, type Note } from "@/lib/os/db";
-import { backlinks, filterNotes, findByTitle, folders, snippet, type NoteFilter } from "@/lib/os/notes";
+import { backlinks, filterNotes, findByTitle, folders, journalTitle, snippet, type NoteFilter } from "@/lib/os/notes";
 import { Shell } from "../admin-shell";
 import { Button, cx, EmptyState, IconButton, Input, Kbd, Notice, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
@@ -16,10 +16,6 @@ import { PageEditor } from "../editor";
 import { OsProblem } from "./shared";
 
 const sameFilter = (a: NoteFilter, b: NoteFilter) => a.kind === b.kind && (a.kind !== "folder" || (b.kind === "folder" && a.name === b.name));
-const journalTitle = (day: string) => {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-};
 
 export function NotesScreen() {
   const { screen, error: gateError } = useAdminGate(["ready"]);
