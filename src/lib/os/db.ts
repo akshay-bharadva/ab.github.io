@@ -1,6 +1,7 @@
 // PersonalOS data access. Everything is in the `os` schema, readable only by
 // the owner with MFA (docs/ARCHITECTURE.md §11). Rows are small and there is
 // one user, so screens load whole tables and filter in the browser.
+import type { SiteView } from "@/lib/analytics";
 import { adminClient } from "@/lib/admin/client";
 import { ConflictError } from "@/lib/admin/content";
 import type { CalEvent, Calendar, EventException } from "./calendar";
@@ -119,6 +120,12 @@ export async function updateRow<N extends Name>(name: N, id: string, patch: Part
   return data[0] as Tables[N];
 }
 
+/** Daily page-view counts from `since` (YYYY-MM-DD, UTC) on. */
+export async function listSiteViews(since: string): Promise<SiteView[]> {
+  const db = await os();
+  return every(() => db.from("site_views").select("*", { count: "exact" }).gte("day", since).order("day").order("path").order("referrer"));
+}
+
 /** Habit logs from `since` (YYYY-MM-DD) on. Logs have no archive state. */
 export async function listHabitLogs(since: string): Promise<HabitLog[]> {
   const db = await os();
@@ -181,7 +188,15 @@ export async function exportTable(t: { schema: "public" | "os"; name: string; ke
   const client = await adminClient();
   const db = t.schema === "os" ? client.schema("os") : client;
   try {
-    return { rows: await every<Record<string, unknown>>(() => db.from(t.name as never).select("*", { count: "exact" }).order(t.key)) };
+    // A key can be several columns ("day,path,referrer"): pages need a stable, unique order.
+    const keys = t.key.split(",");
+    return {
+      rows: await every<Record<string, unknown>>(() => {
+        let q = db.from(t.name as never).select("*", { count: "exact" }).order(keys[0]);
+        for (const k of keys.slice(1)) q = q.order(k);
+        return q;
+      }),
+    };
   } catch (e) {
     if (e instanceof OsSetupError) return { missing: true };
     throw e;

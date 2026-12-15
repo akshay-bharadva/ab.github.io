@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, Wind, X } from "lucide-react";
+import { BarChart3, BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -61,6 +61,12 @@ const NAV: { group: string; items: NavItem[] }[] = [
         icon: Inbox,
         match: (p) => p.startsWith("/admin/messages/"),
         badge: "unread",
+      },
+      {
+        href: "/admin/analytics/",
+        label: "Analytics",
+        icon: BarChart3,
+        match: (p) => p.startsWith("/admin/analytics/"),
       },
     ],
   },
@@ -141,7 +147,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
         href: "/admin/mind/",
         label: "Check-in & tools",
         icon: HeartPulse,
-        match: (p) => p.startsWith("/admin/mind/") && !["worry", "ground", "kind", "good", "treats", "values", "memories", "letters", "boundaries", "urges"].some((x) => p.startsWith(`/admin/mind/${x}/`)),
+        match: (p) => p.startsWith("/admin/mind/") && !["worry", "ground", "kind", "good", "treats", "values", "memories", "letters", "boundaries", "urges", "insights"].some((x) => p.startsWith(`/admin/mind/${x}/`)),
       },
       {
         href: "/admin/mind/worry/",
@@ -202,6 +208,12 @@ const NAV: { group: string; items: NavItem[] }[] = [
         label: "Boundaries",
         icon: Shield,
         match: (p) => p.startsWith("/admin/mind/boundaries/"),
+      },
+      {
+        href: "/admin/mind/insights/",
+        label: "Insights",
+        icon: LineChart,
+        match: (p) => p.startsWith("/admin/mind/insights/"),
       },
     ],
   },

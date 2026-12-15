@@ -182,6 +182,24 @@ export function resolverScript(): string {
   return `(function(){try{var b=${JSON.stringify(basePath)},p=location.pathname;if(b&&p.indexOf(b)===0)p=p.slice(b.length);if(new RegExp(${JSON.stringify(pattern)}).test(p)&&!(Number(sessionStorage.getItem("live:down-until")||0)>Date.now()))document.documentElement.dataset.resolving="1";}catch(e){}})();`;
 }
 
+/**
+ * Counts one page view (docs/ARCHITECTURE.md §11, Analytics): a path and a
+ * referring host name, nothing about the visitor. A plain fetch, so
+ * supabase-js isn't loaded for it; it ignores failures (a lost count
+ * doesn't matter) and respects the circuit breaker.
+ */
+export function trackPageView(path: string, referrer: string): void {
+  if (!ENV || breakerOpen()) return;
+  fetch(`${ENV.url}/rest/v1/rpc/track_view`, {
+    method: "POST",
+    keepalive: true,
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    headers: { apikey: ENV.key, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_path: path, p_referrer: referrer }),
+  }).catch(() => {});
+}
+
 export type ContactInput = { name: string; email: string; reason: string; body: string; website: string };
 
 /**

@@ -8,6 +8,7 @@
 //   GET  /__control/storage                                → objects in the os-files bucket
 //   GET  /__fixtures/feed.xml, /__fixtures/blog/            → a feed, and a page that links to an Atom feed
 //   POST /__control/feed     {items:number}                 → how many items feed.xml has (default 3)
+//   POST /__control/views    {rows:[{day,path,referrer,views}]} → add past page-view counts
 // Auth (GoTrue) for the admin flow: two accounts, unsigned JWTs carrying
 // `aal`, TOTP enrolment, and a fixed valid code (VALID_TOTP).
 import http from "node:http";
@@ -130,6 +131,7 @@ const db = {
   "os.try_list": [],
   "os.places": [],
   "os.items": [],
+  "os.site_views": [],
 };
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
@@ -186,7 +188,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.feeds": () => false, "os.feed_items": () => false, "os.try_list": () => false, "os.places": () => false, "os.items": () => false, "os.boards": () => false, "os.mindmaps": () => false, "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.site_views": () => false, "os.feeds": () => false, "os.feed_items": () => false, "os.try_list": () => false, "os.places": () => false, "os.items": () => false, "os.boards": () => false, "os.mindmaps": () => false, "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -398,6 +400,8 @@ async function table(req, res, name, query) {
     return send(res, 200, project(page, query), extra);
   }
   if (!owner) return denied(res);
+  // Like the grants: page views come in only through track_view; the owner can read and clear them.
+  if (name === "os.site_views" && req.method !== "DELETE") return send(res, 403, { code: "42501", message: "permission denied for table site_views" });
   const now = new Date().toISOString();
   if (req.method === "POST") {
     const body = await readBody(req);
@@ -540,6 +544,30 @@ async function submitMessage(req, res) {
   return send(res, 200, true);
 }
 
+// Like public.track_view: anyone may count a view; bad input is dropped quietly; 300 rows a day, then "(other)".
+const viewDays = new Map();
+async function trackView(req, res) {
+  if (!req.headers.apikey) return send(res, 401, { message: "No API key found in request" });
+  const b = await readBody(req);
+  const day = new Date().toISOString().slice(0, 10);
+  let path = String(b.p_path ?? "").toLowerCase();
+  let ref = String(b.p_referrer ?? "").toLowerCase();
+  if (path.length > 200 || !/^\/[a-z0-9._~/-]{0,199}$/.test(path) || path.includes("..") || /^\/admin(\/|$)/.test(path)) return send(res, 200, null);
+  if (ref.length > 100 || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(ref)) ref = "";
+  const rows = db["os.site_views"];
+  const hit = rows.find((v) => v.day === day && v.path === path && v.referrer === ref);
+  if (hit) hit.views++;
+  else {
+    const n = viewDays.get(day) ?? 0;
+    if (n >= 300) [path, ref] = ["(other)", ""];
+    else viewDays.set(day, n + 1);
+    const other = rows.find((v) => v.day === day && v.path === path && v.referrer === ref);
+    if (other) other.views++;
+    else rows.push({ day, path, referrer: ref, views: 1 });
+  }
+  return send(res, 200, null);
+}
+
 // ── Storage: the os-files bucket (private: owner with MFA only, 50 MB a file) ──
 const objects = new Map(); // name → { bytes: Buffer, type }
 const signed = new Map(); // token → name
@@ -634,6 +662,7 @@ http
       else if (action === "os-exposed") osExposed = body.exposed;
       else if (action === "backup") lastBackup = body.backup;
       else if (action === "feed") fixtureItems = body.items ?? 3;
+      else if (action === "views") db["os.site_views"].push(...body.rows); // past days of page views
       else if (action === "publish") {
         db.posts = db.posts.filter((p) => p.slug !== body.slug);
         db.posts.push(post(body.slug, body.title, body.body_md));
@@ -744,6 +773,7 @@ http
       });
     }
     if (url.pathname === "/rest/v1/rpc/submit_message") return submitMessage(req, res);
+    if (url.pathname === "/rest/v1/rpc/track_view") return trackView(req, res);
     if (url.pathname.startsWith("/rest/v1/rpc/feed")) return feedRpc(req, res, url.pathname.slice(13));
     const fixture = {
       "/__fixtures/feed.xml": ["application/rss+xml; charset=utf-8", fixtureFeed],

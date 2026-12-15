@@ -99,6 +99,8 @@ Keep-alive: `.github/workflows/keepalive.yml` writes a heartbeat row every 3 day
 
 Feeds: `.github/workflows/feeds.yml` fetches the feeds you follow in Discover every 3 hours, using the same `SUPABASE_SECRET_KEY` secret. That key can only call the three feed functions in the database, nothing else.
 
+Analytics: with Supabase on, the public site counts page views anonymously: no cookies, no IP addresses, only a daily count per page and referring site. Robots, browsers asking not to be tracked, and (if you choose) your own browser aren't counted. See them under Site → Analytics in the admin.
+
 Auto-rebuild on publish (optional): see the header of `supabase/migrations/20261210000200_rebuild_on_publish.sql`.
 
 **Never** put the secret key in a `NEXT_PUBLIC_` variable. The build stops if you do.

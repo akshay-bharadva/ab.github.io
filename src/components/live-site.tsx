@@ -3,7 +3,9 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import type { Site } from "@/lib/content/schemas";
-import { fetchContentRevision, fetchSnapshot, liveEnabled, whenIdle, type SiteSnapshot } from "@/lib/live";
+import { IGNORE_KEY, referrerHost, shouldCount, viewPath } from "@/lib/analytics";
+import { fetchContentRevision, fetchSnapshot, liveEnabled, trackPageView, whenIdle, type SiteSnapshot } from "@/lib/live";
+import { basePath } from "@/lib/site-url";
 import { applySiteAppearance } from "./appearance-store";
 import { SiteChrome } from "./site-chrome";
 
@@ -87,7 +89,33 @@ export function LiveSiteChrome({ site, revision, children }: { site: Site; revis
   return (
     <>
       <LiveRefresher revision={revision} builtSite={site} />
+      <PageViews />
       <SiteChrome site={current}>{children}</SiteChrome>
     </>
   );
+}
+
+// One anonymous count per page shown (docs/ARCHITECTURE.md §11, Analytics).
+// The referrer only counts for the page a visitor arrived on: later pages
+// were reached from this site.
+let firstView = true;
+function PageViews() {
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!liveEnabled) return;
+    return whenIdle(() => {
+      const referrer = firstView ? referrerHost(document.referrer, location.hostname) : "";
+      firstView = false;
+      let ignored = false;
+      try {
+        ignored = localStorage.getItem(IGNORE_KEY) === "1";
+      } catch {
+        /* storage blocked: count */
+      }
+      const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
+      const path = viewPath(location.pathname, basePath);
+      if (path && shouldCount(nav, ignored)) trackPageView(path, referrer);
+    });
+  }, [pathname]);
+  return null;
 }

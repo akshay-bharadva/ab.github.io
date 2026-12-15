@@ -53,6 +53,7 @@ export const EXPORT_TABLES: ExportTable[] = [
   { schema: "os", name: "feeds", label: "Feeds", group: "Discover", key: "id" },
   { schema: "os", name: "feed_items", label: "Feed items (read and saved)", group: "Discover", key: "id" },
   { schema: "os", name: "try_list", label: "Things to try", group: "Discover", key: "id" },
+  { schema: "os", name: "site_views", label: "Site page views (daily counts)", group: "Analytics", key: "day,path,referrer" },
   { schema: "os", name: "places", label: "Inventory places", group: "Inventory", key: "id" },
   { schema: "os", name: "items", label: "Inventory (photos and receipts are in Drive)", group: "Inventory", key: "id" },
   { schema: "os", name: "folders", label: "Drive folders", group: "Drive", key: "id" },
