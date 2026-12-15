@@ -1,6 +1,6 @@
 // Learning: spaced repetition on topics (a simplified SM-2, like Anki's),
 // plus study time. Grades: 0 again · 1 hard · 2 good · 3 easy.
-import { addDaysIso, daysBetween } from "./dates";
+import { addDaysIso, daysBetween, isoDay } from "./dates";
 
 export type Subject = { id: string; name: string; color: string; sort_order: number; created_at: string; updated_at: string; archived_at: string | null };
 export type TopicStatus = "learning" | "paused" | "mastered";
@@ -109,3 +109,23 @@ export function retention(reviews: Review[], now = Date.now()): number | null {
   const recent = reviews.filter((r) => now - Date.parse(r.reviewed_at) <= 30 * 86_400_000);
   return recent.length ? recent.filter((r) => r.grade > 0).length / recent.length : null;
 }
+
+/**
+ * The end of a review session, in words: what was remembered, whether
+ * anything else is due today, and the run of days with reviews (`run`
+ * counts today once this session is saved).
+ */
+export function sessionWrap(grades: number[], dueLeft: number, run: { current: number; best: number }): { title: string; lines: string[]; clear: boolean } {
+  const again = grades.filter((g) => g === 0).length;
+  const n = grades.length;
+  const title = n === 0 ? "Nothing reviewed" : again === 0 ? (n === 1 ? "Remembered it" : `All ${n} remembered`) : `Reviewed ${n} topic${n === 1 ? "" : "s"}`;
+  const lines = [again ? `${again} to see again tomorrow. The rest come back when they’re due.` : "They come back when they’re due, a little further apart each time."];
+  const clear = n > 0 && dueLeft === 0;
+  if (clear) lines.push("Nothing else is due today.");
+  else if (dueLeft > 0) lines.push(`${dueLeft} more due today, whenever you’re ready.`);
+  if (run.current >= 2) lines.push(run.best >= 3 && run.current >= run.best ? `${run.current} days of reviews in a row, your longest yet.` : `${run.current} days of reviews in a row.`);
+  return { title, lines, clear };
+}
+
+/** Local days with at least one review. */
+export const reviewDays = (reviews: Pick<Review, "reviewed_at">[]) => reviews.map((r) => isoDay(new Date(r.reviewed_at)));

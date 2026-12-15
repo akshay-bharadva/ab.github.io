@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueQueue, minutesThisWeek, nextLabel, retention, schedule, shortInterval, type Topic } from "./learning";
+import { dueQueue, minutesThisWeek, nextLabel, retention, schedule, sessionWrap, shortInterval, type Topic } from "./learning";
 
 const TODAY = "2026-12-14";
 let n = 0;
@@ -86,5 +86,20 @@ describe("stats", () => {
     const r = (grade: number, daysAgo: number) => ({ id: "", topic_id: "", grade, interval_days: 1, created_at: "", reviewed_at: new Date(now - daysAgo * 86_400_000).toISOString() });
     expect(retention([r(2, 1), r(0, 2), r(3, 3), r(2, 4), r(0, 40)], now)).toBe(0.75);
     expect(retention([], now)).toBeNull();
+  });
+});
+
+describe("the end of a review session", () => {
+  it("says what was remembered and whether the day is clear", () => {
+    expect(sessionWrap([2, 3, 2], 0, { current: 1, best: 1 })).toEqual({ title: "All 3 remembered", lines: ["They come back when they’re due, a little further apart each time.", "Nothing else is due today."], clear: true });
+    const w = sessionWrap([0, 2], 4, { current: 1, best: 5 });
+    expect(w.title).toBe("Reviewed 2 topics");
+    expect(w.lines).toEqual(["1 to see again tomorrow. The rest come back when they’re due.", "4 more due today, whenever you’re ready."]);
+    expect(w.clear).toBe(false);
+  });
+  it("counts the run of review days, and a new longest", () => {
+    expect(sessionWrap([2], 0, { current: 4, best: 9 }).lines.at(-1)).toBe("4 days of reviews in a row.");
+    expect(sessionWrap([2], 0, { current: 6, best: 6 }).lines.at(-1)).toBe("6 days of reviews in a row, your longest yet.");
+    expect(sessionWrap([2], 0, { current: 1, best: 6 }).lines).not.toContain(expect.stringMatching(/in a row/));
   });
 });

@@ -163,4 +163,18 @@ export async function moneySuite(ctx) {
   await sleep(400);
   await open("#overview");
   ctx.check("money: the account is gone", !(await b.eval(`!!document.querySelector('[data-account="Savings"]')`)) && (await b.eval(`!!document.querySelector('[data-account="Current"]')`)));
+
+  // A big spend early last month: this month is going lighter, and it says so.
+  const token = await b.eval(`JSON.parse(sessionStorage.getItem('admin-auth')).access_token`);
+  const rest = (path, init = {}) =>
+    fetch(`http://localhost:8787/rest/v1/${path}`, { ...init, headers: { apikey: "x", Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Accept-Profile": "os", "Content-Profile": "os", Prefer: "return=representation" } }).then((r) => r.json());
+  const current = (await rest("accounts")).find((a) => a.name === "Current");
+  const now = new Date();
+  const lastMonth = iso(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  await rest("transactions", { method: "POST", body: JSON.stringify({ account_id: current.id, date: lastMonth, amount: -100000, payee: "Pace e2e" }) });
+  // Same page, new hash: reload so it reads the database again.
+  await b.goto(`${ctx.base}/admin/`, 200);
+  await open("#overview");
+  const pace = await b.waitFor(`document.querySelector('[data-testid=spending-pace]')?.textContent`);
+  ctx.check("money: spending is compared with this time last month", /^Spending: \d{1,2}% less than this time last month\.$/.test(pace ?? ""), pace);
 }

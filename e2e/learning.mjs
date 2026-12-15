@@ -72,6 +72,7 @@ export async function learningSuite(ctx) {
   await key(first === "Subjunctive" ? "1" : "3");
   await b.waitFor(`!!document.querySelector('[data-testid=review-done]')`);
   ctx.check("learning: the summary counts what to see again", (await has("Reviewed 2 topics")) && (await has("1 to see again tomorrow")));
+  ctx.check("learning: clearing the queue says the day is clear", (await has("Nothing else is due today.")) && (await b.eval(`document.querySelector('[data-testid=review-done]').dataset.clear`)) === "true");
   await click("Done");
 
   await open();

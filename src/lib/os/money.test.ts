@@ -15,6 +15,7 @@ import {
   parseCsv,
   parseDate,
   parseMoney,
+  spendingPace,
   toAmount,
   type Account,
   type Budget,
@@ -178,5 +179,20 @@ describe("CSV import", () => {
     ]);
     expect(out[0].line).toBe(2);
     expect(importRows([["2026-12-05", "Card", "20"]], { date: 0, payee: 1, amount: 2, debit: -1, credit: -1, note: -1 }, "YMD", "a", [], true)[0].amount).toBe(-2000);
+  });
+});
+
+describe("spending pace", () => {
+  it("compares this month so far with the same days of last month", () => {
+    const txns = [txn("a", "2026-11-03", -100), txn("a", "2026-11-14", -100), txn("a", "2026-11-20", -500), txn("a", "2026-12-02", -150), txn("a", "2026-12-10", 2000), txn("a", "2026-12-12", -50, { transfer_id: "x" })];
+    expect(spendingPace(txns, "2026-12-15")).toEqual({ now: 15000, then: 20000, less: true, line: "25% less than this time last month." });
+    expect(spendingPace([...txns, txn("a", "2026-12-15", -150)], "2026-12-15")?.line).toBe("50% more than this time last month.");
+    expect(spendingPace([...txns, txn("a", "2026-12-15", -52)], "2026-12-15")?.line).toBe("About the same as this time last month.");
+  });
+  it("clamps to the end of a short month, and says nothing without a comparison", () => {
+    expect(spendingPace([txn("a", "2026-02-28", -100), txn("a", "2026-03-30", -50)], "2026-03-31")?.less).toBe(true);
+    expect(spendingPace([txn("a", "2026-12-02", -150)], "2026-12-15")).toBeNull();
+    expect(spendingPace([txn("a", "2026-11-02", -15000), txn("a", "2026-12-02", -1)], "2026-12-15")?.line).toBe("99% less than this time last month.");
+    expect(spendingPace([txn("a", "2026-11-02", -150)], "2026-12-15")?.line).toBe("Nothing spent yet this month.");
   });
 });

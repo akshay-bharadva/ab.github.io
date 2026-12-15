@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { dayRun } from "@/lib/os/cheer";
 import { todayIso } from "@/lib/os/dates";
 import {
   COLORS,
@@ -34,6 +35,8 @@ import {
   type Subject,
   type Topic,
   type TopicStatus,
+  reviewDays,
+  sessionWrap,
 } from "@/lib/os/learning";
 import { Shell } from "../admin-shell";
 import {
@@ -50,6 +53,7 @@ import {
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
+import { Burst } from "./cheer";
 import { COLOR_CLASS, MarkdownView, OsProblem, useMarkdown } from "./shared";
 
 type Data = {
@@ -644,20 +648,24 @@ function ReviewSession({
   }, [shown, grade, finished, onDone]);
 
   if (finished) {
-    const again = grades.filter((g) => g === 0).length;
+    // `data` already holds this session's reviews and new due dates.
+    const w = sessionWrap(grades, dueQueue(data.topics, today).length, dayRun(reviewDays(data.reviews), today));
     return (
       <section
-        className="rounded-xl border border-a-line bg-a-panel p-8 text-center shadow-a"
+        className="a-pop rounded-xl border border-a-line bg-a-panel p-8 text-center shadow-a"
         data-testid="review-done"
+        data-clear={w.clear || undefined}
       >
-        <Check className="mx-auto mb-2 size-6 text-a-ok" />
-        <p className="text-[16px] font-semibold">
-          Reviewed {grades.length} topic{grades.length === 1 ? "" : "s"}
-        </p>
-        <p className="mt-1 text-[13px] text-a-muted">
-          {again ? `${again} to see again tomorrow.` : "All remembered."} The
-          rest come back when they’re due.
-        </p>
+        <span className="relative mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-a-ok/15 text-a-ok">
+          <Check className="a-tick size-6" />
+          {grades.length > 0 && <Burst className="text-a-ok" dots={8} />}
+        </span>
+        <p className="text-[16px] font-semibold">{w.title}</p>
+        {w.lines.map((l) => (
+          <p key={l} className="mt-1 text-[13px] text-a-muted">
+            {l}
+          </p>
+        ))}
         <Button className="mt-4" onClick={onDone}>
           Done
         </Button>

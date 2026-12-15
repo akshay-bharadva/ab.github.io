@@ -13,6 +13,7 @@ import {
   formatMoney,
   guessCurrency,
   monthFlow,
+  spendingPace,
   monthOf,
   netWorth,
   normPayee,
@@ -266,6 +267,7 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
         {worth.map((w) => {
           const ids = new Set(accounts.filter((a) => a.currency === w.currency).map((a) => a.id));
           const flow = monthFlow(txns, month, ids);
+          const pace = spendingPace(txns, todayIso(), ids);
           return (
             <div key={w.currency} className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a" data-net-worth={w.currency}>
               <p className="text-[12px] text-a-muted">Net worth{currencies.length > 1 ? ` · ${w.currency}` : ""}</p>
@@ -278,6 +280,11 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
                   Out <span className="text-a-text">{formatMoney(flow.spending, w.currency)}</span>
                 </span>
               </p>
+              {pace && (
+                <p className={cx("mt-1 text-[12px]", pace.less ? "text-a-ok" : "text-a-muted")} data-testid="spending-pace">
+                  Spending: {pace.line}
+                </p>
+              )}
             </div>
           );
         })}

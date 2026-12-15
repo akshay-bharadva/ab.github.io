@@ -323,3 +323,25 @@ export function importRows(rows: string[][], map: Mapping, format: DateFormat, a
     return { line: i + 2, date, payee, amount, note: cell(map.note).slice(0, 1000), problem, duplicate };
   });
 }
+
+/**
+ * Spending so far this month against the same days of last month, in words.
+ * Null when there's nothing to compare. Never scolds: more is said plainly.
+ */
+export function spendingPace(txns: Txn[], today: string, accountIds?: Set<string>): { now: number; then: number; line: string; less: boolean } | null {
+  const month = monthOf(today);
+  const prev = addMonths(month, -1);
+  const day = Number(today.slice(8, 10));
+  const lastDay = Number(monthEnd(prev).slice(8, 10));
+  const cutoff = `${prev.slice(0, 8)}${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+  const spent = (from: string, to: string) =>
+    txns.reduce((n, t) => (t.transfer_id || t.date < from || t.date > to || (accountIds && !accountIds.has(t.account_id)) || cents(t.amount) >= 0 ? n : n - cents(t.amount)), 0);
+  const now = spent(month, today);
+  const then = spent(prev, cutoff);
+  if (!then) return null;
+  if (!now) return { now, then, less: true, line: "Nothing spent yet this month." };
+  // Never "100% less" while something was spent.
+  const pct = Math.max(-99, Math.round(((now - then) / then) * 100));
+  if (Math.abs(pct) < 5) return { now, then, less: false, line: "About the same as this time last month." };
+  return pct < 0 ? { now, then, less: true, line: `${-pct}% less than this time last month.` } : { now, then, less: false, line: `${pct}% more than this time last month.` };
+}
