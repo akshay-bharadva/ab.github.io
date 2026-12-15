@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byTask, clock, dayStreak, duration, focusedMin, lastSevenDays, overdueEnd, remaining, type FocusSession } from "./focus";
+import { byTask, clock, dayStreak, duration, focusedMin, lastSevenDays, overdueEnd, remaining, sessionWrap, type FocusSession } from "./focus";
 
 const at = (day: string, time: string) => new Date(`${day}T${time}:00`).toISOString();
 let n = 0;
@@ -66,5 +66,17 @@ describe("totals", () => {
     expect(duration(40)).toBe("40 min");
     expect(duration(85)).toBe("1 h 25 min");
     expect(duration(120)).toBe("2 h");
+  });
+});
+
+describe("the end of a session", () => {
+  it("says how today stands against the goal", () => {
+    expect(sessionWrap(25, 25, 60, { before: 0, after: 1 })).toEqual({ lines: ["25 min today, 35 min to your goal."], goalHit: false });
+    expect(sessionWrap(75, 25, 60, { before: 3, after: 3 })).toEqual({ lines: ["That’s your 1 h for today. Well done."], goalHit: true });
+    expect(sessionWrap(100, 25, 60, { before: 3, after: 3 }).lines).toEqual(["1 h 40 min today, past your goal."]);
+  });
+  it("counts the run of focus days when today starts it again", () => {
+    expect(sessionWrap(25, 25, 60, { before: 2, after: 3 }).lines.at(-1)).toBe("3 days of focus in a row.");
+    expect(sessionWrap(25, 25, 60, { before: 0, after: 1 }).lines).toHaveLength(1);
   });
 });

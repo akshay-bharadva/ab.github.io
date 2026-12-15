@@ -7,7 +7,7 @@ import { cx } from "../admin-ui";
 import { useToast } from "../toast";
 
 /** How much of today is done: a ring that fills, with the count in the middle. */
-export function ProgressRing({ done, total, size = 44, className }: { done: number; total: number; size?: number; className?: string }) {
+export function ProgressRing({ done, total, size = 44, className, label, text }: { done: number; total: number; size?: number; className?: string; label?: string; text?: string }) {
   const stroke = 4;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -21,7 +21,7 @@ export function ProgressRing({ done, total, size = 44, className }: { done: numb
     if (full) setFilled((n) => n + 1);
   }
   return (
-    <span className={cx("relative inline-grid shrink-0 place-items-center", className)} style={{ width: size, height: size }} role="img" aria-label={`${done} of ${total} done today`} data-testid="day-ring" data-full={full || undefined}>
+    <span className={cx("relative inline-grid shrink-0 place-items-center", className)} style={{ width: size, height: size }} role="img" aria-label={label ?? `${done} of ${total} done today`} data-testid="day-ring" data-full={full || undefined}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--a-line)" strokeWidth={stroke} />
         <circle
@@ -38,7 +38,7 @@ export function ProgressRing({ done, total, size = 44, className }: { done: numb
         />
       </svg>
       <span className="absolute text-[11.5px] font-semibold tabular-nums" aria-hidden>
-        {full ? "✓" : `${done}/${total}`}
+        {full ? "✓" : (text ?? `${done}/${total}`)}
       </span>
       {full && filled > 0 && <Burst key={filled} className="text-a-ok" />}
     </span>

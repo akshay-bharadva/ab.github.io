@@ -88,3 +88,18 @@ export function dayStreak(sessions: FocusSession[], today: string): number {
   }
   return n;
 }
+
+/** Daily focus goals to choose from, in minutes. */
+export const GOALS = [30, 60, 90, 120, 180, 240];
+
+/**
+ * What a finished session adds up to: how today stands against the goal,
+ * whether this one reached it, and the run of focus days when it's grown.
+ * `todayMin` includes the session just finished (`justMin`).
+ */
+export function sessionWrap(todayMin: number, justMin: number, goal: number, streak: { before: number; after: number }): { lines: string[]; goalHit: boolean } {
+  const goalHit = todayMin >= goal && todayMin - justMin < goal;
+  const lines = [goalHit ? `That’s your ${duration(goal)} for today. Well done.` : todayMin < goal ? `${duration(todayMin)} today, ${duration(goal - todayMin)} to your goal.` : `${duration(todayMin)} today, past your goal.`];
+  if (streak.after > streak.before && streak.after >= 2) lines.push(`${streak.after} days of focus in a row.`);
+  return { lines, goalHit };
+}

@@ -1,16 +1,17 @@
 "use client";
 
-import { Coffee, Flame, Play, Plus, Square, Timer, Trash2 } from "lucide-react";
+import { Check, Coffee, Flame, Play, Plus, Square, Timer, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isoDay, todayIso } from "@/lib/os/dates";
 import { deleteRow, insertRow, listAll, listRows, updateRow, type Task } from "@/lib/os/db";
-import { BREAK_MIN, byTask, clock, dayStreak, duration, focusedMin, lastSevenDays, overdueEnd, plannedEnd, PRESETS, remaining, type FocusSession } from "@/lib/os/focus";
+import { BREAK_MIN, byTask, clock, dayStreak, duration, focusedMin, GOALS, lastSevenDays, overdueEnd, plannedEnd, PRESETS, remaining, sessionWrap, type FocusSession } from "@/lib/os/focus";
 import { isOpen } from "@/lib/os/tasks";
 import { Shell } from "../admin-shell";
 import { Button, cx, Field, IconButton, Input, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
+import { Burst, ProgressRing } from "./cheer";
 import { OsProblem } from "./shared";
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -46,6 +47,12 @@ export function FocusScreen() {
   const [taskId, setTaskId] = useState("");
   const [minutes, setMinutes] = useState(25);
   const [note, setNote] = useState("");
+  // The daily goal lives on this device: it's a preference, not a record.
+  const [goal, setGoalState] = useState(() => (typeof localStorage === "undefined" ? 60 : Number(localStorage.getItem("focus-goal")) || 60));
+  const setGoal = (m: number) => {
+    localStorage.setItem("focus-goal", String(m));
+    setGoalState(m);
+  };
   const [finished, setFinished] = useState<{ session: FocusSession; away: boolean } | null>(null);
   const [breakUntil, setBreakUntil] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -174,6 +181,9 @@ export function FocusScreen() {
   };
 
   const total = (sessions ?? []).find((s) => s.id === finished?.session.id);
+  const todayMin = week.at(-1)!.minutes;
+  const wrap = total ? sessionWrap(todayMin, focusedMin(total), goal, { before: dayStreak(ended.filter((s) => s.id !== total.id), today), after: dayStreak(ended, today) }) : null;
+  const doneTask = total?.task_id ? tasks.find((t) => t.id === total.task_id && isOpen(t)) : undefined;
   const maxDay = Math.max(60, ...week.map((d) => d.minutes));
   const weekTotal = week.reduce((s, d) => s + d.minutes, 0);
 
@@ -234,14 +244,39 @@ export function FocusScreen() {
               <div className="mx-auto max-w-md space-y-5">
                 {finished && total && (
                   <div className="rounded-lg bg-a-ok-soft px-4 py-3 text-[13px]" role="status" data-testid="finished">
-                    <p className="font-medium text-a-ok">
+                    <p className="relative font-medium text-a-ok">
                       {duration(focusedMin(total))} of focus{total.task_id ? ` on ${taskTitle(total.task_id)}` : ""}.
+                      {wrap?.goalHit && <Burst className="text-a-ok" />}
                     </p>
+                    {wrap?.lines.map((l) => (
+                      <p key={l} className="mt-0.5 text-a-muted" data-testid="focus-wrap">
+                        {l}
+                      </p>
+                    ))}
                     {finished.away && overdueEnd({ ...total, ended_at: null }) && <p className="mt-0.5 text-a-muted">It ended at {hhmm(total.ended_at!)} while you were away.</p>}
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Button size="sm" variant="secondary" icon={<Coffee className="size-3.5" />} onClick={() => setBreakUntil(Date.now() + BREAK_MIN * 60_000)}>
                         Take a {BREAK_MIN}-minute break
                       </Button>
+                      {doneTask && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          icon={<Check className="size-3.5" />}
+                          onClick={async () => {
+                            try {
+                              const saved = (await updateRow("tasks", doneTask.id, { status: "done" })) as Task;
+                              setTasks((ts) => ts.map((t) => (t.id === saved.id ? saved : t)));
+                              setTaskId("");
+                              toast({ tone: "ok", title: `Completed “${saved.title}”` });
+                            } catch (e) {
+                              setError(e);
+                            }
+                          }}
+                        >
+                          Mark the task done
+                        </Button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -283,6 +318,24 @@ export function FocusScreen() {
           </section>
 
           <aside className="space-y-4">
+            <section aria-label="Today" className="flex items-center gap-4 rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
+              <ProgressRing done={todayMin} total={goal} size={52} label={`${todayMin} of ${goal} minutes today`} text={`${Math.min(100, Math.round((todayMin / goal) * 100))}%`} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-semibold" data-testid="focus-today">
+                  {todayMin >= goal ? "Today’s goal is done" : `${duration(todayMin)} of ${duration(goal)} today`}
+                </p>
+                <label className="mt-0.5 flex items-center gap-1.5 text-[12px] text-a-muted">
+                  Daily goal
+                  <select aria-label="Daily focus goal" value={goal} onChange={(e) => setGoal(Number(e.target.value))} className="rounded border border-a-line bg-a-panel px-1 py-0.5 text-[12px] text-a-text">
+                    {GOALS.map((g) => (
+                      <option key={g} value={g}>
+                        {duration(g)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </section>
             <section aria-label="This week" className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
               <div className="flex items-baseline justify-between">
                 <h2 className="text-[13.5px] font-semibold">Minutes of focus, last 7 days</h2>

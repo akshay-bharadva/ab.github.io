@@ -69,6 +69,13 @@ export async function focusSuite(ctx) {
   await waitState("finished");
   ctx.check("focus: a session that ran out ends at its planned length", await has("30 min of focus"));
   ctx.check("focus: it appears in recent sessions with its note", (await has("Drafted the intro")) && (await has(task)));
+  const wrapText = () => b.eval(`[...document.querySelectorAll('[data-testid=focus-wrap]')].map(x => x.textContent).join(' | ')`);
+  ctx.check("focus: the end of a session says how far to today's goal", (await wrapText()) === "30 min today, 30 min to your goal.", await wrapText());
+  ctx.check("…and the day's ring shows it", (await b.eval(`document.querySelector('[data-testid=day-ring]').getAttribute('aria-label')`)) === "30 of 60 minutes today");
+  await click("Mark the task done");
+  await b.waitFor(`document.body.innerText.includes('Completed')`);
+  const doneTask = (await api("tasks?select=title,status")).find((t) => t.title === task);
+  ctx.check("focus: the task worked on can be marked done from the summary", doneTask?.status === "done", JSON.stringify(doneTask));
 
   // A break, then skip it.
   await click(`Take a 5-minute break`);
@@ -87,6 +94,7 @@ export async function focusSuite(ctx) {
   await waitState("running");
   await b.eval(`(() => { const real = Date.now; Date.now = () => real() + 26 * 60_000; })()`);
   ctx.check("focus: reaching zero with the page open ends the session", (await waitState("finished", 5000)) && (await has("25 min of focus")) && !(await has("while you were away", 500)));
+  ctx.check("focus: reaching the daily goal says so", (await wrapText()).startsWith("That’s your 1 h for today.") && (await b.eval(`!!document.querySelector('[data-testid=day-ring][data-full]')`)), await wrapText());
   await open(); // a fresh page with the real clock
   const afterLive = await b.eval(`document.querySelector('[data-testid=week-total]').textContent`);
   ctx.check("focus: …and it counts in the week", afterLive === "1 h 20 min", afterLive);
