@@ -13,17 +13,19 @@ import { fileUrls } from "@/lib/os/drive-store";
 import { formatDay, yearsAgo } from "@/lib/os/memories";
 import { MOODS, type Checkin } from "@/lib/os/mind";
 import { journalTitle } from "@/lib/os/notes";
+import { dueToReach, lastContact, upcomingBirthdays, type Interaction, type Person } from "@/lib/os/people";
 import { cx, Skeleton } from "../admin-ui";
 import { useCheer } from "./cheer";
+import { QuickLog } from "./reach";
 import { MOOD_BG } from "./mind/hub";
 import { OsProblem } from "./shared";
 
 const optional = <T,>(p: Promise<T>): Promise<T | undefined> => p.catch((e) => (e instanceof OsSetupError ? undefined : Promise.reject(e)));
 
-type Loaded = DailyInput & { checkinRows?: Checkin[]; noteRows?: Note[] };
+type Loaded = DailyInput & { checkinRows?: Checkin[]; noteRows?: Note[]; people?: Person[]; interactions?: Interaction[] };
 
 async function load(today: string): Promise<Loaded> {
-  const [checkins, tasks, habitLogs, goodThings, notes, focus, memories, letters, ahead, selfTalk, identities, values, highlights, sources] = await Promise.all([
+  const [checkins, tasks, habitLogs, goodThings, notes, focus, memories, letters, ahead, selfTalk, identities, values, highlights, sources, people, interactions] = await Promise.all([
     optional(listRows("checkins")),
     optional(listAll("tasks")),
     optional(listHabitLogs(addDaysIso(today, -60))),
@@ -38,8 +40,10 @@ async function load(today: string): Promise<Loaded> {
     optional(listAll("life_values")),
     optional(listRows("highlights")),
     optional(listAll("sources")),
+    optional(listAll("people")),
+    optional(listRows("interactions")),
   ]);
-  return { checkins, checkinRows: checkins, tasks, habitLogs, goodThings, notes, noteRows: notes, focus, memories, letters, ahead, selfTalk, identities, values, highlights, sources };
+  return { checkins, checkinRows: checkins, tasks, habitLogs, goodThings, notes, noteRows: notes, focus, memories, letters, ahead, selfTalk, identities, values, highlights, sources, people, interactions };
 }
 
 const DAY_LETTER = ["S", "M", "T", "W", "T", "F", "S"];
@@ -108,6 +112,16 @@ export function DailyHome() {
             today={today}
             journal={data.noteRows.find((n) => n.journal_date === today) ?? null}
             onSaved={(n) => setData((d) => d && { ...d, notes: [...(d.notes ?? []).filter((x) => x.journal_date !== today), n], noteRows: [...(d.noteRows ?? []).filter((x) => x.id !== n.id), n] })}
+            onError={setError}
+          />
+        )}
+
+        {data.people && data.interactions && (
+          <ReachOut
+            people={data.people}
+            log={data.interactions}
+            today={today}
+            onLog={(f) => setData((d) => d && { ...d, interactions: f(d.interactions ?? []) })}
             onError={setError}
           />
         )}
@@ -342,4 +356,34 @@ function Photo({ id }: { id: string }) {
   }, [id]);
   // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from private storage
   return url ? <img src={url} alt="" className="size-20 shrink-0 rounded-md object-cover" /> : <span className="size-20 shrink-0 rounded-md bg-a-hover" />;
+}
+
+/** The two people most past their rhythm, and birthdays this week, with one-tap logging. */
+function ReachOut({ people, log, today, onLog, onError }: { people: Person[]; log: Interaction[]; today: string; onLog: (f: (xs: Interaction[]) => Interaction[]) => void; onError: (e: unknown) => void }) {
+  const due = dueToReach(people, lastContact(log), today).slice(0, 2);
+  const birthdays = upcomingBirthdays(people, today, 7).filter((b) => !due.some((d) => d.person.id === b.person.id));
+  if (!due.length && !birthdays.length) return null;
+  const rows = [
+    ...birthdays.map((b) => ({ person: b.person, note: b.days === 0 ? "Birthday today" : `Birthday ${b.days === 1 ? "tomorrow" : `in ${b.days} days`}` })),
+    ...due.map((d) => ({ person: d.person, note: d.never ? "Not logged yet" : `Last ${d.days} days ago` })),
+  ];
+  return (
+    <div data-testid="reach-out">
+      <p className="mb-1 flex items-center justify-between text-[12.5px] font-medium text-a-muted">
+        Reach out
+        <Link href="/admin/people/" className="font-normal hover:text-a-text">
+          People
+        </Link>
+      </p>
+      <ul className="space-y-0.5">
+        {rows.map(({ person, note }) => (
+          <li key={person.id} className="flex items-center gap-2 text-[13px]" data-reach={person.name}>
+            <span className="min-w-0 flex-1 truncate font-medium">{person.name}</span>
+            <span className="shrink-0 text-[12px] text-a-muted">{note}</span>
+            <QuickLog person={person} today={today} onLogged={(i) => onLog((xs) => [i, ...xs])} onUnlogged={(id) => onLog((xs) => xs.filter((x) => x.id !== id))} onError={onError} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }

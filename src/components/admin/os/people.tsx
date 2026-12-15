@@ -10,6 +10,7 @@ import { Shell } from "../admin-shell";
 import { Button, Card, cx, EmptyState, Field, IconButton, Input, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
+import { QuickLog } from "./reach";
 import { OsProblem } from "./shared";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -86,14 +87,15 @@ export function PeopleScreen() {
               {(due.length > 0 || birthdays.length > 0) && !q && (
                 <div className="grid gap-4 lg:grid-cols-2">
                   {due.length > 0 && (
-                    <Card title="You’d like to hear from" description="Past the rhythm you chose. One message is enough.">
+                    <Card title="You’d like to hear from" description="Past the rhythm you chose. One message is enough, and a tap logs it.">
                       <ul className="space-y-1" data-testid="due">
                         {due.slice(0, 6).map(({ person: p, days, never }) => (
-                          <li key={p.id}>
-                            <button type="button" onClick={() => setOpenId(p.id)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-a-hover">
-                              <span className="font-medium">{p.name}</span>
-                              <span className="text-[12px] text-a-muted">{never ? "not logged yet" : `last ${fromNow(-days)}`}</span>
+                          <li key={p.id} className="flex items-center gap-1 rounded-lg hover:bg-a-hover" data-due-person={p.name}>
+                            <button type="button" onClick={() => setOpenId(p.id)} className="flex min-w-0 flex-1 items-center justify-between gap-3 px-2 py-1.5 text-left text-[13px]">
+                              <span className="truncate font-medium">{p.name}</span>
+                              <span className="shrink-0 text-[12px] text-a-muted">{never ? "not logged yet" : `last ${fromNow(-days)}`}</span>
                             </button>
+                            <QuickLog person={p} today={today} onLogged={(i) => setLog((xs) => [i, ...xs])} onUnlogged={(id) => setLog((xs) => xs.filter((x) => x.id !== id))} onError={setError} />
                           </li>
                         ))}
                       </ul>

@@ -74,6 +74,20 @@ export async function peopleSuite(ctx) {
   await open("/admin/people/");
   ctx.check("people: a birthday coming up shows, with the age", Boolean(await b.waitFor(`/Sam Rivera[\\s\\S]*in 5 days · turns 30/.test(document.querySelector('[data-testid=birthdays]')?.innerText ?? '')`)));
   ctx.check("people: someone past their rhythm is suggested", Boolean(await b.waitFor(`/Old friend[\\s\\S]*last 40 days ago/.test(document.querySelector('[data-testid=due]')?.innerText ?? '')`)) && !(await b.eval(`document.querySelector('[data-testid=due]').innerText.includes('Sam')`)));
+
+  // One tap logs today's contact; Undo takes it back.
+  await press('[data-due-person="Old friend"]', "Messaged Old friend today");
+  ctx.check("people: a tap logs a message today, and they leave the list", Boolean(await b.waitFor(`!document.querySelector('[data-due-person="Old friend"]')`)) && (await api(`interactions?select=kind,day,initiated&person_id=eq.${old[0].id}`)).some((i) => i.kind === "message" && i.day === local(now) && i.initiated === "me"));
+  await b.eval(`[...document.querySelectorAll('button')].find(x => x.textContent === 'Undo').click()`);
+  ctx.check("…and Undo puts them back", Boolean(await b.waitFor(`!!document.querySelector('[data-due-person="Old friend"]')`)) && (await api(`interactions?select=id&person_id=eq.${old[0].id}`)).length === 1);
+
+  // The Overview suggests them too, with birthdays this week.
+  await open("/admin/");
+  const reach = await b.waitFor(`document.querySelector('[data-testid=reach-out]')?.innerText`);
+  ctx.check("people: the Overview suggests who to reach out to, and birthdays this week", /Sam Rivera[\s\S]*Birthday in 5 days/.test(reach ?? "") && /Old friend[\s\S]*Last 40 days ago/.test(reach ?? ""), reach);
+  await press('[data-reach="Old friend"]', "Called Old friend today");
+  ctx.check("…and logs it there in a tap", Boolean(await b.waitFor(`document.body.innerText.includes('Called Old friend')`)) && (await api(`interactions?select=kind,day&person_id=eq.${old[0].id}`)).some((i) => i.kind === "call" && i.day === local(now)));
+  await open("/admin/people/");
   await b.eval(`document.querySelector('[data-person="Sam Rivera"] button').click()`);
   await b.waitFor(`!!document.querySelector('[data-testid=patterns]')`);
   const patterns = await b.eval(`document.querySelector('[data-testid=patterns]').innerText`);
