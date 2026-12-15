@@ -6,6 +6,7 @@ import { ArrowRight, CalendarHeart, Compass, Images, Mail, MessageCircleHeart, N
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { addDaysIso, todayIso } from "@/lib/os/dates";
+import { dayRun, streakCheer } from "@/lib/os/cheer";
 import { appendJot, moments, rhythm, rhythmLine, type DailyInput, type Moment } from "@/lib/os/daily";
 import { insertRow, listAll, listHabitLogs, listLetters, listRows, OsSetupError, saveCheckin, updateRow, type Note } from "@/lib/os/db";
 import { fileUrls } from "@/lib/os/drive-store";
@@ -13,6 +14,7 @@ import { formatDay, yearsAgo } from "@/lib/os/memories";
 import { MOODS, type Checkin } from "@/lib/os/mind";
 import { journalTitle } from "@/lib/os/notes";
 import { cx, Skeleton } from "../admin-ui";
+import { useCheer } from "./cheer";
 import { MOOD_BG } from "./mind/hub";
 import { OsProblem } from "./shared";
 
@@ -46,6 +48,7 @@ export function DailyHome() {
   const [today] = useState(todayIso);
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const cheer = useCheer();
 
   useEffect(() => {
     load(today).then(setData, (e) => {
@@ -91,7 +94,11 @@ export function DailyHome() {
           <QuickMood
             today={today}
             checkin={checkin}
-            onSaved={(c) => setData((d) => d && { ...d, checkins: [...(d.checkins ?? []).filter((x) => x.day !== c.day), c], checkinRows: [...(d.checkinRows ?? []).filter((x) => x.day !== c.day), c] })}
+            onSaved={(c) => {
+              const days = (data.checkinRows ?? []).map((x) => x.day);
+              cheer(streakCheer("check-ins", dayRun(days, today), dayRun([...days, c.day], today)));
+              setData((d) => d && { ...d, checkins: [...(d.checkins ?? []).filter((x) => x.day !== c.day), c], checkinRows: [...(d.checkinRows ?? []).filter((x) => x.day !== c.day), c] });
+            }}
             onError={setError}
           />
         )}

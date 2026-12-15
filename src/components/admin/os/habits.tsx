@@ -2,6 +2,7 @@
 
 import { Archive, Check, Flame, Minus, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { allDoneCheer, streakCheer } from "@/lib/os/cheer";
 import { addDaysIso, todayIso } from "@/lib/os/dates";
 import { COLORS, deleteRow, insertRow, listAll, listHabitLogs, setHabitLog, updateRow, type Color } from "@/lib/os/db";
 import { daysOf, dueToday, heatmap, isDone, streak, streakLabel, successRate, thisWeekCount, type Habit, type HabitLog } from "@/lib/os/habits";
@@ -10,6 +11,7 @@ import { Button, cx, EmptyState, Field, IconButton, Input, Select, Skeleton } fr
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
+import { Burst, ProgressRing, useCheer } from "./cheer";
 import { COLOR_CLASS, OsProblem } from "./shared";
 
 const HISTORY_DAYS = 400;
@@ -23,6 +25,7 @@ const cadenceLabel = (h: Habit) => (h.cadence === "daily" ? "Every day" : `${h.t
 export function HabitsScreen() {
   const { screen, error: gateError } = useAdminGate(["ready"]);
   const { toast } = useToast();
+  const cheer = useCheer();
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [error, setError] = useState<unknown>(null);
@@ -65,17 +68,38 @@ export function HabitsScreen() {
   const doneToday = (habits ?? []).filter((h) => !dueToday(h, byHabit.get(h.id)!, today)).length;
   const open = habits?.find((h) => h.id === openId) ?? null;
 
+  /** Saves a day, and cheers a milestone, a new best, or the last habit of the day. */
+  const record = (habit: Habit, day: string, value: number) => {
+    const days = byHabit.get(habit.id)!;
+    const next = new Map(days);
+    if (value > 0) next.set(day, value);
+    else next.delete(day);
+    const list = habits ?? [];
+    const left = (d: (h: Habit) => Map<string, number>) => list.filter((h) => dueToday(h, d(h), today)).length;
+    const before = left((h) => byHabit.get(h.id)!);
+    const after = left((h) => (h.id === habit.id ? next : byHabit.get(h.id)!));
+    if (before > 0 && after === 0) cheer(allDoneCheer(list.length));
+    else {
+      const s = streak(habit, days, today);
+      cheer(streakCheer(habit.name, s, streak(habit, next, today), s.unit));
+    }
+    setValue(habit, day, value);
+  };
+
   return (
     <Shell title="Habits" crumbs={[{ label: "Plan" }]} wide>
       <div className={cx("grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_400px]")}>
         <div className="min-w-0">
           <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div>
+            <div className="flex items-center gap-3">
+              {habits && habits.length > 0 && <ProgressRing done={doneToday} total={habits.length} />}
+              <div>
               <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Habits</h1>
               <p className="mt-0.5 text-[13px] text-a-muted" aria-live="polite">
                 {dayLabel(today, "long")}
-                {habits && habits.length > 0 && ` · ${doneToday} of ${habits.length} done`}
+                {habits && habits.length > 0 && (doneToday === habits.length ? " · All done for today" : ` · ${doneToday} of ${habits.length} done`)}
               </p>
+              </div>
             </div>
             <Button icon={<Plus className="size-3.5" />} onClick={() => setAdding((a) => !a)}>
               New habit
@@ -119,7 +143,7 @@ export function HabitsScreen() {
           ) : (
             <ul className="space-y-2">
               {habits.map((h) => (
-                <HabitRow key={h.id} habit={h} days={byHabit.get(h.id)!} today={today} selected={h.id === openId} onOpen={() => setOpenId(h.id === openId ? null : h.id)} onSet={(day, v) => setValue(h, day, v)} />
+                <HabitRow key={h.id} habit={h} days={byHabit.get(h.id)!} today={today} selected={h.id === openId} onOpen={() => setOpenId(h.id === openId ? null : h.id)} onSet={(day, v) => record(h, day, v)} />
               ))}
             </ul>
           )}
@@ -152,6 +176,13 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
   const s = streak(habit, days, today);
   const finished = !dueToday(habit, days, today);
   const week = Array.from({ length: 7 }, (_, i) => addDaysIso(today, i - 6));
+  // Bumped each time today gets done here, to play the burst once.
+  const [pop, setPop] = useState(0);
+  const color = COLOR_CLASS[habit.color].replace(/^bg-(\S+).*$/, "var(--color-$1)");
+  const set = (day: string, v: number) => {
+    if (day === today && v >= habit.target && !done) setPop((p) => p + 1);
+    onSet(day, v);
+  };
 
   return (
     <li data-habit={habit.name} className={cx("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-a-panel px-4 py-3 shadow-a", selected ? "border-a-accent" : "border-a-line")}>
@@ -160,23 +191,25 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
           type="button"
           aria-pressed={done}
           aria-label={done ? `Undo “${habit.name}” for today` : `Done “${habit.name}” today`}
-          onClick={() => onSet(today, done ? 0 : 1)}
+          onClick={() => set(today, done ? 0 : 1)}
           className={cx(
-            "flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+            "relative flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
             done ? cx(COLOR_CLASS[habit.color], "border-transparent text-white") : "border-a-line-strong text-transparent hover:text-a-faint",
           )}
         >
-          <Check className="size-4" strokeWidth={3} />
+          <Check key={pop} className={cx("size-4", pop > 0 && done && "a-tick")} strokeWidth={3} />
+          {pop > 0 && done && <Burst key={`b${pop}`} color={color} />}
         </button>
       ) : (
-        <div className="flex shrink-0 items-center gap-1" role="group" aria-label={`${habit.name} today`}>
-          <IconButton label={`One less ${habit.unit || "time"}`} disabled={value === 0} onClick={() => onSet(today, value - 1)}>
+        <div className="relative flex shrink-0 items-center gap-1" role="group" aria-label={`${habit.name} today`}>
+          {pop > 0 && done && <Burst key={`b${pop}`} color={color} />}
+          <IconButton label={`One less ${habit.unit || "time"}`} disabled={value === 0} onClick={() => set(today, value - 1)}>
             <Minus className="size-4" />
           </IconButton>
           <span className={cx("min-w-14 text-center text-[13px] tabular-nums", done && "font-semibold text-a-ok")} aria-live="polite">
             {value}/{habit.target}
           </span>
-          <IconButton label={`One more ${habit.unit || "time"}`} onClick={() => onSet(today, value + 1)}>
+          <IconButton label={`One more ${habit.unit || "time"}`} onClick={() => set(today, value + 1)}>
             <Plus className="size-4" />
           </IconButton>
         </div>
@@ -205,7 +238,7 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
                 aria-pressed={on}
                 aria-label={`${habit.name} on ${dayLabel(day, "long")}${on ? ", done" : ""}`}
                 title={dayLabel(day, "long")}
-                onClick={() => onSet(day, on ? 0 : habit.target)}
+                onClick={() => set(day, on ? 0 : habit.target)}
                 className={cx(
                   "flex size-6 items-center justify-center rounded-md text-[10px] font-medium transition-colors",
                   on ? cx(COLOR_CLASS[habit.color], "text-white") : partial ? cx(COLOR_CLASS[habit.color], "text-white opacity-40") : "bg-a-sunken text-a-faint hover:bg-a-hover",

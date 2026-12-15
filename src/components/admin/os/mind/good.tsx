@@ -4,10 +4,12 @@ import { Flame, Plus, Shuffle, Trash2, Trophy } from "lucide-react";
 import { useState } from "react";
 import { deleteRow, insertRow } from "@/lib/os/db";
 import { dayKey } from "@/lib/os/mind";
+import { dayRun, streakCheer } from "@/lib/os/cheer";
 import { goodStreak, pick, type GoodKind, type GoodThing } from "@/lib/os/self";
 import { Button, Card, Input, Skeleton } from "../../admin-ui";
 import { OsProblem } from "../shared";
 import { fmtWhen, MindPage, useRows } from "./shared";
+import { useCheer } from "../cheer";
 
 export function GoodScreen() {
   return (
@@ -47,6 +49,7 @@ function Good() {
   const [error, setError] = useState<unknown>(null);
   const [today] = useState(() => dayKey(new Date()));
   const [shuffle, setShuffle] = useState<number | null>(null);
+  const cheer = useCheer();
   const all = rows ?? [];
   const tonight = all.filter((g) => g.kind === "good" && g.day === today).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const earlier = all.filter((g) => g.kind === "good" && g.day !== today).slice(0, 12);
@@ -58,6 +61,10 @@ function Good() {
   const add = (kind: GoodKind) => async (text: string, source: string) => {
     try {
       const row = (await insertRow("good_things", { kind, text, source, day: today })) as GoodThing;
+      if (kind === "good") {
+        const days = all.filter((g) => g.kind === "good").map((g) => g.day);
+        cheer(streakCheer("good things", dayRun(days, today), dayRun([...days, today], today)));
+      }
       setRows((xs) => [row, ...(xs ?? [])]);
       return true;
     } catch (e) {

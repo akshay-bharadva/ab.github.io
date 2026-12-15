@@ -6,9 +6,11 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { insertRow, listLetters, OsSetupError, saveCheckin } from "@/lib/os/db";
 import { letterState, onThisDay, type FutureLetter } from "@/lib/os/memories";
 import { dayKey, ENERGY, FEELINGS, lowStretch, MOODS, moodPixels, moodSummary, type Checkin } from "@/lib/os/mind";
+import { dayRun, streakCheer } from "@/lib/os/cheer";
 import { pick } from "@/lib/os/self";
 import { Button, Card, cx, Field, Input, Skeleton } from "../../admin-ui";
 import { useToast } from "../../toast";
+import { useCheer } from "../cheer";
 import { OsProblem } from "../shared";
 import { MindPage, useRows } from "./shared";
 
@@ -61,6 +63,7 @@ export function MindScreen() {
 function MindHub() {
   const [checkins, setCheckins, loadError] = useRows("checkins", true);
   const [error, setError] = useState<unknown>(null);
+  const cheer = useCheer();
   const day = useSyncExternalStore(today.subscribe, today.get, () => "");
   const [dismissed, setDismissed] = useState(() => (typeof localStorage === "undefined" ? "" : (localStorage.getItem(DISMISS_KEY) ?? "")));
   const todays = checkins?.find((c) => c.day === day) ?? null;
@@ -99,6 +102,8 @@ function MindHub() {
             onSave={async (row) => {
               try {
                 const saved = await saveCheckin({ ...row, day });
+                const days = (checkins ?? []).map((c) => c.day);
+                if (!days.includes(day)) cheer(streakCheer("check-ins", dayRun(days, day), dayRun([...days, day], day)));
                 setCheckins((xs) => [saved, ...(xs ?? []).filter((x) => x.day !== saved.day)]);
                 return true;
               } catch (e) {

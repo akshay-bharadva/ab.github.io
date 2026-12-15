@@ -87,11 +87,22 @@ export async function habitsSuite(ctx) {
   ctx.check("habits: a weekly tick counts toward the week", (await rowText("Gym")).includes("1 of 3 this week"));
   ctx.check("habits: the header counts today's progress", await has("of 3 done"));
 
+  // Small rewards: Read was the last thing left today (Gym is ticked for
+  // today); then the day before yesterday makes three in a row.
+  await click("Done “Read 20 pages” today");
+  ctx.check("habits: finishing the day's last habit gets a cheer", await has("All done for today"));
+  await sleep(300);
+  await b.eval(`[...${row("Read 20 pages")}.querySelectorAll('ol button')].at(-3).click()`);
+  ctx.check("habits: three days in a row gets a cheer", await has("3 days of Read 20 pages in a row"));
+  await b.waitFor(`document.querySelector('[data-testid=day-ring]')?.getAttribute('aria-label') === '3 of 3 done today' && !!document.querySelector('[data-testid=day-ring][data-full]')`).catch(() => {});
+  const ring = await b.eval(`document.querySelector('[data-testid=day-ring]')?.getAttribute('aria-label') + ''`);
+  ctx.check("habits: a ring shows how much of today is done", ring === "3 of 3 done today", ring);
+
   // Details: stats, heatmap, edit, archive, delete.
   await b.eval(`${row("Read 20 pages")}.querySelector('button[aria-expanded]').click()`);
   await b.waitFor(`!!document.querySelector('[data-testid=heatmap]')`);
   const cells = await b.eval(`document.querySelectorAll('[data-testid=heatmap] [data-level="4"]').length`);
-  ctx.check("habits: the heatmap shows the done days", cells === 1, `${cells} full cells`);
+  ctx.check("habits: the heatmap shows the done days", cells === 3, `${cells} full cells`);
   await fill("#habit-edit-name", "Read 30 pages");
   await click("Save changes");
   ctx.check("habits: renaming saves", Boolean(await b.waitFor(`!!${row("Read 30 pages")}`).catch(() => false)));

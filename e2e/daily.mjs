@@ -29,7 +29,7 @@ export async function dailySuite(ctx) {
   // year, and an older good thing.
   await b.goto(`${ctx.base}/admin/`, 200);
   await b.waitFor(`location.pathname === '/admin/' && !document.body.innerText.includes('Checking your session')`, 15000);
-  for (const c of (await api("checkins")) ?? []) if (c.day >= local(-2)) await api(`checkins?id=eq.${c.id}`, { method: "DELETE" });
+  for (const c of (await api("checkins")) ?? []) if (c.day >= local(-3)) await api(`checkins?id=eq.${c.id}`, { method: "DELETE" });
   for (const day of [local(-2), local(-1)]) await api("checkins", { method: "POST", body: JSON.stringify({ day, mood: 4 }) });
   await api("memories", { method: "POST", body: JSON.stringify({ day: lastYear.endsWith("-02-29") ? lastYear.replace("-29", "-28") : lastYear, title: "First snow on the balcony", body: "We built a tiny snowman.", photo_ids: [] }) });
   await api("good_things", { method: "POST", body: JSON.stringify({ kind: "good", day: local(-10), text: "A long call with an old friend", source: "" }) });
@@ -63,6 +63,7 @@ export async function dailySuite(ctx) {
   // One tap: a check-in for today, and today counts.
   await b.eval(`document.querySelector('[data-testid=daily] [role=group][aria-label=Mood] button[aria-label="Good"]').click()`);
   ctx.check("daily: one tap saves today's mood", await eventually(async () => ((await api("checkins")) ?? []).some((c) => c.day === today && c.mood === 4)));
+  ctx.check("daily: three check-in days in a row gets a cheer", Boolean(await b.waitFor(`document.body.innerText.includes('3 days of check-ins in a row')`).catch(() => false)));
   ctx.check("daily: …and today lights up", !!(await b.waitFor(`!!document.querySelector('[data-testid=mood-done]') && document.querySelectorAll('[aria-label="The last 7 days"] [data-on]').length >= 3 && document.querySelector('[aria-label="The last 7 days"] li:last-child [data-on]') && document.querySelector('[data-testid=rhythm]').textContent.endsWith('Nice rhythm.')`)));
 
   // Jot: lines go into today's journal, with the time.
