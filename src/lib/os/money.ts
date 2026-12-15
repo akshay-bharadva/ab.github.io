@@ -25,6 +25,8 @@ export type Txn = {
   category_id: string | null;
   note: string;
   transfer_id: string | null;
+  /** The recurring rule it was added from, if any. */
+  recurring_id?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -344,4 +346,15 @@ export function spendingPace(txns: Txn[], today: string, accountIds?: Set<string
   const pct = Math.max(-99, Math.round(((now - then) / then) * 100));
   if (Math.abs(pct) < 5) return { now, then, less: false, line: "About the same as this time last month." };
   return pct < 0 ? { now, then, less: true, line: `${-pct}% less than this time last month.` } : { now, then, less: false, line: `${pct}% more than this time last month.` };
+}
+
+/** Short money for chart labels: "€1.2K", "−€350". */
+export function compactMoney(c: number, currency: string): string {
+  let s: string;
+  try {
+    s = new Intl.NumberFormat(undefined, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(Math.abs(c) / 100);
+  } catch {
+    s = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Math.abs(c) / 100);
+  }
+  return c < 0 ? `−${s}` : s;
 }

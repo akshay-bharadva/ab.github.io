@@ -18,6 +18,7 @@ export const EXPORT_TABLES: ExportTable[] = [
   { schema: "os", name: "event_exceptions", label: "Skipped occurrences", group: "Calendar", key: "id" },
   { schema: "os", name: "accounts", label: "Accounts", group: "Money", key: "id" },
   { schema: "os", name: "categories", label: "Categories", group: "Money", key: "id" },
+  { schema: "os", name: "recurring", label: "Recurring", group: "Money", key: "id" },
   { schema: "os", name: "transactions", label: "Transactions", group: "Money", key: "id" },
   { schema: "os", name: "budgets", label: "Budgets", group: "Money", key: "id" },
   { schema: "os", name: "focus_sessions", label: "Focus sessions", group: "Focus", key: "id" },

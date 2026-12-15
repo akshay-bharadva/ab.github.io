@@ -566,6 +566,8 @@ html[data-resolving] .resolving-hide { display: none; }
   --a-muted: oklch(0.52 0.012 260);
   --a-faint: oklch(0.68 0.01 260);
   --a-accent: oklch(0.55 0.19 264);
+  /* A second chart series beside the accent; checked for colour-blind separation. */
+  --a-series-2: oklch(0.64 0.17 55);
   --a-accent-soft: oklch(0.95 0.03 264);
   --a-on-accent: oklch(0.99 0 0);
   --a-ok: oklch(0.55 0.13 155);
@@ -602,6 +604,7 @@ html[data-resolving] .resolving-hide { display: none; }
   --a-muted: oklch(0.68 0.01 260);
   --a-faint: oklch(0.5 0.01 260);
   --a-accent: oklch(0.68 0.16 264);
+  --a-series-2: oklch(0.69 0.15 55);
   --a-accent-soft: oklch(0.28 0.06 264);
   --a-on-accent: oklch(0.15 0.01 264);
   --a-ok: oklch(0.74 0.14 155);
@@ -638,6 +641,7 @@ html[data-resolving] .resolving-hide { display: none; }
   --color-a-muted: var(--a-muted);
   --color-a-faint: var(--a-faint);
   --color-a-accent: var(--a-accent);
+  --color-a-series-2: var(--a-series-2);
   --color-a-accent-soft: var(--a-accent-soft);
   --color-a-on-accent: var(--a-on-accent);
   --color-a-ok: var(--a-ok);

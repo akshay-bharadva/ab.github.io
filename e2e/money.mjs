@@ -177,4 +177,59 @@ export async function moneySuite(ctx) {
   await open("#overview");
   const pace = await b.waitFor(`document.querySelector('[data-testid=spending-pace]')?.textContent`);
   ctx.check("money: spending is compared with this time last month", /^Spending: \d{1,2}% less than this time last month\.$/.test(pace ?? ""), pace);
+
+  // ── Recurring ──
+  const ago = (n) => iso(new Date(Date.now() - n * 86_400_000));
+  const reload = async (hash) => {
+    await b.goto(`${ctx.base}/admin/`, 200);
+    await open(hash);
+  };
+  await reload("#recurring");
+  await click("Add recurring");
+  await b.waitFor(`!!document.querySelector('#rec-payee')`);
+  await fill("#rec-payee", "Rent");
+  await fill("#rec-amount", "950");
+  await fill("#rec-next", today);
+  await b.eval(`document.querySelector('#rec-payee').form.requestSubmit()`);
+  ctx.check("money: a recurring payment is added", Boolean(await b.waitFor(`document.querySelector('[data-rule="Rent"]')?.innerText.includes('Every month')`)));
+  ctx.check("…and today's is due, ready to add", Boolean(await b.waitFor(`!!document.querySelector('[data-testid=due] [data-due="Rent"]')`)));
+  await b.eval(`[...document.querySelector('[data-due="Rent"]').querySelectorAll('button')].find(x => x.textContent === 'Add').click()`);
+  await b.waitFor(`!document.querySelector('[data-due="Rent"]')`);
+  const rentTxns = (await rest("transactions")).filter((t) => t.payee === "Rent");
+  const rentRule = (await rest("recurring")).find((r) => r.payee === "Rent");
+  ctx.check("money: adding it makes a transaction linked to the rule", rentTxns.length === 1 && rentTxns[0].recurring_id === rentRule.id && Number(rentTxns[0].amount) === -950 && rentTxns[0].date === today, JSON.stringify(rentTxns));
+  ctx.check("…and moves the rule on a month", rentRule.next_on > ago(-27) && rentRule.next_on <= ago(-31), rentRule.next_on);
+  ctx.check("money: the rule counts what it added", Boolean(await b.waitFor(`document.querySelector('[data-rule="Rent"]')?.innerText.includes('added 1 time')`)));
+  await click("Pause Rent");
+  ctx.check("money: a rule can be paused", Boolean(await b.waitFor(`document.querySelector('[data-rule="Rent"]')?.innerText.includes('Paused')`)));
+  await click("Resume Rent");
+  await b.waitFor(`!document.querySelector('[data-rule="Rent"]')?.innerText.includes('Paused')`);
+  await sleep(300);
+  ctx.check("…and resuming doesn't offer what was already added", !(await b.eval(`!!document.querySelector('[data-due="Rent"]')`)) && (await rest("recurring")).find((r) => r.payee === "Rent").next_on === rentRule.next_on);
+
+  // Something paid about monthly, three times, is offered as recurring.
+  for (const n of [90, 60, 30]) await rest("transactions", { method: "POST", body: JSON.stringify({ account_id: current.id, date: ago(n), amount: -15.99, payee: "Streamy" }) });
+  await reload("#recurring");
+  ctx.check("money: a monthly payment without a rule is suggested", Boolean(await b.waitFor(`!!document.querySelector('[data-suggest="Streamy"]')`)));
+  await b.eval(`[...document.querySelector('[data-suggest="Streamy"]').querySelectorAll('button')].find(x => x.textContent === 'Make recurring').click()`);
+  ctx.check("…and becomes one in a click", Boolean(await b.waitFor(`!!document.querySelector('[data-rule="Streamy"]') && !document.querySelector('[data-suggest="Streamy"]')`)));
+  ctx.check("money: recurring totals per month", /^About .+ out each month\.$/.test(await b.eval(`document.querySelector('[data-testid=recurring-totals]').innerText`)));
+
+  // ── Insights ──
+  await reload("#insights");
+  const ahead = await b.waitFor(`document.querySelector("[data-testid=forecast-summary]")?.innerText`);
+  ctx.check("money: the forecast says where the month ends", /^With what’s recurring and already dated ahead, about .+ at the end of /.test(ahead ?? ""), ahead);
+  ctx.check("money: insights chart the forecast, net worth, and money in and out", (await b.eval(`['forecast', 'worth-history', 'flow-history'].every(id => document.querySelector('[data-testid=' + id + '] svg, [data-testid=' + id + '] [role=img]'))`)) === true);
+  const cats = await b.eval(`[...document.querySelectorAll('[data-testid=by-category] [data-category]')].map(x => x.dataset.category)`);
+  ctx.check("money: spending by category, this month", cats.includes("Groceries") && cats.includes("No category") && cats.at(-1) === "No category", JSON.stringify(cats));
+  await click("Previous month");
+  ctx.check("…and any earlier month", Boolean(await b.waitFor(`document.querySelector('[data-testid=by-category]').innerText.includes('No category') && document.querySelector('[data-testid=category-month]').innerText !== ''`)));
+  const shots = process.argv.find((a) => a.startsWith("--shots="))?.slice(8);
+  if (shots) {
+    await click("Next month");
+    await sleep(400);
+    await b.screenshot(`${shots}/money-insights.png`, { fullPage: true });
+    await reload("#recurring");
+    await b.screenshot(`${shots}/money-recurring.png`);
+  }
 }

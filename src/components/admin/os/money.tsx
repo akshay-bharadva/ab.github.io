@@ -14,6 +14,7 @@ import {
   guessCurrency,
   monthFlow,
   spendingPace,
+  monthEnd,
   monthOf,
   netWorth,
   normPayee,
@@ -25,6 +26,7 @@ import {
   type Category,
   type Txn,
 } from "@/lib/os/money";
+import { forecast, type Recurring } from "@/lib/os/money-plan";
 import { Shell } from "../admin-shell";
 import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
@@ -32,18 +34,22 @@ import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
 import { BudgetTab } from "./money-budget";
 import { ImportTab } from "./money-import";
+import { DuePanel, InsightsTab, RecurringTab } from "./money-plan";
 import { COLOR_CLASS, OsProblem } from "./shared";
 
-type Tab = "overview" | "transactions" | "budget" | "import";
+type Tab = "overview" | "transactions" | "recurring" | "budget" | "insights" | "import";
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "transactions", label: "Transactions" },
+  { id: "recurring", label: "Recurring" },
   { id: "budget", label: "Budget" },
+  { id: "insights", label: "Insights" },
   { id: "import", label: "Import" },
 ];
 const PAGE = 150;
 
-export type MoneyData = { accounts: Account[]; categories: Category[]; txns: Txn[]; budgets: Budget[] };
+/** `recurring` is null until its migration has been run. */
+export type MoneyData = { accounts: Account[]; categories: Category[]; txns: Txn[]; budgets: Budget[]; recurring: Recurring[] | null };
 export type MoneyApi = {
   data: MoneyData;
   setData: (f: (d: MoneyData) => MoneyData) => void;
@@ -81,12 +87,14 @@ export function MoneyScreen() {
 
   useEffect(() => {
     if (screen !== "ready") return;
-    Promise.all([listAll("accounts"), listAll("categories"), listRows("transactions"), listRows("budgets")]).then(([accounts, categories, txns, budgets]) => {
+    // Recurring is newer: if its table isn't there yet, the rest of Money still works.
+    Promise.all([listAll("accounts"), listAll("categories"), listRows("transactions"), listRows("budgets"), listRows("recurring").catch(() => null)]).then(([accounts, categories, txns, budgets, recurring]) => {
       setDataState({
         accounts: accounts.sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at)),
         categories: categories.sort((a, b) => a.kind.localeCompare(b.kind) || a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
         txns,
         budgets,
+        recurring,
       });
     }, setError);
   }, [screen]);
@@ -109,7 +117,7 @@ export function MoneyScreen() {
           <p className="mt-0.5 text-[13px] text-a-muted">Accounts, spending and budgets. Amounts are stored exactly, never rounded.</p>
         </div>
         {api && api.data.accounts.length > 0 && (
-          <div role="tablist" aria-label="Money" className="flex rounded-lg border border-a-line bg-a-sunken p-0.5">
+          <div role="tablist" aria-label="Money" className="flex max-w-full overflow-x-auto rounded-lg border border-a-line bg-a-sunken p-0.5">
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -117,7 +125,7 @@ export function MoneyScreen() {
                 type="button"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className="rounded-md px-3 py-1 text-[13px] font-medium text-a-muted aria-selected:bg-a-panel aria-selected:text-a-text aria-selected:shadow-a"
+                className="shrink-0 rounded-md px-3 py-1 text-[13px] font-medium text-a-muted aria-selected:bg-a-panel aria-selected:text-a-text aria-selected:shadow-a"
               >
                 {t.label}
               </button>
@@ -146,8 +154,12 @@ export function MoneyScreen() {
         />
       ) : tab === "transactions" ? (
         <TransactionsTab api={api} accountFilter={accountFilter} setAccountFilter={setAccountFilter} />
+      ) : tab === "recurring" ? (
+        <RecurringTab api={api} />
       ) : tab === "budget" ? (
         <BudgetTab api={api} />
+      ) : tab === "insights" ? (
+        <InsightsTab api={api} />
       ) : (
         <ImportTab
           api={api}
@@ -263,11 +275,15 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
 
   return (
     <div className="space-y-6">
+      <DuePanel api={api} />
       <section aria-label="Net worth" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {worth.map((w) => {
           const ids = new Set(accounts.filter((a) => a.currency === w.currency).map((a) => a.id));
           const flow = monthFlow(txns, month, ids);
           const pace = spendingPace(txns, todayIso(), ids);
+          // With recurring rules for this currency: where the month should end.
+          const rules = (api.data.recurring ?? []).filter((r) => !r.paused && ids.has(r.account_id));
+          const end = rules.length ? forecast(accounts, txns, rules, w.currency, todayIso(), 31).find((p) => p.day === monthEnd(month)) : undefined;
           return (
             <div key={w.currency} className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a" data-net-worth={w.currency}>
               <p className="text-[12px] text-a-muted">Net worth{currencies.length > 1 ? ` · ${w.currency}` : ""}</p>
@@ -283,6 +299,11 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
               {pace && (
                 <p className={cx("mt-1 text-[12px]", pace.less ? "text-a-ok" : "text-a-muted")} data-testid="spending-pace">
                   Spending: {pace.line}
+                </p>
+              )}
+              {end && (
+                <p className="mt-1 text-[12px] text-a-muted" data-testid="month-end">
+                  By the month’s end, about <span className="text-a-text tabular-nums">{formatMoney(end.cents, w.currency)}</span>
                 </p>
               )}
             </div>
