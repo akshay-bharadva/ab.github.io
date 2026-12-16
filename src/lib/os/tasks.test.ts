@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dueLabel } from "./dates";
 import type { Project, Task } from "./db";
-import { compareTasks, counts, findProject, groupTasks } from "./tasks";
+import { boardColumns, compareTasks, counts, dayTally, doneDays, findProject, groupTasks, stickyTilt } from "./tasks";
 
 const TODAY = "2026-12-11"; // a Friday
 let n = 0;
@@ -97,5 +97,51 @@ describe("helpers", () => {
     expect(dueLabel("2026-12-25", null, TODAY)).toBe("25 Dec");
     expect(dueLabel("2027-01-05", null, TODAY)).toBe("5 Jan 2027");
     expect(dueLabel("2026-12-10", null, TODAY)).toBe("Yesterday");
+  });
+});
+
+describe("dayTally and doneDays", () => {
+  // Local noon, so the day is the same in every time zone the tests run in.
+  const at = (day: string) => new Date(`${day}T12:00`).toISOString();
+  const xs = [
+    task({ status: "done", completed_at: at(TODAY) }),
+    task({ status: "done", completed_at: null }), // just ticked, not saved yet
+    task({ status: "done", completed_at: at("2026-12-10") }),
+    task({ status: "cancelled", completed_at: null }),
+    task({ due_on: TODAY }),
+    task({ due_on: "2026-12-09", status: "doing" }),
+    task({ due_on: "2026-12-12" }),
+  ];
+  it("counts what was finished today and what's still due", () => {
+    expect(dayTally(xs, TODAY)).toEqual({ done: 2, left: 2 });
+  });
+  it("lists the days something was finished, not cancelled", () => {
+    expect(doneDays(xs, TODAY).sort()).toEqual(["2026-12-10", TODAY, TODAY]);
+  });
+});
+
+describe("boardColumns", () => {
+  const at = (day: string) => new Date(`${day}T12:00`).toISOString();
+  const xs = [
+    task({ title: "later", status: "todo" }),
+    task({ title: "soon", status: "todo", due_on: TODAY, project_id: "p" }),
+    task({ title: "on it", status: "doing", project_id: "p" }),
+    task({ title: "ticked", status: "done", completed_at: null }),
+    task({ title: "this week", status: "done", completed_at: at("2026-12-05") }),
+    task({ title: "long ago", status: "done", completed_at: at("2026-12-04") }),
+    task({ title: "dropped", status: "cancelled" }),
+  ];
+  const titles = (c: Record<string, Task[]>) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v.map((t) => t.title)]));
+  it("puts open tasks by status, and the last week's done newest first", () => {
+    expect(titles(boardColumns(xs, TODAY))).toEqual({ todo: ["soon", "later"], doing: ["on it"], done: ["ticked", "this week"] });
+  });
+  it("filters by project, or to tasks without one", () => {
+    expect(titles(boardColumns(xs, TODAY, "p"))).toEqual({ todo: ["soon"], doing: ["on it"], done: [] });
+    expect(titles(boardColumns(xs, TODAY, "none")).todo).toEqual(["later"]);
+  });
+  it("tilts each note a little, the same way every time", () => {
+    const t = stickyTilt("abc");
+    expect(t).toBe(stickyTilt("abc"));
+    expect(Math.abs(t)).toBeLessThanOrEqual(1.5);
   });
 });

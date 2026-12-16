@@ -1,17 +1,18 @@
 "use client";
 
-import { CalendarDays, CalendarRange, Check, CheckCircle2, Flag, Hash, Inbox, Layers, NotebookText, Plus, Trash2, X } from "lucide-react";
+import { CalendarDays, CalendarRange, Check, CheckCircle2, ChevronLeft, ChevronRight, Flag, Hash, Inbox, Layers, NotebookText, Plus, SquareKanban, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDaysIso, dueLabel, todayIso } from "@/lib/os/dates";
 import { COLORS, deleteRow, insertRow, listAll, updateRow, type Color, type Priority, type Project, type Task, type TaskStatus } from "@/lib/os/db";
 import { parseQuickAdd } from "@/lib/os/quick-add";
-import { counts, findProject, groupTasks, isOpen, type View } from "@/lib/os/tasks";
+import { boardColumns, COLUMNS, counts, dayTally, doneDays, findProject, groupTasks, isOpen, stickyTilt, type Column, type View } from "@/lib/os/tasks";
 import { Shell } from "../admin-shell";
 import { Button, cx, EmptyState, IconButton, Input, Kbd, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
-import { Burst } from "./cheer";
+import { Burst, ProgressRing } from "./cheer";
+import { dayRun, streakCheer } from "@/lib/os/cheer";
 import { COLOR_CLASS, OsProblem, PRIORITY } from "./shared";
 
 const VIEWS: { view: View; label: string; icon: typeof Inbox; count: "today" | "upcoming" | "inbox" | "all" | null }[] = [
@@ -20,6 +21,7 @@ const VIEWS: { view: View; label: string; icon: typeof Inbox; count: "today" | "
   { view: { kind: "inbox" }, label: "Inbox", icon: Inbox, count: "inbox" },
   { view: { kind: "all" }, label: "All open", icon: Layers, count: "all" },
   { view: { kind: "done" }, label: "Done", icon: CheckCircle2, count: null },
+  { view: { kind: "board" }, label: "Board", icon: SquareKanban, count: null },
 ];
 const same = (a: View, b: View) => a.kind === b.kind && (a.kind !== "project" || (b.kind === "project" && a.id === b.id));
 
@@ -29,8 +31,11 @@ export function TasksScreen() {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [view, setView] = useState<View>({ kind: "today" });
+  // #board opens the board, so it can be linked to.
+  const [view, setView] = useState<View>(() => (typeof location !== "undefined" && location.hash === "#board" ? { kind: "board" } : { kind: "today" }));
   const [openId, setOpenId] = useState<string | null>(null);
+  // The board's project filter: null for all, "none" for tasks without one.
+  const [boardProject, setBoardProject] = useState<string | null>(null);
   const [today, setToday] = useState(todayIso);
   const quickRef = useRef<HTMLInputElement>(null);
 
@@ -83,6 +88,9 @@ export function TasksScreen() {
       const cleared = !reopen && due.length > 0 && due.every((t) => t.id === task.id);
       if (!reopen) {
         const name = `Completed “${task.title.length > 40 ? task.title.slice(0, 40) + "…" : task.title}”`;
+        // The first task finished today may extend the run of days.
+        const days = doneDays(tasks ?? [], today);
+        const run = cleared ? null : streakCheer("finishing tasks", dayRun(days, today), dayRun([...days, today], today));
         const undo = (
           <button type="button" className="font-medium text-a-text underline underline-offset-2" onClick={() => patch({ ...task, status: "done" }, { status: task.status })}>
             Undo
@@ -90,10 +98,14 @@ export function TasksScreen() {
         );
         toast({
           tone: "ok",
-          title: cleared ? "Today’s list is clear" : name,
+          title: cleared ? "Today’s list is clear" : run ? run.title : name,
           body: cleared ? (
             <>
               {name}. {undo}
+            </>
+          ) : run ? (
+            <>
+              {name}. {run.body} {undo}
             </>
           ) : (
             undo
@@ -122,12 +134,12 @@ export function TasksScreen() {
       // Defaults from where you are: Today adds for today, a project adds to it.
       if (!row.due_on && view.kind === "today") row.due_on = today;
       if (!row.due_on && view.kind === "upcoming") row.due_on = addDaysIso(today, 1);
-      row.project_id = p.project ? await ensureProject(p.project) : view.kind === "project" ? view.id : null;
+      row.project_id = p.project ? await ensureProject(p.project) : view.kind === "project" ? view.id : view.kind === "board" && boardProject && boardProject !== "none" ? boardProject : null;
       const created = await insertRow("tasks", row);
       setTasks((ts) => [created, ...(ts ?? [])]);
       return created;
     },
-    [view, today, ensureProject],
+    [view, today, ensureProject, boardProject],
   );
 
   if (screen !== "ready") return <GateNotice screen={screen} error={gateError} />;
@@ -185,6 +197,7 @@ export function TasksScreen() {
               ) : (
                 <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{viewTitle}</h1>
               )}
+              {tasks && view.kind !== "project" && <DayTally tasks={tasks} today={today} />}
               <p className="hidden text-[12px] text-a-faint sm:block pointer-coarse:hidden">
                 <Kbd>Q</Kbd> to add · click a task to edit
               </p>
@@ -192,7 +205,18 @@ export function TasksScreen() {
             <OsProblem error={error} />
             {view.kind !== "done" && <QuickAdd inputRef={quickRef} projects={projects ?? []} onAdd={add} onError={setError} />}
 
-            {!groups ? (
+            {view.kind === "board" && tasks && projects ? (
+              <Board
+                tasks={tasks}
+                projects={projects}
+                today={today}
+                project={boardProject}
+                onProject={setBoardProject}
+                openId={openId}
+                onOpen={(id) => setOpenId(id === openId ? null : id)}
+                onMove={(t, to) => (to === "done" ? complete(t) : patch(t, { status: to }))}
+              />
+            ) : !groups ? (
               <div className="mt-4 space-y-2">
                 {Array.from({ length: 5 }, (_, i) => (
                   <Skeleton key={i} className="h-10" />
@@ -678,6 +702,180 @@ function ProjectHeader({ project, onSaved, onDeleted, onError }: { project: Proj
           <Trash2 className="size-4" />
         </IconButton>
       )}
+    </div>
+  );
+}
+
+/** Today in one glance: a ring of done against still due, and the run of days. */
+function DayTally({ tasks, today }: { tasks: Task[]; today: string }) {
+  const { done, left } = dayTally(tasks, today);
+  const run = dayRun(doneDays(tasks, today), today).current;
+  if (!done && !left && !run) return null;
+  return (
+    <p className="mr-auto ml-3 flex items-center gap-2 self-center text-[12.5px] text-a-muted" data-testid="task-tally">
+      {done + left > 0 && <ProgressRing done={done} total={done + left} size={28} text={String(done)} />}
+      <span>
+        {done} done today
+        {left > 0 && ` · ${left} to go`}
+        {run >= 2 && ` · ${run} days in a row`}
+      </span>
+    </p>
+  );
+}
+
+// ── Board ────────────────────────────────────────────────────────────────────
+// Sticky-note colours by project; a note without one is the classic yellow.
+const STICKY: Record<string, string> = {
+  none: "bg-yellow-100 dark:bg-yellow-300/15",
+  gray: "bg-stone-100 dark:bg-stone-300/15",
+  red: "bg-red-100 dark:bg-red-400/15",
+  orange: "bg-orange-100 dark:bg-orange-400/15",
+  amber: "bg-amber-100 dark:bg-amber-300/15",
+  green: "bg-green-100 dark:bg-green-400/15",
+  teal: "bg-teal-100 dark:bg-teal-400/15",
+  blue: "bg-sky-100 dark:bg-sky-400/15",
+  violet: "bg-violet-100 dark:bg-violet-400/15",
+  pink: "bg-pink-100 dark:bg-pink-400/15",
+};
+const EMPTY_COLUMN: Record<Column, string> = {
+  todo: "Nothing to do. Add one above.",
+  doing: "Drag a note here when you start it.",
+  done: "Finished notes land here.",
+};
+
+function Board({
+  tasks,
+  projects,
+  today,
+  project,
+  onProject,
+  openId,
+  onOpen,
+  onMove,
+}: {
+  tasks: Task[];
+  projects: Project[];
+  today: string;
+  project: string | null;
+  onProject: (p: string | null) => void;
+  openId: string | null;
+  onOpen: (id: string) => void;
+  onMove: (t: Task, to: Column) => void;
+}) {
+  const cols = boardColumns(tasks, today, project);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<Column | null>(null);
+  const drop = (to: Column) => {
+    const t = tasks.find((x) => x.id === dragId);
+    setDragId(null);
+    setOver(null);
+    if (t && t.status !== to) onMove(t, to);
+  };
+  return (
+    <div className="mt-4">
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-[12.5px]">
+        <label className="inline-flex items-center gap-2 text-a-muted">
+          Project
+          <Select id="board-project" className="w-auto" value={project ?? ""} onChange={(e) => onProject(e.target.value || null)}>
+            <option value="">All projects</option>
+            <option value="none">No project</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <span className="text-a-faint pointer-coarse:hidden">Drag a note to move it, or use its arrows.</span>
+      </div>
+      <div className="grid items-start gap-4 md:grid-cols-3" data-testid="board">
+        {COLUMNS.map((c, i) => (
+          <section
+            key={c.id}
+            aria-label={c.label}
+            data-column={c.id}
+            onDragOver={(e) => {
+              if (!dragId) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              if (over !== c.id) setOver(c.id);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o === c.id ? null : o));
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              drop(c.id);
+            }}
+            className={cx("min-h-48 rounded-xl border border-transparent bg-a-sunken p-3 transition-colors", over === c.id && "border-a-accent bg-a-accent-soft")}
+          >
+            <h2 className="mb-3 flex items-baseline gap-2 px-0.5 text-[12.5px] font-semibold">
+              {c.label} <span className="font-normal text-a-faint tabular-nums">{cols[c.id].length}</span>
+              {c.id === "done" && <span className="ml-auto font-normal text-a-faint">last 7 days</span>}
+            </h2>
+            {cols[c.id].length === 0 ? (
+              <p className="px-2 py-8 text-center text-[12.5px] text-a-faint">{EMPTY_COLUMN[c.id]}</p>
+            ) : (
+              <ul className="space-y-3">
+                {cols[c.id].map((t) => {
+                  const proj = projects.find((p) => p.id === t.project_id);
+                  const done = t.status === "done";
+                  const overdue = !done && t.due_on !== null && t.due_on < today;
+                  return (
+                    <li
+                      key={t.id}
+                      data-sticky={t.title}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", t.id);
+                        e.dataTransfer.effectAllowed = "move";
+                        setDragId(t.id);
+                      }}
+                      onDragEnd={() => {
+                        setDragId(null);
+                        setOver(null);
+                      }}
+                      style={{ "--tilt": `${t.id === openId ? 0 : stickyTilt(t.id)}deg` } as React.CSSProperties}
+                      className={cx(
+                        "group relative cursor-grab rotate-(--tilt) rounded-[3px] px-3 pt-3 pb-2 text-zinc-900 shadow-[0_1px_1px_rgb(0_0_0/0.06),0_6px_12px_-4px_rgb(0_0_0/0.18)] transition-[rotate,box-shadow,opacity] hover:rotate-0 active:cursor-grabbing motion-reduce:rotate-0 dark:text-a-text",
+                        STICKY[proj?.color ?? "none"],
+                        dragId === t.id && "opacity-40",
+                        t.id === openId && "ring-2 ring-a-accent",
+                      )}
+                    >
+                      <button type="button" onClick={() => onOpen(t.id)} aria-expanded={t.id === openId} className="block w-full text-left text-[13.5px] leading-snug font-medium [overflow-wrap:anywhere]">
+                        <span className={cx(done && "line-through opacity-60")}>{t.title}</span>
+                      </button>
+                      <div className="mt-2 flex items-center gap-2 text-[11.5px] text-zinc-600 dark:text-a-muted">
+                        {t.priority < 4 && <Flag className={cx("size-3", PRIORITY[t.priority].text)} aria-label={PRIORITY[t.priority].label} />}
+                        {t.due_on && !done && (
+                          <span className={cx("inline-flex items-center gap-1", overdue && "font-medium text-red-700 dark:text-a-bad")}>
+                            <CalendarDays className="size-3" />
+                            {dueLabel(t.due_on, t.due_time, today)}
+                          </span>
+                        )}
+                        {proj && project === null && <span className="truncate">{proj.name}</span>}
+                        <span className="ml-auto flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+                          {i > 0 && (
+                            <button type="button" aria-label={`Move “${t.title}” to ${COLUMNS[i - 1].label}`} title={`Move to ${COLUMNS[i - 1].label}`} onClick={() => onMove(t, COLUMNS[i - 1].id)} className="rounded p-1 hover:bg-black/10 dark:hover:bg-white/10">
+                              <ChevronLeft className="size-3.5" />
+                            </button>
+                          )}
+                          {i < COLUMNS.length - 1 && (
+                            <button type="button" aria-label={`Move “${t.title}” to ${COLUMNS[i + 1].label}`} title={`Move to ${COLUMNS[i + 1].label}`} onClick={() => onMove(t, COLUMNS[i + 1].id)} className="rounded p-1 hover:bg-black/10 dark:hover:bg-white/10">
+                              <ChevronRight className="size-3.5" />
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

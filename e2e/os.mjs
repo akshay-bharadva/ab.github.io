@@ -72,10 +72,15 @@ export async function osSuite(ctx) {
   await view("Today");
   await submitQuick("Pay rent");
   ctx.check("os: adding in Today dates it today", Boolean(await b.waitFor(`!!document.querySelector('[data-task="Pay rent"]')`)));
+  const tally = () => b.eval(`document.querySelector('[data-testid=task-tally] > span:last-child')?.innerText.trim() ?? ''`);
+  const before = await tally();
+  ctx.check("os: the day's tally counts what's due", before === "0 done today · 1 to go", before);
 
   // ── Complete and undo ──
   await press("Complete “Pay rent”");
   ctx.check("os: completing removes it from Today", Boolean(await b.waitFor(`!document.querySelector('[data-task="Pay rent"]')`)) && (await has("Completed “Pay rent”")));
+  const afterTally = await tally();
+  ctx.check("…and the tally and ring count it done", afterTally === "1 done today" && (await b.eval(`document.querySelector('[data-testid=task-tally] [data-testid=day-ring]')?.dataset.full`)) === "true", afterTally);
   await press("Undo");
   ctx.check("…and Undo brings it back", Boolean(await b.waitFor(`!!document.querySelector('[data-task="Pay rent"]')`)));
 
@@ -89,6 +94,44 @@ export async function osSuite(ctx) {
   await open("/admin/tasks/");
   const row = await b.waitFor(`document.querySelector('[data-task="Pay rent and bills"]')?.innerText`);
   ctx.check("os: task edits persist", Boolean(row) && row.includes("#money"), row?.replace(/\s+/g, " ") ?? (await b.eval(`[...document.querySelectorAll('[data-task]')].map(x => x.dataset.task + ':' + x.innerText.replace(/\\s+/g,' ')).join(' | ')`)));
+
+  // ── Board: sticky notes in To do / Doing / Done ──
+  const P = "Pay rent and bills";
+  const waitCol = (col) => b.waitFor(`document.querySelector('[data-sticky="${P}"]')?.closest('[data-column]')?.dataset.column === '${col}'`, 5000);
+  await view("Board");
+  ctx.check("os: the board shows open tasks as notes in To do", Boolean(await waitCol("todo")) && (await b.eval(`document.querySelectorAll('[data-column]').length`)) === 3);
+  await press(`Move “${P}” to Doing`);
+  ctx.check("os: a note's arrow moves it to Doing", Boolean(await waitCol("doing")));
+  await sleep(400);
+  await open("/admin/tasks/");
+  await view("Board");
+  ctx.check("…and it stays there after a reload", Boolean(await waitCol("doing")));
+  // Drag and drop, as the browser fires it.
+  await b.eval(`(() => {
+    const note = document.querySelector('[data-sticky="${P}"]');
+    const target = document.querySelector('[data-column=done]');
+    const dt = new DataTransfer();
+    note.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+    return new Promise((r) => setTimeout(() => {
+      target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      note.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+      r();
+    }, 50));
+  })()`);
+  ctx.check("os: dragging a note to Done completes it", Boolean(await waitCol("done")) && (await has("Today’s list is clear")));
+  const boardToken = await b.eval(`JSON.parse(sessionStorage.getItem('admin-auth')).access_token`);
+  const savedDone = await (await fetch(`http://localhost:8787/rest/v1/tasks?select=status&title=eq.${encodeURIComponent(P)}`, { headers: { apikey: "x", Authorization: `Bearer ${boardToken}`, "Accept-Profile": "os" } })).json();
+  ctx.check("…as done in the database", savedDone[0]?.status === "done", JSON.stringify(savedDone));
+  await fill("#board-project", "none");
+  ctx.check("os: the board filters by project", Boolean(await b.waitFor(`!document.querySelector('[data-sticky="Call mom"]') && !!document.querySelector('[data-sticky="${P}"]')`, 3000)));
+  await fill("#board-project", "");
+  // Back to To do for the checks that follow.
+  await press(`Move “${P}” to Doing`);
+  await waitCol("doing");
+  await press(`Move “${P}” to To do`);
+  ctx.check("os: a done note can be moved back", Boolean(await waitCol("todo")));
+  await sleep(300);
 
   // ── Projects: rename, then delete (tasks are kept) ──
   await view("Home");

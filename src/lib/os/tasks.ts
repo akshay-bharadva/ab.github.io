@@ -1,7 +1,7 @@
-import { addDaysIso, dayHeading, daysBetween } from "./dates";
+import { addDaysIso, dayHeading, daysBetween, isoDay } from "./dates";
 import type { Project, Task } from "./db";
 
-export type View = { kind: "today" } | { kind: "upcoming" } | { kind: "inbox" } | { kind: "all" } | { kind: "done" } | { kind: "project"; id: string };
+export type View = { kind: "today" } | { kind: "upcoming" } | { kind: "inbox" } | { kind: "all" } | { kind: "done" } | { kind: "board" } | { kind: "project"; id: string };
 export type Group = { key: string; title: string; tasks: Task[]; tone?: "bad" };
 
 export const isOpen = (t: Task) => t.status === "todo" || t.status === "doing";
@@ -55,6 +55,8 @@ export function groupTasks(view: View, tasks: Task[], projects: Project[], today
         .slice(0, 200);
       return nonEmpty([{ key: "done", title: "Recently finished", tasks: done }]);
     }
+    case "board":
+      return []; // The board lays tasks out in columns instead (boardColumns).
     case "project": {
       const mine = open.filter((t) => t.project_id === view.id);
       return nonEmpty([
@@ -81,4 +83,50 @@ export function counts(tasks: Task[], projects: Project[], today: string) {
 export function findProject(projects: Project[], name: string): Project | undefined {
   const norm = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, "");
   return projects.find((p) => norm(p.name) === norm(name));
+}
+
+/** The local day a task was finished; a task just ticked (not saved yet) counts as today. */
+const doneOn = (t: Task, today: string) => (t.completed_at ? isoDay(new Date(t.completed_at)) : today);
+
+/** Every day something was finished, for runs of days. */
+export const doneDays = (tasks: Task[], today: string) => tasks.filter((t) => t.status === "done").map((t) => doneOn(t, today));
+
+/** Finished today, and what's still due today or overdue. */
+export function dayTally(tasks: Task[], today: string): { done: number; left: number } {
+  return {
+    done: tasks.filter((t) => t.status === "done" && doneOn(t, today) === today).length,
+    left: tasks.filter((t) => isOpen(t) && t.due_on !== null && t.due_on <= today).length,
+  };
+}
+
+export type Column = "todo" | "doing" | "done";
+export const COLUMNS: { id: Column; label: string }[] = [
+  { id: "todo", label: "To do" },
+  { id: "doing", label: "Doing" },
+  { id: "done", label: "Done" },
+];
+const BOARD_DONE_DAYS = 7;
+
+/**
+ * The board: open tasks by status, in the usual order, and what was finished
+ * in the last week (newest first), optionally for one project ("none" for
+ * tasks without one).
+ */
+export function boardColumns(tasks: Task[], today: string, project: string | null = null): Record<Column, Task[]> {
+  const mine = tasks.filter((t) => project === null || (project === "none" ? !t.project_id : t.project_id === project));
+  const since = addDaysIso(today, -(BOARD_DONE_DAYS - 1));
+  return {
+    todo: mine.filter((t) => t.status === "todo").sort(compareTasks),
+    doing: mine.filter((t) => t.status === "doing").sort(compareTasks),
+    done: mine
+      .filter((t) => t.status === "done" && doneOn(t, today) >= since)
+      .sort((a, b) => (b.completed_at ?? "9").localeCompare(a.completed_at ?? "9")),
+  };
+}
+
+/** A small, steady tilt for a sticky note, from its id: -1.5° to 1.5°. */
+export function stickyTilt(id: string): number {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return ((Math.abs(h) % 7) - 3) / 2;
 }
