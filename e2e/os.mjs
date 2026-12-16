@@ -123,15 +123,110 @@ export async function osSuite(ctx) {
   const boardToken = await b.eval(`JSON.parse(sessionStorage.getItem('admin-auth')).access_token`);
   const savedDone = await (await fetch(`http://localhost:8787/rest/v1/tasks?select=status&title=eq.${encodeURIComponent(P)}`, { headers: { apikey: "x", Authorization: `Bearer ${boardToken}`, "Accept-Profile": "os" } })).json();
   ctx.check("…as done in the database", savedDone[0]?.status === "done", JSON.stringify(savedDone));
-  await fill("#board-project", "none");
+  await fill("#task-filter", "no:project");
   ctx.check("os: the board filters by project", Boolean(await b.waitFor(`!document.querySelector('[data-sticky="Call mom"]') && !!document.querySelector('[data-sticky="${P}"]')`, 3000)));
-  await fill("#board-project", "");
+  await fill("#task-filter", "");
   // Back to To do for the checks that follow.
   await press(`Move “${P}” to Doing`);
   await waitCol("doing");
   await press(`Move “${P}” to To do`);
   ctx.check("os: a done note can be moved back", Boolean(await waitCol("todo")));
   await sleep(300);
+
+  // ── The tasks core: sections, subtasks, blocked by, table, timeline, saved views, order ──
+  const rows = async (q) => (await fetch(`http://localhost:8787/rest/v1/${q}`, { headers: { apikey: "x", Authorization: `Bearer ${boardToken}`, "Accept-Profile": "os" } })).json();
+  const openTask = async (title) => {
+    await b.eval(`document.querySelector('[data-task="${title}"] button[aria-expanded]').click()`);
+    await b.waitFor(`document.querySelector('#task-title')?.value === ${JSON.stringify(title)}`, 5000);
+  };
+  const shotDir = process.argv.find((a) => a.startsWith("--shots="))?.slice(8);
+  const shot = async (name) => shotDir && (await b.screenshot(`${shotDir}/${name}.png`));
+  const layout = (name) => b.eval(`[...document.querySelectorAll('[role=radiogroup][aria-label=Layout] [role=radio]')].find(x => x.textContent.trim() === ${JSON.stringify(name)}).click()`);
+
+  // Sections in a project.
+  await view("Home");
+  await b.waitFor(`!!document.querySelector('[data-task="Call mom"]')`, 5000);
+  await press("Add section");
+  await fill("#new-section", "Planning");
+  await b.eval(`document.querySelector('#new-section').form.requestSubmit()`);
+  ctx.check("tasks: a project gets sections", Boolean(await b.waitFor(`!!document.querySelector('section[aria-label="Planning"]')`, 5000)));
+  await openTask("Call mom");
+  await b.waitFor(`!!document.querySelector('#task-section')`, 5000);
+  const sectionId = await b.eval(`[...document.querySelector('#task-section').options].find(o => o.textContent === 'Planning').value`);
+  await fill("#task-section", sectionId);
+  ctx.check("…and a task moves into one", Boolean(await b.waitFor(`!!document.querySelector('section[aria-label="Planning"] [data-task="Call mom"]')`, 5000)));
+
+  // Subtasks.
+  await fill("#subtask-add", "Buy flowers");
+  await b.eval(`document.querySelector('#subtask-add').form.requestSubmit()`);
+  ctx.check("tasks: a subtask is added, and the task counts it", Boolean(await b.waitFor(`!!document.querySelector('aside [data-subtask="Buy flowers"]') && !!document.querySelector('[data-task="Call mom"] [aria-label="0 of 1 subtasks done"]')`, 5000)));
+  await press("Complete “Buy flowers”");
+  ctx.check("…and ticking it shows the progress", Boolean(await b.waitFor(`!!document.querySelector('[data-task="Call mom"] [aria-label="1 of 1 subtasks done"]')`, 5000)));
+  const [sub] = await rows(`tasks?select=parent_id,status&title=eq.Buy%20flowers`);
+  const [mom] = await rows(`tasks?select=id,section_id&title=eq.Call%20mom`);
+  await shot("tasks-project");
+  ctx.check("…saved under its parent", sub?.parent_id === mom?.id && sub?.status === "done" && mom?.section_id === sectionId, JSON.stringify({ sub, mom }));
+
+  // Blocked by.
+  const rentId = (await rows(`tasks?select=id&title=eq.${encodeURIComponent(P)}`))[0].id;
+  await fill("#task-blocked-by", rentId);
+  ctx.check("tasks: a task can wait on another", Boolean(await b.waitFor(`!!document.querySelector('aside [data-blocker="${P}"]') && !!document.querySelector('[data-task="Call mom"] [data-blocked]')`, 5000)));
+  const offered = await b.eval(`[...document.querySelector('#task-blocked-by').options].map(o => o.textContent)`);
+  ctx.check("…and it never offers itself or its own subtasks", !offered.includes("Call mom") && offered.every((x) => !x.startsWith("Buy flowers")), JSON.stringify(offered));
+  await press("Close details");
+
+  // Filter, then save it as a view.
+  await view("All open");
+  await fill("#task-filter", "is:blocked");
+  ctx.check("tasks: the filter finds what's blocked", Boolean(await b.waitFor(`!!document.querySelector('[data-task="Call mom"]') && !document.querySelector('[data-task="${P}"]')`, 5000)));
+  await fill("#task-filter", "is:blocked owner:me");
+  ctx.check("…and says what it didn't understand", await has("Not understood: owner:me"));
+  await fill("#task-filter", "is:blocked");
+  await press("Save as view");
+  await fill("#view-name", "Waiting");
+  await b.eval(`document.querySelector('#view-name').form.requestSubmit()`);
+  await b.waitFor(`[...document.querySelectorAll('nav[aria-label="Task views"] button')].some(x => x.textContent.trim() === 'Waiting')`, 5000);
+  await open("/admin/tasks/");
+  await view("Waiting");
+  ctx.check("tasks: a saved view comes back after a reload", Boolean(await b.waitFor(`document.querySelector('#task-filter')?.value === 'is:blocked' && !!document.querySelector('[data-task="Call mom"]') && !document.querySelector('[data-task="${P}"]')`, 5000)));
+
+  // Table: edit in place.
+  await view("All open");
+  await layout("Table");
+  await b.waitFor(`!!document.querySelector('[data-testid=task-table] [data-task="${P}"]')`, 5000);
+  await fill(`[aria-label="Priority of “${P}”"]`, "2");
+  await fill(`[aria-label="Start of “${P}”"]`, "2026-12-01");
+  await sleep(500);
+  const [edited] = await rows(`tasks?select=priority,start_on,due_on&title=eq.${encodeURIComponent(P)}`);
+  await shot("tasks-table");
+  ctx.check("tasks: the table edits in place", edited?.priority === 2 && edited?.start_on === "2026-12-01", JSON.stringify(edited));
+
+  // Timeline: a bar from start to due, moved from the keyboard.
+  await layout("Timeline");
+  ctx.check("tasks: the timeline draws a bar from start to due", Boolean(await b.waitFor(`!!document.querySelector('[data-bar="${P}"]')`, 5000)));
+  await shot("tasks-timeline");
+  await b.eval(`document.querySelector('[data-bar="${P}"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`);
+  await sleep(500);
+  const [shifted] = await rows(`tasks?select=start_on,due_on&title=eq.${encodeURIComponent(P)}`);
+  ctx.check("…and moving it shifts both dates", shifted?.start_on === "2026-12-02" && shifted?.due_on > edited.due_on, JSON.stringify({ edited, shifted }));
+
+  // Your own order: Alt+↓ in the Inbox, kept after a reload.
+  await layout("List");
+  await view("Inbox");
+  await submitQuick("Inbox first");
+  await b.waitFor(`!!document.querySelector('[data-task="Inbox first"]')`, 5000);
+  await submitQuick("Inbox second");
+  await b.waitFor(`!!document.querySelector('[data-task="Inbox second"]')`, 5000);
+  const order = () => b.eval(`[...document.querySelectorAll('[data-task^="Inbox "]')].map(x => x.dataset.task).join(',')`);
+  const orderBefore = await order();
+  await b.eval(`document.querySelector('[data-task="Inbox first"] button[aria-expanded]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }))`);
+  await sleep(500);
+  await open("/admin/tasks/");
+  await view("Inbox");
+  await b.waitFor(`!!document.querySelector('[data-task="Inbox first"]')`, 5000);
+  const orderAfter = await order();
+  ctx.check("tasks: Alt+↓ moves a task down, and the order is kept", orderBefore === "Inbox first,Inbox second" && orderAfter === "Inbox second,Inbox first", `${orderBefore} → ${orderAfter}`);
+  await view("Today");
 
   // ── Projects: rename, then delete (tasks are kept) ──
   await view("Home");

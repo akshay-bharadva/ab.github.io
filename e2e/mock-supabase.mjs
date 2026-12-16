@@ -83,6 +83,9 @@ const db = {
   // PersonalOS (schema "os"): owner with MFA only, see 20261211000100_os_tasks_notes.sql.
   "os.projects": [],
   "os.tasks": [],
+  "os.task_sections": [],
+  "os.task_deps": [],
+  "os.task_views": [],
   "os.notes": [],
   "os.habits": [],
   "os.habit_logs": [],
@@ -134,9 +137,14 @@ const db = {
   "os.items": [],
   "os.site_views": [],
 };
+// Like extract(epoch from clock_timestamp()): later rows sort after earlier ones.
+let lastKey = 0;
+const sortKey = () => (lastKey = Math.max(Date.now() / 1000, lastKey + 1e-6));
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
-  "os.tasks": () => ({ notes_md: "", project_id: null, status: "todo", priority: 4, due_on: null, due_time: null, estimate_min: null, tags: [], completed_at: null, archived_at: null }),
+  "os.tasks": () => ({ notes_md: "", project_id: null, status: "todo", priority: 4, due_on: null, due_time: null, estimate_min: null, tags: [], completed_at: null, archived_at: null, section_id: null, parent_id: null, start_on: null, sort_key: sortKey() }),
+  "os.task_sections": () => ({ sort_key: sortKey() }),
+  "os.task_views": () => ({ layout: "list", query: "", group_by: "none", sort_by: "manual", project_id: null, sort_key: sortKey() }),
   "os.habits": () => ({ color: "green", cadence: "daily", times_per_week: 3, target: 1, unit: "", sort_order: 0, archived_at: null }),
   "os.habit_logs": () => ({ value: 1 }),
   "os.calendars": () => ({ color: "blue", visible: true, sort_order: 0, archived_at: null }),
@@ -190,7 +198,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.site_views": () => false, "os.feeds": () => false, "os.feed_items": () => false, "os.try_list": () => false, "os.places": () => false, "os.items": () => false, "os.boards": () => false, "os.mindmaps": () => false, "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.recurring": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.site_views": () => false, "os.feeds": () => false, "os.feed_items": () => false, "os.try_list": () => false, "os.places": () => false, "os.items": () => false, "os.boards": () => false, "os.mindmaps": () => false, "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.recurring": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.task_sections": () => false, "os.task_deps": () => false, "os.task_views": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -253,6 +261,32 @@ function checkRow(table, row, existingId) {
     if (!row.title || row.title.length > 300) return { code: "23514", message: "violates check constraint on title" };
     if (row.priority !== undefined && !(row.priority >= 1 && row.priority <= 4)) return { code: "23514", message: "violates check constraint on priority" };
     if (row.due_time && !row.due_on) return { code: "23514", message: "a due time needs a due day" };
+    if (row.start_on && row.due_on && row.start_on > row.due_on) return { code: "23514", message: "violates check constraint task_start_before_due" };
+    if (row.parent_id) {
+      if (row.parent_id === existingId) return { code: "23514", message: "violates check constraint task_not_own_parent" };
+      if (db["os.tasks"].find((t) => t.id === row.parent_id)?.parent_id) return { code: "23514", message: "subtasks go one level deep" };
+      if (existingId && db["os.tasks"].some((t) => t.parent_id === existingId)) return { code: "23514", message: "a task with subtasks cannot become a subtask" };
+    }
+  }
+  if (table === "os.task_sections" && (!row.name || row.name.length > 80 || !row.project_id)) return { code: "23514", message: "violates check constraint on name" };
+  if (table === "os.task_views") {
+    if (!row.name || row.name.length > 60 || (row.query ?? "").length > 500) return { code: "23514", message: "violates check constraint on name" };
+    if (!["list", "table", "board", "timeline"].includes(row.layout) || !["none", "status", "priority", "project", "section", "due"].includes(row.group_by) || !["manual", "due", "start", "priority", "created", "title"].includes(row.sort_by))
+      return { code: "23514", message: "violates check constraint on layout" };
+  }
+  if (table === "os.task_deps") {
+    if (row.task_id === row.blocked_by) return { code: "23514", message: "violates check constraint" };
+    if (db["os.task_deps"].some((d) => d.task_id === row.task_id && d.blocked_by === row.blocked_by)) return { code: "23505", message: "duplicate key value violates unique constraint" };
+    // No loops: walk what blocked_by is itself blocked by.
+    const seen = new Set();
+    const walk = [row.blocked_by];
+    while (walk.length) {
+      const id = walk.pop();
+      if (id === row.task_id) return { code: "23514", message: "that would make tasks block each other in a loop" };
+      if (seen.has(id)) continue;
+      seen.add(id);
+      for (const d of db["os.task_deps"]) if (d.task_id === id) walk.push(d.blocked_by);
+    }
   }
   if (table === "os.events") {
     const ok = row.title && (row.all_day ? row.start_on && row.end_on >= row.start_on && !row.starts_at : row.starts_at && Date.parse(row.ends_at) > Date.parse(row.starts_at) && !row.start_on);
@@ -430,6 +464,7 @@ async function table(req, res, name, query) {
         return send(res, problem.code === "23505" ? 409 : 400, problem);
       }
       if (name === "os.tasks") row.completed_at = row.status === "done" ? now : null;
+      if (name === "os.tasks") keepSection(row);
       if (name === "os.sources") sourceDates(row, null);
       rows.push(row);
       created.push(row);
@@ -456,6 +491,7 @@ async function table(req, res, name, query) {
       Object.assign(r, patch, name === "messages" ? {} : { updated_at: new Date(Date.now() + 1).toISOString() });
       if (name === "os.sources") sourceDates(r, before.get(r));
       if (name === "os.tasks" && "status" in patch) r.completed_at = r.status === "done" ? (wasDone ? r.completed_at : new Date().toISOString()) : null;
+      if (name === "os.tasks") keepSection(r);
     }
     return send(res, 200, project(hit, query));
   }
@@ -526,6 +562,21 @@ async function table(req, res, name, query) {
       gone("os.reviews", "topic_id");
       gone("os.study_sessions", "topic_id");
     }
+    // Tasks: subtasks go with their parent, and so do dependencies either way.
+    if (name === "os.tasks") {
+      const ids = new Set(hit.map((h) => h.id));
+      for (const t of db["os.tasks"]) if (ids.has(t.parent_id)) ids.add(t.id);
+      db["os.tasks"] = db["os.tasks"].filter((t) => !ids.has(t.id));
+      db["os.task_deps"] = db["os.task_deps"].filter((d) => !ids.has(d.task_id) && !ids.has(d.blocked_by));
+    }
+    if (name === "os.task_sections") for (const t of db["os.tasks"]) if (hit.some((h) => h.id === t.section_id)) t.section_id = null;
+    if (name === "os.projects") {
+      const sections = db["os.task_sections"].filter((x) => hit.some((h) => h.id === x.project_id));
+      db["os.task_sections"] = db["os.task_sections"].filter((x) => !sections.includes(x));
+      for (const t of db["os.tasks"]) if (sections.some((x) => x.id === t.section_id)) t.section_id = null;
+      gone("os.task_views", "project_id");
+      for (const t of db["os.tasks"]) if (hit.some((h) => h.id === t.project_id)) t.project_id = null;
+    }
     if (name === "os.tasks") for (const f of db["os.focus_sessions"]) if (hit.some((t) => t.id === f.task_id)) f.task_id = null;
     if (name === "os.categories") {
       gone("os.budgets", "category_id");
@@ -534,6 +585,11 @@ async function table(req, res, name, query) {
     return send(res, 200, project(hit, query));
   }
   return send(res, 405, { message: "method not allowed" });
+}
+
+// Like os.tasks_check_tree: a section from another project is dropped.
+function keepSection(task) {
+  if (task.section_id && !db["os.task_sections"].some((x) => x.id === task.section_id && x.project_id === task.project_id)) task.section_id = null;
 }
 
 async function submitMessage(req, res) {

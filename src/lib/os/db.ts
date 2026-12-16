@@ -45,7 +45,18 @@ export type Task = {
   created_at: string;
   updated_at: string;
   archived_at: string | null;
+  // Schema v24 (the tasks core); missing on older databases.
+  section_id?: string | null;
+  parent_id?: string | null;
+  sort_key?: number;
+  start_on?: string | null;
 };
+export type TaskSection = { id: string; project_id: string; name: string; sort_key: number; created_at: string; updated_at: string };
+export type TaskDep = { task_id: string; blocked_by: string; created_at: string };
+export type TaskLayout = "list" | "table" | "board" | "timeline";
+export type TaskGroupBy = "none" | "status" | "priority" | "project" | "section" | "due";
+export type TaskSortBy = "manual" | "due" | "start" | "priority" | "created" | "title";
+export type TaskView = { id: string; name: string; layout: TaskLayout; query: string; group_by: TaskGroupBy; sort_by: TaskSortBy; project_id: string | null; sort_key: number; created_at: string; updated_at: string };
 export type Note = {
   id: string;
   title: string;
@@ -59,7 +70,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; recurring: Recurring; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder; memories: Memory; looking_forward: LookingForward; future_letters: FutureLetter; people: Person; interactions: Interaction; boundaries: Boundary; boundary_logs: BoundaryLog; urges: Urge; urge_plans: UrgePlan; urge_logs: UrgeLog; boards: Board; mindmaps: MindMap; places: Place; items: Item; feeds: Feed; feed_items: FeedItem; try_list: TryItem };
+type Tables = { projects: Project; tasks: Task; task_sections: TaskSection; task_views: TaskView; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; recurring: Recurring; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder; memories: Memory; looking_forward: LookingForward; future_letters: FutureLetter; people: Person; interactions: Interaction; boundaries: Boundary; boundary_logs: BoundaryLog; urges: Urge; urge_plans: UrgePlan; urge_logs: UrgeLog; boards: Board; mindmaps: MindMap; places: Place; items: Item; feeds: Feed; feed_items: FeedItem; try_list: TryItem };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -97,7 +108,7 @@ export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
 }
 
 /** Every row of a table that has no archive state (events, skips). */
-export async function listRows<N extends "events" | "event_exceptions" | "transactions" | "recurring" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts" | "self_talk" | "good_things" | "treat_logs" | "files" | "folders" | "memories" | "looking_forward" | "interactions" | "boundary_logs" | "urge_plans" | "urge_logs" | "places" | "feeds" | "feed_items" | "try_list">(name: N): Promise<Tables[N][]> {
+export async function listRows<N extends "task_sections" | "task_views" | "events" | "event_exceptions" | "transactions" | "recurring" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts" | "self_talk" | "good_things" | "treat_logs" | "files" | "folders" | "memories" | "looking_forward" | "interactions" | "boundary_logs" | "urge_plans" | "urge_logs" | "places" | "feeds" | "feed_items" | "try_list">(name: N): Promise<Tables[N][]> {
   const db = await os();
   return every(() => db.from(name).select("*", { count: "exact" }).order("id"));
 }
@@ -119,6 +130,23 @@ export async function updateRow<N extends Name>(name: N, id: string, patch: Part
   raise(error);
   if (!data?.length) throw new ConflictError();
   return data[0] as Tables[N];
+}
+
+/** Every "blocked by" link between tasks. */
+export async function listTaskDeps(): Promise<TaskDep[]> {
+  const db = await os();
+  return every(() => db.from("task_deps").select("*", { count: "exact" }).order("task_id").order("blocked_by"));
+}
+
+export async function addTaskDep(task_id: string, blocked_by: string): Promise<TaskDep> {
+  const { data, error } = await (await os()).from("task_deps").insert({ task_id, blocked_by } as never).select("*");
+  raise(error);
+  return data![0] as TaskDep;
+}
+
+export async function removeTaskDep(task_id: string, blocked_by: string): Promise<void> {
+  const { error } = await (await os()).from("task_deps").delete().eq("task_id", task_id).eq("blocked_by", blocked_by);
+  raise(error);
 }
 
 /** Daily page-view counts from `since` (YYYY-MM-DD, UTC) on. */

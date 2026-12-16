@@ -1,49 +1,70 @@
 "use client";
-
-import { CalendarDays, CalendarRange, Check, CheckCircle2, ChevronLeft, ChevronRight, Flag, Hash, Inbox, Layers, NotebookText, Plus, SquareKanban, Trash2, X } from "lucide-react";
+// Tasks: one engine, four layouts. Built-in views (Today, Upcoming, Inbox,
+// All open, Board, Done), each project, and your saved views all run a
+// filter, a grouping and a sort through src/lib/os/task-query.ts and show
+// the result as a List, Table, Board of sticky notes, or Timeline.
+import { CalendarDays, CalendarRange, CheckCircle2, Columns3, Filter, Flag, GanttChart, Hash, Inbox, Layers, List, Plus, Save, SquareKanban, Table2, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { dayRun, streakCheer } from "@/lib/os/cheer";
 import { addDaysIso, dueLabel, todayIso } from "@/lib/os/dates";
-import { COLORS, deleteRow, insertRow, listAll, updateRow, type Color, type Priority, type Project, type Task, type TaskStatus } from "@/lib/os/db";
+import { addTaskDep, COLORS, deleteRow, insertRow, listAll, listRows, listTaskDeps, OsSetupError, removeTaskDep, updateRow, type Color, type Project, type Task, type TaskDep, type TaskGroupBy, type TaskSection, type TaskSortBy, type TaskView } from "@/lib/os/db";
 import { parseQuickAdd } from "@/lib/os/quick-add";
-import { boardColumns, COLUMNS, counts, dayTally, doneDays, findProject, groupTasks, isOpen, stickyTilt, type Column, type View } from "@/lib/os/tasks";
+import { GROUP_LABEL, groupPatch, keyForDrop, PRESETS, PROJECT_SPEC, runView, SORT_LABEL, type Layout, type SortBy, type ViewSpec } from "@/lib/os/task-query";
+import { counts, dayTally, doneDays, findProject, isOpen } from "@/lib/os/tasks";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, IconButton, Input, Kbd, Select, Skeleton, Textarea } from "../admin-ui";
+import { Button, cx, EmptyState, IconButton, Input, Kbd, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
-import { Burst, ProgressRing } from "./cheer";
-import { dayRun, streakCheer } from "@/lib/os/cheer";
+import { ProgressRing } from "./cheer";
+import { BoardLayout, ListLayout, TableLayout, TimelineLayout, type Actions, type LayoutProps, type SectionOps } from "./tasks-layouts";
+import { TaskPanel } from "./tasks-panel";
 import { COLOR_CLASS, OsProblem, PRIORITY } from "./shared";
 
-const VIEWS: { view: View; label: string; icon: typeof Inbox; count: "today" | "upcoming" | "inbox" | "all" | null }[] = [
-  { view: { kind: "today" }, label: "Today", icon: CalendarDays, count: "today" },
-  { view: { kind: "upcoming" }, label: "Upcoming", icon: CalendarRange, count: "upcoming" },
-  { view: { kind: "inbox" }, label: "Inbox", icon: Inbox, count: "inbox" },
-  { view: { kind: "all" }, label: "All open", icon: Layers, count: "all" },
-  { view: { kind: "done" }, label: "Done", icon: CheckCircle2, count: null },
-  { view: { kind: "board" }, label: "Board", icon: SquareKanban, count: null },
+type Where = { kind: "preset"; id: string } | { kind: "project"; id: string } | { kind: "view"; id: string };
+
+const PRESET_ICON: Record<string, typeof Inbox> = { today: CalendarDays, upcoming: CalendarRange, inbox: Inbox, all: Layers, board: SquareKanban, done: CheckCircle2 };
+const PRESET_COUNT: Record<string, "today" | "upcoming" | "inbox" | "all" | undefined> = { today: "today", upcoming: "upcoming", inbox: "inbox", all: "all" };
+const LAYOUTS: { id: Layout; label: string; icon: typeof List }[] = [
+  { id: "list", label: "List", icon: List },
+  { id: "table", label: "Table", icon: Table2 },
+  { id: "board", label: "Board", icon: Columns3 },
+  { id: "timeline", label: "Timeline", icon: GanttChart },
 ];
-const same = (a: View, b: View) => a.kind === b.kind && (a.kind !== "project" || (b.kind === "project" && a.id === b.id));
+const SAVED_SORTS: TaskSortBy[] = ["manual", "due", "start", "priority", "created", "title"];
+
+/** Tables from schema v24 load on their own: null means "not in the database yet". */
+const optional = <T,>(p: Promise<T>): Promise<T | null> => p.catch((e) => (e instanceof OsSetupError ? null : Promise.reject(e)));
+
+const presetFromHash = () => {
+  const id = typeof location === "undefined" ? "" : location.hash.slice(1);
+  return PRESETS.find((p) => p.id === id) ?? PRESETS[0];
+};
 
 export function TasksScreen() {
   const { screen, error: gateError } = useAdminGate(["ready"]);
   const { toast } = useToast();
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [projects, setProjects] = useState<Project[] | null>(null);
+  const [sections, setSections] = useState<TaskSection[] | null>(null);
+  const [deps, setDeps] = useState<TaskDep[] | null>(null);
+  const [views, setViews] = useState<TaskView[] | null>(null);
   const [error, setError] = useState<unknown>(null);
-  // #board opens the board, so it can be linked to.
-  const [view, setView] = useState<View>(() => (typeof location !== "undefined" && location.hash === "#board" ? { kind: "board" } : { kind: "today" }));
+  // #board, #upcoming… open that view, so it can be linked to.
+  const [where, setWhere] = useState<Where>(() => ({ kind: "preset", id: presetFromHash().id }));
+  const [spec, setSpec] = useState<ViewSpec>(() => presetFromHash().spec);
   const [openId, setOpenId] = useState<string | null>(null);
-  // The board's project filter: null for all, "none" for tasks without one.
-  const [boardProject, setBoardProject] = useState<string | null>(null);
   const [today, setToday] = useState(todayIso);
   const quickRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (screen !== "ready") return;
-    Promise.all([listAll("tasks"), listAll("projects")]).then(([t, p]) => {
+    Promise.all([listAll("tasks"), listAll("projects"), optional(listRows("task_sections")), optional(listTaskDeps()), optional(listRows("task_views"))]).then(([t, p, s, d, v]) => {
       setTasks(t);
       setProjects(p.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)));
+      setSections(s);
+      setDeps(d);
+      setViews(v && v.sort((a, b) => a.sort_key - b.sort_key));
     }, setError);
   }, [screen]);
 
@@ -65,24 +86,40 @@ export function TasksScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const patch = useCallback(
-    async (task: Task, changes: Partial<Task>) => {
-      setTasks((ts) => ts?.map((t) => (t.id === task.id ? { ...t, ...changes } : t)) ?? null);
-      try {
-        const saved = await updateRow("tasks", task.id, changes);
-        setTasks((ts) => ts?.map((t) => (t.id === task.id ? saved : t)) ?? null);
-      } catch (e) {
-        setTasks((ts) => ts?.map((t) => (t.id === task.id ? task : t)) ?? null);
-        setError(e);
-      }
-    },
-    [],
-  );
+  const core = sections !== null && deps !== null;
+  const savedView = where.kind === "view" ? (views?.find((v) => v.id === where.id) ?? null) : null;
+  const project = where.kind === "project" ? where.id : (savedView?.project_id ?? null);
+  const preset = where.kind === "preset" ? PRESETS.find((p) => p.id === where.id)! : null;
+  const baseSpec: ViewSpec = preset ? preset.spec : savedView ? { layout: savedView.layout, query: savedView.query, group_by: savedView.group_by, sort_by: savedView.sort_by } : PROJECT_SPEC;
+  const dirty = JSON.stringify(spec) !== JSON.stringify(baseSpec);
+
+  const go = (w: Where, next?: ViewSpec) => {
+    setWhere(w);
+    setOpenId(null);
+    if (next) return setSpec(next);
+    if (w.kind === "preset") setSpec(PRESETS.find((p) => p.id === w.id)!.spec);
+    else if (w.kind === "project") setSpec(PROJECT_SPEC);
+    else {
+      const v = views?.find((x) => x.id === w.id);
+      if (v) setSpec({ layout: v.layout, query: v.query, group_by: v.group_by, sort_by: v.sort_by });
+    }
+  };
+
+  const patch = useCallback(async (task: Task, changes: Partial<Task>) => {
+    setTasks((ts) => ts?.map((t) => (t.id === task.id ? { ...t, ...changes } : t)) ?? null);
+    try {
+      const saved = await updateRow("tasks", task.id, changes);
+      setTasks((ts) => ts?.map((t) => (t.id === task.id ? saved : t)) ?? null);
+    } catch (e) {
+      setTasks((ts) => ts?.map((t) => (t.id === task.id ? task : t)) ?? null);
+      setError(e);
+    }
+  }, []);
 
   const complete = useCallback(
-    (task: Task) => {
+    (task: Task, extra: Partial<Task> = {}) => {
       const reopen = !isOpen(task);
-      patch(task, { status: reopen ? "todo" : "done" });
+      patch(task, { ...extra, status: reopen ? "todo" : "done" });
       // Was this the last thing due today (or overdue)? Then say so.
       const due = (tasks ?? []).filter((t) => isOpen(t) && t.due_on !== null && t.due_on <= today);
       const cleared = !reopen && due.length > 0 && due.every((t) => t.id === task.id);
@@ -127,27 +164,88 @@ export function TasksScreen() {
     [projects],
   );
 
+  const project0 = project;
   const add = useCallback(
     async (text: string) => {
       const p = parseQuickAdd(text);
       const row: Partial<Task> = { title: p.title, priority: p.priority, tags: p.tags, due_on: p.due_on, due_time: p.due_time };
       // Defaults from where you are: Today adds for today, a project adds to it.
-      if (!row.due_on && view.kind === "today") row.due_on = today;
-      if (!row.due_on && view.kind === "upcoming") row.due_on = addDaysIso(today, 1);
-      row.project_id = p.project ? await ensureProject(p.project) : view.kind === "project" ? view.id : view.kind === "board" && boardProject && boardProject !== "none" ? boardProject : null;
+      if (!row.due_on && where.kind === "preset" && where.id === "today") row.due_on = today;
+      if (!row.due_on && where.kind === "preset" && where.id === "upcoming") row.due_on = addDaysIso(today, 1);
+      row.project_id = p.project ? await ensureProject(p.project) : project0;
       const created = await insertRow("tasks", row);
       setTasks((ts) => [created, ...(ts ?? [])]);
       return created;
     },
-    [view, today, ensureProject, boardProject],
+    [where, today, ensureProject, project0],
   );
 
   if (screen !== "ready") return <GateNotice screen={screen} error={gateError} />;
 
-  const c = tasks && projects ? counts(tasks, projects, today) : null;
-  const groups = tasks && projects ? groupTasks(view, tasks, projects, today) : null;
+  // Grouping by section only means something inside a project.
+  const effective: ViewSpec = spec.group_by === "section" && (!project || !core) ? { ...spec, group_by: "none" } : spec;
+  const ctx = { projects: projects ?? [], deps: deps ?? [], tasks: tasks ?? [], today, sections: sections ?? [], project };
+  const result = tasks && projects ? runView(effective, tasks, ctx) : null;
   const open = tasks?.find((t) => t.id === openId) ?? null;
-  const viewTitle = view.kind === "project" ? (projects?.find((p) => p.id === view.id)?.name ?? "Project") : VIEWS.find((v) => same(v.view, view))!.label;
+  const c = tasks && projects ? counts(tasks, projects, today) : null;
+  const projectRow = project ? projects?.find((p) => p.id === project) : undefined;
+  const title = preset ? preset.label : savedView ? savedView.name : (projectRow?.name ?? "Project");
+
+  const act: Actions = {
+    toggle: (t) => complete(t),
+    patch,
+    open: (id) => setOpenId((o) => (o === id ? null : id)),
+    sort: (by) => setSpec((s) => ({ ...s, sort_by: by })),
+    drop: (t, key, index, list) => {
+      const change = groupPatch(effective.group_by, key);
+      if (!change) return;
+      const next: Partial<Task> = { ...change };
+      if (effective.sort_by === "manual" && core) next.sort_key = keyForDrop(list, t.id, index);
+      const real = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== t[k as keyof Task])) as Partial<Task>;
+      if (!Object.keys(real).length) return;
+      if (real.status === "done" && isOpen(t)) complete(t, Object.fromEntries(Object.entries(real).filter(([k]) => k !== "status")));
+      else patch(t, real);
+    },
+  };
+
+  const sectionOps: SectionOps | null =
+    project && sections !== null
+      ? {
+          add: async (name) => {
+            try {
+              const mine = sections.filter((s) => s.project_id === project);
+              const created = await insertRow("task_sections", { project_id: project, name, ...(mine.length ? { sort_key: Math.max(...mine.map((s) => s.sort_key)) + 1 } : {}) });
+              setSections((xs) => [...(xs ?? []), created]);
+            } catch (e) {
+              setError(e);
+            }
+          },
+          rename: async (id, name) => {
+            try {
+              const saved = await updateRow("task_sections", id, { name });
+              setSections((xs) => xs?.map((x) => (x.id === id ? saved : x)) ?? null);
+            } catch (e) {
+              setError(e);
+            }
+          },
+          remove: async (id) => {
+            try {
+              await deleteRow("task_sections", id);
+              setSections((xs) => xs?.filter((x) => x.id !== id) ?? null);
+              setTasks((ts) => ts?.map((t) => (t.section_id === id ? { ...t, section_id: null } : t)) ?? null);
+              toast({ tone: "ok", title: "Section deleted", body: "Its tasks are kept, without a section." });
+            } catch (e) {
+              setError(e);
+            }
+          },
+        }
+      : null;
+
+  const layoutProps: LayoutProps | null = result
+    ? { groups: result.groups, spec: effective, all: tasks!, projects: projects!, sections: sections ?? [], deps: deps ?? [], today, openId, project, act, sectionOps: effective.group_by === "section" ? sectionOps : null }
+    : null;
+  const shownCount = result?.groups.reduce((n, g) => n + g.tasks.length, 0) ?? 0;
+  const groupChoices: TaskGroupBy[] = ["none", "status", "priority", ...(project ? [] : (["project"] as TaskGroupBy[])), ...(project && core ? (["section"] as TaskGroupBy[]) : []), "due"];
 
   return (
     <Shell title="Tasks" crumbs={[{ label: "Plan" }]} wide>
@@ -155,100 +253,143 @@ export function TasksScreen() {
         {/* Views and projects */}
         <nav aria-label="Task views" className="lg:sticky lg:top-16">
           <ul className="flex gap-1 overflow-x-auto pb-1 lg:block lg:space-y-px lg:overflow-visible">
-            {VIEWS.map((v) => (
-              <li key={v.label} className="shrink-0">
-                <button
-                  type="button"
-                  aria-current={same(v.view, view) ? "page" : undefined}
-                  onClick={() => {
-                    setView(v.view);
-                    setOpenId(null);
-                  }}
-                  className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-hover aria-[current=page]:font-medium aria-[current=page]:text-a-text"
-                >
-                  <v.icon className="size-4" />
-                  <span className="flex-1 text-left">{v.label}</span>
-                  {c && v.count && c[v.count] > 0 && (
-                    <span className={cx("text-[12px] tabular-nums", v.count === "today" && c.overdue > 0 ? "font-medium text-a-bad" : "text-a-faint")}>{c[v.count]}</span>
-                  )}
-                </button>
-              </li>
-            ))}
+            {PRESETS.map((v) => {
+              const Icon = PRESET_ICON[v.id];
+              const k = PRESET_COUNT[v.id];
+              return (
+                <li key={v.id} className="shrink-0">
+                  <button
+                    type="button"
+                    aria-current={where.kind === "preset" && where.id === v.id ? "page" : undefined}
+                    onClick={() => go({ kind: "preset", id: v.id })}
+                    className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-hover aria-[current=page]:font-medium aria-[current=page]:text-a-text"
+                  >
+                    <Icon className="size-4" />
+                    <span className="flex-1 text-left">{v.label}</span>
+                    {c && k && c[k] > 0 && <span className={cx("text-[12px] tabular-nums", k === "today" && c.overdue > 0 ? "font-medium text-a-bad" : "text-a-faint")}>{c[k]}</span>}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
-          <ProjectList projects={projects} counts={c?.project} view={view} onSelect={(id) => (setView({ kind: "project", id }), setOpenId(null))} onCreated={(p) => setProjects((ps) => [...(ps ?? []), p])} onError={setError} />
+          <ProjectList projects={projects} counts={c?.project} current={where.kind === "project" ? where.id : null} onSelect={(id) => go({ kind: "project", id })} onCreated={(p) => setProjects((ps) => [...(ps ?? []), p])} onError={setError} />
+          {views && views.length > 0 && (
+            <div className="mt-5 hidden lg:block">
+              <p className="px-2 pb-1 text-[11px] font-medium tracking-wide text-a-faint uppercase">Saved views</p>
+              <ul className="space-y-px">
+                {views.map((v) => {
+                  const Icon = LAYOUTS.find((l) => l.id === v.layout)!.icon;
+                  return (
+                    <li key={v.id}>
+                      <button
+                        type="button"
+                        aria-current={where.kind === "view" && where.id === v.id ? "page" : undefined}
+                        onClick={() => go({ kind: "view", id: v.id })}
+                        className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-hover aria-[current=page]:font-medium aria-[current=page]:text-a-text"
+                      >
+                        <Icon className="size-4" />
+                        <span className="flex-1 truncate text-left">{v.name}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </nav>
 
         <div className={cx("grid min-w-0 items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
           <div className="min-w-0">
-            <header className="mb-4 flex items-baseline justify-between gap-3">
-              {view.kind === "project" && projects?.some((p) => p.id === view.id) ? (
+            <header className="mb-3 flex items-baseline justify-between gap-3">
+              {where.kind === "project" && projectRow ? (
                 <ProjectHeader
-                  key={view.id}
-                  project={projects.find((p) => p.id === view.id)!}
+                  key={projectRow.id}
+                  project={projectRow}
                   onSaved={(saved) => setProjects((ps) => ps?.map((p) => (p.id === saved.id ? saved : p)) ?? null)}
                   onDeleted={(id) => {
                     setProjects((ps) => ps?.filter((p) => p.id !== id) ?? null);
-                    setTasks((ts) => ts?.map((t) => (t.project_id === id ? { ...t, project_id: null } : t)) ?? null);
-                    setView({ kind: "all" });
+                    setTasks((ts) => ts?.map((t) => (t.project_id === id ? { ...t, project_id: null, section_id: null } : t)) ?? null);
+                    setSections((xs) => xs?.filter((x) => x.project_id !== id) ?? null);
+                    setViews((vs) => vs?.filter((v) => v.project_id !== id) ?? null);
+                    go({ kind: "preset", id: "all" });
                     toast({ tone: "ok", title: "Project deleted", body: "Its tasks are kept, without a project." });
                   }}
                   onError={setError}
                 />
               ) : (
-                <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{viewTitle}</h1>
+                <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{title}</h1>
               )}
-              {tasks && view.kind !== "project" && <DayTally tasks={tasks} today={today} />}
+              {tasks && where.kind !== "project" && <DayTally tasks={tasks} today={today} />}
               <p className="hidden text-[12px] text-a-faint sm:block pointer-coarse:hidden">
                 <Kbd>Q</Kbd> to add · click a task to edit
               </p>
             </header>
             <OsProblem error={error} />
-            {view.kind !== "done" && <QuickAdd inputRef={quickRef} projects={projects ?? []} onAdd={add} onError={setError} />}
+            {!core && tasks && (
+              <p className="mb-3 rounded-lg border border-a-warn/40 bg-a-warn-soft px-3 py-2 text-[12.5px]" data-testid="tasks-core-missing">
+                Sections, subtasks, start dates, “blocked by” and saved views need the newest database update. Run <code>supabase/migrations/20261216000100_os_tasks_core.sql</code> in the Supabase SQL editor.
+              </p>
+            )}
 
-            {view.kind === "board" && tasks && projects ? (
-              <Board
-                tasks={tasks}
-                projects={projects}
-                today={today}
-                project={boardProject}
-                onProject={setBoardProject}
-                openId={openId}
-                onOpen={(id) => setOpenId(id === openId ? null : id)}
-                onMove={(t, to) => (to === "done" ? complete(t) : patch(t, { status: to }))}
-              />
-            ) : !groups ? (
+            <Toolbar
+              key={where.kind + ("id" in where ? where.id : "")}
+              spec={spec}
+              onSpec={setSpec}
+              groupChoices={groupChoices}
+              unknown={result?.query.unknown ?? []}
+              dirty={dirty}
+              canSave={views !== null}
+              savedView={savedView}
+              onSave={async (name) => {
+                const row = { ...spec, sort_by: (SAVED_SORTS.includes(spec.sort_by as TaskSortBy) ? spec.sort_by : "created") as TaskSortBy };
+                try {
+                  if (name === null && savedView) {
+                    const saved = await updateRow("task_views", savedView.id, row);
+                    setViews((vs) => vs?.map((v) => (v.id === saved.id ? saved : v)) ?? null);
+                    toast({ tone: "ok", title: `Saved “${saved.name}”` });
+                  } else if (name) {
+                    const created = await insertRow("task_views", { ...row, name, project_id: project });
+                    setViews((vs) => [...(vs ?? []), created]);
+                    go({ kind: "view", id: created.id }, { ...row });
+                    toast({ tone: "ok", title: `Saved view “${name}”`, body: "It’s in the sidebar under Saved views." });
+                  }
+                } catch (e) {
+                  setError(e);
+                }
+              }}
+              onDelete={async () => {
+                if (!savedView) return;
+                try {
+                  await deleteRow("task_views", savedView.id);
+                  setViews((vs) => vs?.filter((v) => v.id !== savedView.id) ?? null);
+                  go(savedView.project_id ? { kind: "project", id: savedView.project_id } : { kind: "preset", id: "all" });
+                  toast({ tone: "ok", title: "View deleted", body: "Its tasks are untouched." });
+                } catch (e) {
+                  setError(e);
+                }
+              }}
+            />
+
+            {preset?.id !== "done" && <QuickAdd inputRef={quickRef} projects={projects ?? []} onAdd={add} onError={setError} />}
+
+            {!layoutProps ? (
               <div className="mt-4 space-y-2">
                 {Array.from({ length: 5 }, (_, i) => (
                   <Skeleton key={i} className="h-10" />
                 ))}
               </div>
-            ) : groups.length === 0 ? (
-              <EmptyState icon={<CheckCircle2 className="size-5" />} title={view.kind === "today" ? "Nothing due today" : view.kind === "done" ? "Nothing finished yet" : "Nothing here"}>
-                {view.kind === "done" ? "Completed tasks show up here." : "Add one above. Try “Renew passport fri p2 #admin”."}
+            ) : shownCount === 0 && (spec.layout === "list" || spec.layout === "table") && !layoutProps.sectionOps ? (
+              <EmptyState icon={<CheckCircle2 className="size-5" />} title={spec.query !== baseSpec.query ? "Nothing matches this filter" : (preset?.empty ?? "Nothing here")}>
+                {preset?.id === "done" ? "Completed tasks show up here." : "Add one above. Try “Renew passport fri p2 #admin”."}
               </EmptyState>
+            ) : spec.layout === "table" ? (
+              <TableLayout {...layoutProps} />
+            ) : spec.layout === "board" ? (
+              <BoardLayout {...layoutProps} />
+            ) : spec.layout === "timeline" ? (
+              <TimelineLayout {...layoutProps} />
             ) : (
-              <div className="mt-4 space-y-6">
-                {groups.map((g) => (
-                  <section key={g.key} aria-label={g.title}>
-                    <h2 className={cx("mb-1.5 flex items-baseline gap-2 border-b border-a-line pb-1.5 text-[12.5px] font-semibold", g.tone === "bad" && "text-a-bad")}>
-                      {g.title} <span className="font-normal text-a-faint tabular-nums">{g.tasks.length}</span>
-                    </h2>
-                    <ul>
-                      {g.tasks.map((t) => (
-                        <TaskRow
-                          key={t.id}
-                          task={t}
-                          today={today}
-                          project={view.kind === "project" ? undefined : projects?.find((p) => p.id === t.project_id)}
-                          selected={t.id === openId}
-                          onToggle={() => complete(t)}
-                          onOpen={() => setOpenId(t.id === openId ? null : t.id)}
-                        />
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
+              <ListLayout {...layoutProps} />
             )}
           </div>
 
@@ -256,17 +397,51 @@ export function TasksScreen() {
             <TaskPanel
               key={open.id}
               task={open}
+              all={tasks!}
               projects={projects ?? []}
+              sections={sections}
+              deps={deps}
               onPatch={(changes) => patch(open, changes)}
+              onToggle={(t) => complete(t)}
+              onOpen={(id) => setOpenId(id)}
               onClose={() => setOpenId(null)}
+              onAddSubtask={async (text) => {
+                try {
+                  const created = await insertRow("tasks", { title: text, parent_id: open.id, project_id: open.project_id });
+                  setTasks((ts) => [...(ts ?? []), created]);
+                  return true;
+                } catch (e) {
+                  setError(e);
+                  return false;
+                }
+              }}
+              onAddDep={async (blockedBy) => {
+                try {
+                  const d = await addTaskDep(open.id, blockedBy);
+                  setDeps((ds) => [...(ds ?? []), d]);
+                } catch (e) {
+                  setError(e);
+                }
+              }}
+              onRemoveDep={async (blockedBy) => {
+                try {
+                  await removeTaskDep(open.id, blockedBy);
+                  setDeps((ds) => ds?.filter((d) => !(d.task_id === open.id && d.blocked_by === blockedBy)) ?? null);
+                } catch (e) {
+                  setError(e);
+                }
+              }}
               onDelete={async () => {
                 setOpenId(null);
-                setTasks((ts) => ts?.filter((t) => t.id !== open.id) ?? null);
+                const gone = new Set([open.id, ...(tasks ?? []).filter((t) => t.parent_id === open.id).map((t) => t.id)]);
+                const before = tasks;
+                setTasks((ts) => ts?.filter((t) => !gone.has(t.id)) ?? null);
+                setDeps((ds) => ds?.filter((d) => !gone.has(d.task_id) && !gone.has(d.blocked_by)) ?? null);
                 try {
                   await deleteRow("tasks", open.id);
                   toast({ tone: "ok", title: "Task deleted" });
                 } catch (e) {
-                  setTasks((ts) => [open, ...(ts ?? [])]);
+                  setTasks(before);
                   setError(e);
                 }
               }}
@@ -275,6 +450,151 @@ export function TasksScreen() {
         </div>
       </div>
     </Shell>
+  );
+}
+
+// ── Toolbar ──────────────────────────────────────────────────────────────────
+function Toolbar({
+  spec,
+  onSpec,
+  groupChoices,
+  unknown,
+  dirty,
+  canSave,
+  savedView,
+  onSave,
+  onDelete,
+}: {
+  spec: ViewSpec;
+  onSpec: (s: ViewSpec) => void;
+  groupChoices: TaskGroupBy[];
+  unknown: string[];
+  dirty: boolean;
+  canSave: boolean;
+  savedView: TaskView | null;
+  /** null: save changes to the open view; a name: save as a new view. */
+  onSave: (name: string | null) => void;
+  onDelete: () => void;
+}) {
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const sorts: SortBy[] = [...SAVED_SORTS, ...(spec.sort_by === "completed" ? (["completed"] as SortBy[]) : [])];
+  return (
+    <div className="mb-3 space-y-2">
+      <div role="toolbar" aria-label="View options" className="flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label="Layout" className="inline-flex rounded-lg border border-a-line bg-a-panel p-0.5">
+          {LAYOUTS.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              role="radio"
+              aria-checked={spec.layout === l.id}
+              title={l.label}
+              onClick={() => onSpec({ ...spec, layout: l.id })}
+              className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] text-a-muted hover:text-a-text aria-checked:bg-a-hover aria-checked:font-medium aria-checked:text-a-text"
+            >
+              <l.icon className="size-3.5" aria-hidden />
+              <span className="max-sm:sr-only">{l.label}</span>
+            </button>
+          ))}
+        </div>
+        <span className="flex-1" />
+        <Select id="task-group" aria-label="Group by" className="h-8 w-auto text-[12.5px]" value={groupChoices.includes(spec.group_by) ? spec.group_by : "none"} onChange={(e) => onSpec({ ...spec, group_by: e.target.value as TaskGroupBy })}>
+          {groupChoices.map((g) => (
+            <option key={g} value={g}>
+              {g === "none" ? "No grouping" : `Group: ${GROUP_LABEL[g]}`}
+            </option>
+          ))}
+        </Select>
+        <Select id="task-sort" aria-label="Sort by" className="h-8 w-auto text-[12.5px]" value={spec.sort_by} onChange={(e) => onSpec({ ...spec, sort_by: e.target.value as SortBy })}>
+          {sorts.map((s) => (
+            <option key={s} value={s}>
+              {s === "manual" ? "Sort: your order" : `Sort: ${SORT_LABEL[s]}`}
+            </option>
+          ))}
+        </Select>
+        {canSave &&
+          (naming ? (
+            <form
+              className="flex items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!name.trim()) return;
+                onSave(name.trim());
+                setName("");
+                setNaming(false);
+              }}
+            >
+              <Input id="view-name" autoFocus aria-label="View name" placeholder="View name" className="h-8 w-40 text-[13px]" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+              <Button type="submit" size="sm" disabled={!name.trim()}>
+                Save
+              </Button>
+              <IconButton label="Cancel" onClick={() => setNaming(false)}>
+                <X className="size-4" />
+              </IconButton>
+            </form>
+          ) : (
+            <span className="flex items-center gap-1">
+              {savedView && dirty && (
+                <Button size="sm" variant="secondary" icon={<Save className="size-3.5" />} onClick={() => onSave(null)}>
+                  Save changes
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" icon={<Plus className="size-3.5" />} onClick={() => setNaming(true)}>
+                Save as view
+              </Button>
+              {savedView &&
+                (confirm ? (
+                  <>
+                    <Button size="sm" variant="danger" onClick={onDelete}>
+                      Delete view
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
+                      Keep
+                    </Button>
+                  </>
+                ) : (
+                  <IconButton label="Delete view…" onClick={() => setConfirm(true)}>
+                    <Trash2 className="size-4" />
+                  </IconButton>
+                ))}
+            </span>
+          ))}
+      </div>
+        <div className="relative">
+          <Filter className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" aria-hidden />
+          <Input id="task-filter" aria-label="Filter" placeholder="Filter: is:open p:1 #tag +project due:<7d" value={spec.query} onChange={(e) => onSpec({ ...spec, query: e.target.value })} className="h-8 pl-8 text-[13px]" spellCheck={false} />
+        </div>
+      {unknown.length > 0 && (
+        <p className="text-[12px] text-a-warn" role="status">
+          Not understood: {unknown.join(" ")}. Filters are words or is:, p:, #tag, +project, due:, start: and no:.
+        </p>
+      )}
+      <details className="text-[12px] text-a-muted">
+        <summary className="w-fit cursor-pointer select-none hover:text-a-text">Filter help</summary>
+        <ul className="mt-1.5 grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
+          <li>
+            <code>is:open</code> <code>is:doing</code> <code>is:done</code> <code>is:blocked</code> <code>is:overdue</code>
+          </li>
+          <li>
+            <code>p:1</code> or <code>p:1,2</code>: priority
+          </li>
+          <li>
+            <code>#tag</code> and <code>+project</code>
+          </li>
+          <li>
+            <code>due:today</code> <code>due:&lt;7d</code> <code>due:&gt;=2027-01-01</code> <code>due:none</code>
+          </li>
+          <li>
+            <code>start:any</code> <code>no:project</code> <code>no:section</code>
+          </li>
+          <li>
+            A <code>-</code> in front leaves those out; other words search titles and notes.
+          </li>
+        </ul>
+      </details>
+    </div>
   );
 }
 
@@ -351,230 +671,18 @@ function Chip({ icon, children }: { icon?: React.ReactNode; children: React.Reac
   );
 }
 
-// ── Rows ─────────────────────────────────────────────────────────────────────
-function TaskRow({ task, today, project, selected, onToggle, onOpen }: { task: Task; today: string; project?: Project; selected: boolean; onToggle: () => void; onOpen: () => void }) {
-  const done = !isOpen(task);
-  const overdue = !done && task.due_on !== null && task.due_on < today;
-  // Bumped when it's ticked here, to play the pop once.
-  const [pop, setPop] = useState(0);
-  return (
-    <li className={cx("group flex items-start gap-3 rounded-md px-2 py-2 hover:bg-a-hover", selected && "bg-a-accent-soft hover:bg-a-accent-soft")} data-task={task.title}>
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={done}
-        aria-label={done ? `Mark “${task.title}” as not done` : `Complete “${task.title}”`}
-        onClick={() => {
-          if (!done) setPop((p) => p + 1);
-          onToggle();
-        }}
-        className={cx(
-          "mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors relative pointer-coarse:after:absolute pointer-coarse:after:-inset-3 pointer-coarse:after:content-['']",
-          done ? "border-a-faint bg-a-faint text-a-bg" : PRIORITY[task.priority].ring,
-          !done && "hover:bg-a-hover",
-        )}
-      >
-        {done ? <Check key={pop} className={cx("size-3", pop > 0 && "a-tick")} strokeWidth={3} /> : <Check className="size-3 opacity-0 group-hover:opacity-40" strokeWidth={3} />}
-        {done && pop > 0 && <Burst key={`b${pop}`} className="text-a-accent" dots={6} />}
-      </button>
-      <button type="button" onClick={onOpen} aria-expanded={selected} className="min-w-0 flex-1 text-left">
-        <span className={cx("block text-[13.5px] leading-snug", done && "text-a-faint line-through")}>{task.title}</span>
-        {(task.due_on || project || task.tags.length > 0 || task.notes_md) && (
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-a-muted">
-            {task.due_on && (
-              <span className={cx("inline-flex items-center gap-1", overdue && "text-a-bad", task.due_on === today && !done && "text-a-ok")}>
-                <CalendarDays className="size-3" />
-                {dueLabel(task.due_on, task.due_time, today)}
-              </span>
-            )}
-            {task.notes_md && <NotebookText className="size-3" aria-label="Has notes" />}
-            {task.tags.map((t) => (
-              <span key={t}>#{t}</span>
-            ))}
-            {project && (
-              <span className="ml-auto inline-flex items-center gap-1.5">
-                <span className={cx("size-2 rounded-full", COLOR_CLASS[project.color])} />
-                {project.name}
-              </span>
-            )}
-          </span>
-        )}
-      </button>
-    </li>
-  );
-}
-
-// ── Detail panel ─────────────────────────────────────────────────────────────
-function TaskPanel({ task, projects, onPatch, onClose, onDelete }: { task: Task; projects: Project[]; onPatch: (c: Partial<Task>) => void; onClose: () => void; onDelete: () => void }) {
-  const [title, setTitle] = useState(task.title);
-  const [notes, setNotes] = useState(task.notes_md);
-  const [tags, setTags] = useState(task.tags.join(", "));
-  const [confirm, setConfirm] = useState(false);
-  const commit = (changes: Partial<Task>) => {
-    const real = Object.fromEntries(Object.entries(changes).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(task[k as keyof Task]))) as Partial<Task>;
-    if (Object.keys(real).length) onPatch(real);
-  };
-
-  return (
-    <aside aria-label="Task details" className="a-pop rounded-xl border border-a-line bg-a-panel shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
-      <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
-        <p className="text-[12px] text-a-faint">Edits save as you go</p>
-        <IconButton label="Close details" onClick={onClose}>
-          <X className="size-4" />
-        </IconButton>
-      </div>
-      <div className="space-y-4 p-4">
-        <div>
-          <label htmlFor="task-title" className="sr-only">
-            Title
-          </label>
-          <textarea
-            id="task-title"
-            value={title}
-            rows={1}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => (title.trim() ? commit({ title: title.trim() }) : setTitle(task.title))}
-            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), e.currentTarget.blur())}
-            className="block w-full resize-none bg-transparent text-[17px] leading-snug font-semibold outline-none [field-sizing:content]"
-          />
-        </div>
-
-        <dl className="grid grid-cols-[88px_1fr] items-center gap-x-3 gap-y-2.5 text-[13px]">
-          <dt className="text-a-muted">
-            <label htmlFor="task-status">Status</label>
-          </dt>
-          <dd>
-            <Select id="task-status" value={task.status} onChange={(e) => onPatch({ status: e.target.value as TaskStatus })}>
-              <option value="todo">To do</option>
-              <option value="doing">Doing</option>
-              <option value="done">Done</option>
-              <option value="cancelled">Cancelled</option>
-            </Select>
-          </dd>
-          <dt className="text-a-muted">
-            <label htmlFor="task-project">Project</label>
-          </dt>
-          <dd>
-            <Select id="task-project" value={task.project_id ?? ""} onChange={(e) => onPatch({ project_id: e.target.value || null })}>
-              <option value="">No project</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </dd>
-          <dt className="text-a-muted">Priority</dt>
-          <dd role="radiogroup" aria-label="Priority" className="flex gap-1">
-            {([1, 2, 3, 4] as Priority[]).map((p) => (
-              <button
-                key={p}
-                type="button"
-                role="radio"
-                aria-checked={task.priority === p}
-                aria-label={PRIORITY[p].label}
-                title={PRIORITY[p].label}
-                onClick={() => onPatch({ priority: p })}
-                className="flex h-8 flex-1 items-center justify-center rounded-md border border-a-line hover:bg-a-hover aria-checked:border-a-accent aria-checked:bg-a-accent-soft"
-              >
-                <Flag className={cx("size-3.5", PRIORITY[p].text)} />
-              </button>
-            ))}
-          </dd>
-          <dt className="text-a-muted">
-            <label htmlFor="task-due">Due</label>
-          </dt>
-          <dd className="flex gap-1.5">
-            <Input id="task-due" type="date" value={task.due_on ?? ""} onChange={(e) => onPatch(e.target.value ? { due_on: e.target.value } : { due_on: null, due_time: null })} />
-            <Input
-              aria-label="Due time"
-              type="time"
-              value={task.due_time?.slice(0, 5) ?? ""}
-              disabled={!task.due_on}
-              onChange={(e) => onPatch({ due_time: e.target.value || null })}
-              className="w-28"
-            />
-          </dd>
-          <dt className="text-a-muted">
-            <label htmlFor="task-tags">Tags</label>
-          </dt>
-          <dd>
-            <Input
-              id="task-tags"
-              value={tags}
-              placeholder="work, errands"
-              onChange={(e) => setTags(e.target.value)}
-              onBlur={() =>
-                commit({
-                  tags: [
-                    ...new Set(
-                      tags
-                        .split(",")
-                        .map((t) => t.trim().replace(/^#/, "").toLowerCase())
-                        .filter(Boolean),
-                    ),
-                  ],
-                })
-              }
-            />
-          </dd>
-          <dt className="text-a-muted">
-            <label htmlFor="task-estimate">Estimate</label>
-          </dt>
-          <dd className="flex items-center gap-2">
-            <Input
-              id="task-estimate"
-              type="number"
-              min={1}
-              className="w-24"
-              defaultValue={task.estimate_min ?? ""}
-              onBlur={(e) => commit({ estimate_min: e.target.value ? Math.max(1, Math.round(Number(e.target.value))) : null })}
-            />
-            <span className="text-a-faint">minutes</span>
-          </dd>
-        </dl>
-
-        <div>
-          <label htmlFor="task-notes" className="mb-1 block text-[12.5px] text-a-muted">
-            Notes
-          </label>
-          <Textarea id="task-notes" rows={6} value={notes} placeholder="Links, steps, context… (Markdown)" onChange={(e) => setNotes(e.target.value)} onBlur={() => commit({ notes_md: notes })} />
-        </div>
-
-        <div className="flex items-center justify-between border-t border-a-line pt-3 text-[12px] text-a-faint">
-          <span>{task.completed_at ? `Finished ${new Date(task.completed_at).toLocaleDateString()}` : `Added ${new Date(task.created_at).toLocaleDateString()}`}</span>
-          {confirm ? (
-            <span className="flex items-center gap-1.5">
-              <Button variant="danger" size="sm" onClick={onDelete}>
-                Delete task
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
-                Keep
-              </Button>
-            </span>
-          ) : (
-            <Button variant="ghost" size="sm" icon={<Trash2 className="size-3.5" />} onClick={() => setConfirm(true)}>
-              Delete…
-            </Button>
-          )}
-        </div>
-      </div>
-    </aside>
-  );
-}
-
 // ── Projects ─────────────────────────────────────────────────────────────────
 function ProjectList({
   projects,
   counts,
-  view,
+  current,
   onSelect,
   onCreated,
   onError,
 }: {
   projects: Project[] | null;
   counts?: Record<string, number>;
-  view: View;
+  current: string | null;
   onSelect: (id: string) => void;
   onCreated: (p: Project) => void;
   onError: (e: unknown) => void;
@@ -630,7 +738,7 @@ function ProjectList({
           <li key={p.id}>
             <button
               type="button"
-              aria-current={view.kind === "project" && view.id === p.id ? "page" : undefined}
+              aria-current={current === p.id ? "page" : undefined}
               onClick={() => onSelect(p.id)}
               className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-hover aria-[current=page]:font-medium aria-[current=page]:text-a-text"
             >
@@ -723,159 +831,4 @@ function DayTally({ tasks, today }: { tasks: Task[]; today: string }) {
   );
 }
 
-// ── Board ────────────────────────────────────────────────────────────────────
-// Sticky-note colours by project; a note without one is the classic yellow.
-const STICKY: Record<string, string> = {
-  none: "bg-yellow-100 dark:bg-yellow-300/15",
-  gray: "bg-stone-100 dark:bg-stone-300/15",
-  red: "bg-red-100 dark:bg-red-400/15",
-  orange: "bg-orange-100 dark:bg-orange-400/15",
-  amber: "bg-amber-100 dark:bg-amber-300/15",
-  green: "bg-green-100 dark:bg-green-400/15",
-  teal: "bg-teal-100 dark:bg-teal-400/15",
-  blue: "bg-sky-100 dark:bg-sky-400/15",
-  violet: "bg-violet-100 dark:bg-violet-400/15",
-  pink: "bg-pink-100 dark:bg-pink-400/15",
-};
-const EMPTY_COLUMN: Record<Column, string> = {
-  todo: "Nothing to do. Add one above.",
-  doing: "Drag a note here when you start it.",
-  done: "Finished notes land here.",
-};
 
-function Board({
-  tasks,
-  projects,
-  today,
-  project,
-  onProject,
-  openId,
-  onOpen,
-  onMove,
-}: {
-  tasks: Task[];
-  projects: Project[];
-  today: string;
-  project: string | null;
-  onProject: (p: string | null) => void;
-  openId: string | null;
-  onOpen: (id: string) => void;
-  onMove: (t: Task, to: Column) => void;
-}) {
-  const cols = boardColumns(tasks, today, project);
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [over, setOver] = useState<Column | null>(null);
-  const drop = (to: Column) => {
-    const t = tasks.find((x) => x.id === dragId);
-    setDragId(null);
-    setOver(null);
-    if (t && t.status !== to) onMove(t, to);
-  };
-  return (
-    <div className="mt-4">
-      <div className="mb-3 flex flex-wrap items-center gap-3 text-[12.5px]">
-        <label className="inline-flex items-center gap-2 text-a-muted">
-          Project
-          <Select id="board-project" className="w-auto" value={project ?? ""} onChange={(e) => onProject(e.target.value || null)}>
-            <option value="">All projects</option>
-            <option value="none">No project</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <span className="text-a-faint pointer-coarse:hidden">Drag a note to move it, or use its arrows.</span>
-      </div>
-      <div className="grid items-start gap-4 md:grid-cols-3" data-testid="board">
-        {COLUMNS.map((c, i) => (
-          <section
-            key={c.id}
-            aria-label={c.label}
-            data-column={c.id}
-            onDragOver={(e) => {
-              if (!dragId) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-              if (over !== c.id) setOver(c.id);
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o === c.id ? null : o));
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              drop(c.id);
-            }}
-            className={cx("min-h-48 rounded-xl border border-transparent bg-a-sunken p-3 transition-colors", over === c.id && "border-a-accent bg-a-accent-soft")}
-          >
-            <h2 className="mb-3 flex items-baseline gap-2 px-0.5 text-[12.5px] font-semibold">
-              {c.label} <span className="font-normal text-a-faint tabular-nums">{cols[c.id].length}</span>
-              {c.id === "done" && <span className="ml-auto font-normal text-a-faint">last 7 days</span>}
-            </h2>
-            {cols[c.id].length === 0 ? (
-              <p className="px-2 py-8 text-center text-[12.5px] text-a-faint">{EMPTY_COLUMN[c.id]}</p>
-            ) : (
-              <ul className="space-y-3">
-                {cols[c.id].map((t) => {
-                  const proj = projects.find((p) => p.id === t.project_id);
-                  const done = t.status === "done";
-                  const overdue = !done && t.due_on !== null && t.due_on < today;
-                  return (
-                    <li
-                      key={t.id}
-                      data-sticky={t.title}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData("text/plain", t.id);
-                        e.dataTransfer.effectAllowed = "move";
-                        setDragId(t.id);
-                      }}
-                      onDragEnd={() => {
-                        setDragId(null);
-                        setOver(null);
-                      }}
-                      style={{ "--tilt": `${t.id === openId ? 0 : stickyTilt(t.id)}deg` } as React.CSSProperties}
-                      className={cx(
-                        "group relative cursor-grab rotate-(--tilt) rounded-[3px] px-3 pt-3 pb-2 text-zinc-900 shadow-[0_1px_1px_rgb(0_0_0/0.06),0_6px_12px_-4px_rgb(0_0_0/0.18)] transition-[rotate,box-shadow,opacity] hover:rotate-0 active:cursor-grabbing motion-reduce:rotate-0 dark:text-a-text",
-                        STICKY[proj?.color ?? "none"],
-                        dragId === t.id && "opacity-40",
-                        t.id === openId && "ring-2 ring-a-accent",
-                      )}
-                    >
-                      <button type="button" onClick={() => onOpen(t.id)} aria-expanded={t.id === openId} className="block w-full text-left text-[13.5px] leading-snug font-medium [overflow-wrap:anywhere]">
-                        <span className={cx(done && "line-through opacity-60")}>{t.title}</span>
-                      </button>
-                      <div className="mt-2 flex items-center gap-2 text-[11.5px] text-zinc-600 dark:text-a-muted">
-                        {t.priority < 4 && <Flag className={cx("size-3", PRIORITY[t.priority].text)} aria-label={PRIORITY[t.priority].label} />}
-                        {t.due_on && !done && (
-                          <span className={cx("inline-flex items-center gap-1", overdue && "font-medium text-red-700 dark:text-a-bad")}>
-                            <CalendarDays className="size-3" />
-                            {dueLabel(t.due_on, t.due_time, today)}
-                          </span>
-                        )}
-                        {proj && project === null && <span className="truncate">{proj.name}</span>}
-                        <span className="ml-auto flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-                          {i > 0 && (
-                            <button type="button" aria-label={`Move “${t.title}” to ${COLUMNS[i - 1].label}`} title={`Move to ${COLUMNS[i - 1].label}`} onClick={() => onMove(t, COLUMNS[i - 1].id)} className="rounded p-1 hover:bg-black/10 dark:hover:bg-white/10">
-                              <ChevronLeft className="size-3.5" />
-                            </button>
-                          )}
-                          {i < COLUMNS.length - 1 && (
-                            <button type="button" aria-label={`Move “${t.title}” to ${COLUMNS[i + 1].label}`} title={`Move to ${COLUMNS[i + 1].label}`} onClick={() => onMove(t, COLUMNS[i + 1].id)} className="rounded p-1 hover:bg-black/10 dark:hover:bg-white/10">
-                              <ChevronRight className="size-3.5" />
-                            </button>
-                          )}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        ))}
-      </div>
-    </div>
-  );
-}
