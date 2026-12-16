@@ -3,7 +3,7 @@
 import { Brain, CalendarDays, Check, CheckCircle2, Flame, ListTodo, ShieldAlert, ShoppingCart, Timer } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { hhmm } from "@/lib/os/calendar";
+import { hhmm, nextUp, type Occurrence } from "@/lib/os/calendar";
 import { addDaysIso, dueLabel, todayIso } from "@/lib/os/dates";
 import { listAll, listHabitLogs, listRows, OsSetupError, setHabitLog, updateRow, type Task } from "@/lib/os/db";
 import { duration } from "@/lib/os/focus";
@@ -133,6 +133,7 @@ export function TodayPanel() {
         <div className="space-y-4">
           {plan.events && (
             <Section icon={CalendarDays} title="Schedule" href="/admin/calendar/">
+              <NextUp events={plan.events} />
               {plan.events.length === 0 ? (
                 <p className="text-[13px] text-a-muted">No events.</p>
               ) : (
@@ -198,5 +199,21 @@ export function TodayPanel() {
         </div>
       </div>
     </section>
+  );
+}
+
+/** A heads-up for the rest of the day, kept current minute by minute. */
+function NextUp({ events }: { events: Occurrence[] }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const n = nextUp(events, now);
+  if (!n) return null;
+  return (
+    <p data-testid="next-up" data-state={n.state} className={cx("mb-1.5 text-[13px] font-medium", n.state === "now" || n.state === "soon" ? "text-a-accent" : "text-a-muted")}>
+      {n.line}
+    </p>
   );
 }

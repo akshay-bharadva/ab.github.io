@@ -3,12 +3,14 @@
 import { BookOpen, ExternalLink, GraduationCap, Headphones, Newspaper, Plus, Quote, Search, Star, Trash2, Video, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { deleteRow, insertRow, listAll, listRows, updateRow } from "@/lib/os/db";
-import { hostOf, KINDS, matches, parseTags, safeUrl, shelf, STATUSES, yearStats, type Highlight, type Source, type SourceKind, type SourceStatus } from "@/lib/os/library";
+import { todayIso } from "@/lib/os/dates";
+import { finishCheer, goalPace, hostOf, KINDS, matches, parseTags, safeUrl, shelf, STATUSES, YEAR_GOALS, yearStats, type Highlight, type Source, type SourceKind, type SourceStatus } from "@/lib/os/library";
 import { Shell } from "../admin-shell";
 import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
+import { Burst, ProgressRing } from "./cheer";
 import { OsProblem } from "./shared";
 
 type Tab = SourceStatus | "highlights";
@@ -45,6 +47,17 @@ export function LibraryScreen() {
   const [tab, setTab] = useState<Tab>("reading");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  // The yearly goal lives on this device; 0 means no goal.
+  const [goal, setGoalState] = useState(() => {
+    if (typeof localStorage === "undefined") return 12;
+    const v = localStorage.getItem("library-goal");
+    return v === null ? 12 : Number(v) || 0;
+  });
+  const setGoal = (n: number) => {
+    setGoalState(n);
+    localStorage.setItem("library-goal", String(n));
+  };
+  const [celebrate, setCelebrate] = useState(0);
 
   useEffect(() => {
     if (screen !== "ready") return;
@@ -57,7 +70,8 @@ export function LibraryScreen() {
   }, [screen]);
 
   const visible = useMemo(() => (sources ?? []).filter((s) => matches(s, query, highlights)), [sources, query, highlights]);
-  const year = new Date().getFullYear();
+  const today = todayIso();
+  const year = Number(today.slice(0, 4));
   const stats = yearStats(sources ?? [], year);
   const open = sources?.find((s) => s.id === openId) ?? null;
 
@@ -84,12 +98,34 @@ export function LibraryScreen() {
       <div className={cx("grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_420px]")}>
         <div className="min-w-0 space-y-4">
           <header className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Library</h1>
-              <p className="mt-0.5 text-[13px] text-a-muted" data-testid="year-stats">
-                Finished in {year}: {stats.total}
-                {stats.byKind.length > 0 && ` (${stats.byKind.map((k) => `${k.count} ${KINDS.find((x) => x.value === k.kind)!.label.toLowerCase()}${k.count === 1 ? "" : "s"}`).join(", ")})`}
-              </p>
+            <div className="flex items-center gap-3">
+              {goal > 0 && (
+                <span className="relative">
+                  <ProgressRing done={stats.total} total={goal} size={48} label={`${stats.total} of ${goal} finished this year`} text={String(stats.total)} />
+                  {celebrate > 0 && <Burst key={celebrate} className="text-a-ok" dots={10} />}
+                </span>
+              )}
+              <div>
+                <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Library</h1>
+                <p className="mt-0.5 text-[13px] text-a-muted" data-testid="year-stats">
+                  Finished in {year}: {stats.total}
+                  {stats.byKind.length > 0 && ` (${stats.byKind.map((k) => `${k.count} ${KINDS.find((x) => x.value === k.kind)!.label.toLowerCase()}${k.count === 1 ? "" : "s"}`).join(", ")})`}
+                </p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-a-muted">
+                  {goal > 0 && sources && <span data-testid="library-pace" data-tone={goalPace(stats.total, goal, today).tone}>{goalPace(stats.total, goal, today).line}</span>}
+                  <label className="inline-flex items-center gap-1 text-a-faint">
+                    Goal
+                    <select id="library-goal" aria-label="Yearly goal" className="rounded border border-a-line bg-transparent px-1 py-0.5 text-[12px] text-a-text" value={goal} onChange={(e) => setGoal(Number(e.target.value))}>
+                      <option value={0}>None</option>
+                      {YEAR_GOALS.map((g) => (
+                        <option key={g} value={g}>
+                          {g} a year
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </p>
+              </div>
             </div>
             <div className="relative w-64 max-w-full">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" />
@@ -199,7 +235,19 @@ export function LibraryScreen() {
                           </Button>
                         )}
                         {s.status === "reading" && (
-                          <Button variant="secondary" size="sm" onClick={() => save(s, { status: "done" }).then((x) => x && toast({ tone: "ok", title: `Finished “${s.title}”`, body: "Rate it and keep a highlight or two while it’s fresh." })).then(() => setOpenId(s.id))}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={async () => {
+                              const saved = await save(s, { status: "done" });
+                              if (!saved) return;
+                              const after = (sources ?? []).map((x) => (x.id === saved.id ? saved : x));
+                              const c = finishCheer(after, saved, goal || null, today);
+                              toast({ tone: "ok", title: c.title, body: c.body });
+                              setCelebrate((n) => n + 1);
+                              setOpenId(s.id);
+                            }}
+                          >
                             Finish
                           </Button>
                         )}

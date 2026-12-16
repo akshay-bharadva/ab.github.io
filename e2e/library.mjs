@@ -70,6 +70,17 @@ export async function librarySuite(ctx) {
   await click("Finish", row(T));
   await b.waitFor(`!!document.querySelector('#lib-title')`);
   ctx.check("library: finishing opens it to rate and counts it this year", (await has(`Finished in ${new Date().getFullYear()}: 1 (1 book)`)));
+  ctx.check("library: finishing cheers with how long it took and its number this year", Boolean(await b.waitFor(`document.body.innerText.includes('Number 1 this year.') && document.body.innerText.includes('All in one day.')`, 5000)));
+  ctx.check("library: the goal ring and pace count it", (await b.eval(`document.querySelector('[data-testid=day-ring]')?.getAttribute('aria-label')`)) === "1 of 12 finished this year" && (await b.eval(`!!document.querySelector('[data-testid=library-pace]')?.textContent.trim()`)));
+  await fill("#library-goal", "0");
+  await open();
+  ctx.check("library: the goal can be turned off, and stays off", (await b.eval(`!document.querySelector('[data-testid=library-pace]') && !document.querySelector('[data-testid=day-ring]') && document.querySelector('#library-goal').value === '0'`)) === true);
+  await fill("#library-goal", "6");
+  ctx.check("library: a new goal shows at once", (await b.eval(`document.querySelector('[data-testid=day-ring]')?.getAttribute('aria-label')`)) === "1 of 6 finished this year");
+  await fill("#library-goal", "12");
+  await tab("Finished");
+  await b.eval(`${row(T)}.querySelector('button[aria-expanded]').click()`);
+  await b.waitFor(`!!document.querySelector('#lib-title')`);
   await click("4 stars");
   await fill("#lib-tags", "#Systems thinking");
   await b.eval(`document.querySelector('#lib-title').form.requestSubmit()`);

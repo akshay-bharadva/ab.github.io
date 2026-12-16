@@ -251,3 +251,24 @@ export function toTimestamp(day: string, time: string): string {
   const [h, min] = time.split(":").map(Number);
   return new Date(y, m - 1, d, h, min).toISOString();
 }
+
+/**
+ * A heads-up for the rest of today's timed events: what's on now, what's
+ * next and how soon, or that nothing else is planned. Null with no timed events.
+ */
+export function nextUp(occ: Occurrence[], now: Date): { line: string; state: "now" | "soon" | "free" | "done" } | null {
+  const timed = occ.filter((o) => !o.allDay && o.start && o.end).sort((a, b) => a.start!.getTime() - b.start!.getTime());
+  if (!timed.length) return null;
+  // Of overlapping events, the one ending soonest: that is the next change.
+  const current = timed.filter((o) => o.start! <= now && o.end! > now).sort((a, b) => a.end!.getTime() - b.end!.getTime());
+  if (current.length) {
+    const o = current[0];
+    const more = current.length > 1 ? ` (and ${current.length - 1} more)` : "";
+    return { line: `Now: ${o.event.title}${more}, until ${hhmm(o.end!)}.`, state: "now" };
+  }
+  const next = timed.find((o) => o.start! > now);
+  if (!next) return { line: "Nothing else scheduled today.", state: "done" };
+  const mins = Math.ceil((next.start!.getTime() - now.getTime()) / 60000);
+  if (mins < 60) return { line: `${next.event.title} in ${mins} min.`, state: "soon" };
+  return { line: `Free until ${hhmm(next.start!)}, then ${next.event.title}.`, state: "free" };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expand, formatRule, layoutDay, monthGrid, parseRule, ruleLabel, seriesDays, toTimestamp, type CalEvent, type Rule } from "./calendar";
+import { expand, formatRule, nextUp, layoutDay, monthGrid, parseRule, ruleLabel, seriesDays, toTimestamp, type CalEvent, type Rule } from "./calendar";
 
 const rule = (over: Partial<Rule>): Rule => ({ freq: "DAILY", interval: 1, byday: [], count: null, until: null, ...over });
 const ev = (over: Partial<CalEvent>): CalEvent => ({
@@ -118,5 +118,33 @@ describe("monthGrid", () => {
     expect(g).toHaveLength(6);
     expect(g[0][0]).toBe("2026-11-30");
     expect(g.flat()).toContain("2026-12-31");
+  });
+});
+
+describe("nextUp", () => {
+  const D = "2026-12-16";
+  const day = [
+    timed(D, "09:00", "09:30", { id: "a", title: "Standup" }),
+    timed(D, "14:00", "15:00", { id: "b", title: "Design review" }),
+    ev({ id: "c", title: "Holiday", all_day: true, start_on: D, end_on: "2026-12-17" }),
+  ];
+  const occ = expand(day, [], D, D);
+  const at = (t: string) => new Date(toTimestamp(D, t));
+  it("says what's on now and until when", () => {
+    expect(nextUp(occ, at("09:10"))).toEqual({ line: "Now: Standup, until 09:30.", state: "now" });
+  });
+  it("counts down the last hour", () => {
+    expect(nextUp(occ, at("13:35"))).toEqual({ line: "Design review in 25 min.", state: "soon" });
+  });
+  it("says how long you're free", () => {
+    expect(nextUp(occ, at("10:00"))).toEqual({ line: "Free until 14:00, then Design review.", state: "free" });
+  });
+  it("says when the day's done, and nothing for only all-day events", () => {
+    expect(nextUp(occ, at("16:00"))?.state).toBe("done");
+    expect(nextUp(expand([day[2]], [], D, D), at("10:00"))).toBeNull();
+  });
+  it("mentions overlapping events", () => {
+    const both = expand([...day, timed(D, "09:00", "10:00", { id: "d", title: "Call" })], [], D, D);
+    expect(nextUp(both, at("09:15"))?.line).toBe("Now: Standup (and 1 more), until 09:30.");
   });
 });
