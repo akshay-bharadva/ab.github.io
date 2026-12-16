@@ -105,6 +105,12 @@ Auto-rebuild on publish (optional): see the header of `supabase/migrations/20261
 
 **Never** put the secret key in a `NEXT_PUBLIC_` variable. The build stops if you do.
 
+### Your own starting data
+
+Put your PersonalOS data (projects and tasks, calendar, habits, accounts and budgets, learning plan, notes and so on) in `seed/personal.ts`, which exports `const seed` typed with `Seed` from `scripts/seed-personal-sql.mts`. Then run `npm run seed:personal`. It writes `seed/personal.sql` for you to paste into Supabase → SQL Editor. The `seed/` folder is gitignored, so your data stays out of the repository.
+
+It works through the SQL Editor because the PersonalOS tables belong to the owner only, and the secret key can't reach them. Each row gets a fixed id from its `key`, so running the file again updates those rows instead of adding copies. Progress you made in the app is kept: completed tasks, review history, readings. Categories, budgets and feeds are matched on their name, month or URL.
+
 ## Layout
 
 ```

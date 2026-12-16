@@ -63,8 +63,8 @@ describe("document specs", () => {
 
   it("puts a missing required field's error on that field", () => {
     const config = docConfig("about")!;
-    const form = formOf(config, structuredClone(about)) as { experience: { company: string }[] };
-    form.experience[0].company = "";
+    const job = (company: string) => ({ company, roles: [{ title: "Engineer", start: "2024-01" }], highlights: [], stack: [] });
+    const form = formOf(config, { ...structuredClone(about), experience: [job(""), job("Acme")] }) as { experience: { company: string }[] };
     const r = validate(config, form);
     expect(r.ok).toBe(false);
     if (!r.ok) {

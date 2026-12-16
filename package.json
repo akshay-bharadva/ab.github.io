@@ -16,7 +16,8 @@
     "test:db": "node scripts/test-db.mjs",
     "seed:supabase": "tsx scripts/seed-supabase.mts",
     "e2e": "node e2e/run.mjs",
-    "supabase:seed": "tsx scripts/seed-supabase.mts"
+    "supabase:seed": "tsx scripts/seed-supabase.mts",
+    "seed:personal": "tsx scripts/seed-personal.mts"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
