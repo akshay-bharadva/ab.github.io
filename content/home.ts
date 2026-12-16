@@ -1,21 +1,20 @@
-// The home page. Placeholder content: replace with yours.
+// The home page.
 
 export const home = {
   hero: {
-    eyebrow: "Software engineer",
-    headline: "I build products that feel *fast* and stay easy to change.",
-    sub: "Eight years shipping web platforms, design systems and developer tools. Currently focused on performance and frontend architecture.",
+    eyebrow: "AI Project Specialist · Ontario",
+    headline: "I turn *AI ideas* into software people can rely on.",
+    sub: "Full-stack developer working in Node.js, TypeScript, Python and Java. I build the product around the model, ship it, and I'm learning to secure it.",
     primaryCta: { label: "See my work", href: "/work" },
     secondaryCta: { label: "Get in touch", href: "/contact" },
   },
   proof: [
-    { value: "8 yrs", label: "building for the web" },
-    { value: "40M+", label: "users on products I shipped" },
-    { value: "-62%", label: "median LCP on a flagship app" },
+    { value: "AI", label: "postgraduate studies, Durham College" },
+    { value: "19", label: "open-source projects on GitHub" },
+    { value: "4", label: "languages I ship in: TS, JS, Python, Java" },
   ],
   // Slugs of files in content/projects. Up to three.
-  featuredProjects: ["design-system-migration", "checkout-performance"],
+  featuredProjects: ["foliokit", "portmapper", "bookmarkly"],
   writingCount: 4,
-  // The "pick a look" section that lets visitors switch themes.
   themeShowcase: true,
 };

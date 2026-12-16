@@ -1,34 +1,33 @@
-// Your identity, SEO, navigation and theme. Every value here is placeholder
-// content: replace it with yours. The build checks it against
+// Your identity, SEO, navigation and theme. The build checks it against
 // src/lib/content/schemas.ts and stops with a clear message if a field is wrong.
 
 export const site = {
-  name: "Your Name",
-  shortName: "YN",
-  roleTitle: "Senior Software Engineer",
-  tagline: "I build fast, accessible products and the systems behind them.",
-  location: "Remote",
-  email: "hello@example.com",
+  name: "Akshay Bharadva",
+  shortName: "AB",
+  roleTitle: "AI Project Specialist",
+  tagline: "I take AI ideas from a promising demo to software people rely on, and I'm growing into securing what I build.",
+  location: "Ontario, Canada",
+  email: "akshaybharadva19@gmail.com",
   availability: {
-    status: "selective",
-    note: "Open to senior / staff roles from Q2",
+    status: "open",
+    note: "Open to full-time, part-time and freelance work, remote or in Ontario",
   },
   seo: {
-    titleTemplate: "%s — Your Name",
-    description: "Senior software engineer. Case studies, writing and notes on building products.",
+    titleTemplate: "%s — Akshay Bharadva",
+    description: "Akshay Bharadva, AI Project Specialist and full-stack developer in Ontario. Projects, writing and what I'm learning in cybersecurity.",
   },
   theme: {
-    // The look visitors see first: "minimal", "field", "cyber" or "aurora".
+    // Minimal reads cleanly for recruiters; visitors can still pick another look.
     defaultSkin: "minimal",
-    // Visitors can switch themes from the appearance panel. Set false to lock yours.
     allowVisitorSwitch: true,
-    // Accent hue for the Minimal theme. Try 255 (blue), 45 (ember) or 150 (moss).
-    accentHue: 255,
+    // A calm teal-blue.
+    accentHue: 200,
   },
   socials: [
-    { platform: "github", label: "GitHub", url: "https://github.com/your-handle", showInHeader: true },
-    { platform: "linkedin", label: "LinkedIn", url: "https://www.linkedin.com/in/your-handle", showInHeader: true },
-    { platform: "email", label: "Email", url: "mailto:hello@example.com", showInHeader: false },
+    { platform: "github", label: "GitHub", url: "https://github.com/akshay-bharadva", showInHeader: true },
+    { platform: "linkedin", label: "LinkedIn", url: "https://www.linkedin.com/in/akshay-bharadva", showInHeader: true },
+    { platform: "other", label: "Upwork", url: "https://www.upwork.com/freelancers/akshay-bharadva", showInHeader: false },
+    { platform: "email", label: "Email", url: "mailto:akshaybharadva19@gmail.com", showInHeader: false },
   ],
   nav: [
     { label: "Work", href: "/work" },
@@ -43,11 +42,13 @@ export const site = {
   ],
   bio: {
     short:
-      "I'm a software engineer who likes the whole stack: product thinking, interface detail and the plumbing underneath.",
-    long: `I've spent the last several years building products used by millions of people, mostly on teams small enough that everyone owns something end to end.
+      "I'm an AI Project Specialist and full-stack developer in Ontario. I build with Node.js, TypeScript, Python and Java, and I'm learning cybersecurity so the things I ship stay safe.",
+    long: `I work as an AI Project Specialist: the person between an idea that works in a notebook and a tool a team can use every day. That means scoping what the model should and shouldn't do, building the software around it, and making sure it keeps working after the demo.
 
-I care about software that feels fast, reads clearly and stays easy to change. Lately that means design systems, performance work and developer tooling.
+Before and alongside that I've built full-stack apps end to end: a MERN social app, a Spring MVC document generator, a network security monitor with a live dashboard, and Foliokit, an open-source portfolio kit with an optional private workspace. I studied Artificial Intelligence Analysis, Design and Implementation at Durham College.
 
-Outside work I write here, read too many books at once and run.`,
+Right now I'm building a foundation in cybersecurity, from networking and Linux up to security operations, because AI systems are only as useful as they are trustworthy.
+
+Outside work I read, play games on PC and mobile, go to the gym most evenings, and look for new corners of Ontario and Quebec to walk around.`,
   },
 };
