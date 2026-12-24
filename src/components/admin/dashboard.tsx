@@ -10,6 +10,7 @@ import { PageTitle, Shell } from "./admin-shell";
 import { Badge, Button, buttonClass, Card, cx, EmptyState, Notice, Skeleton, StatusBadge } from "./admin-ui";
 import { CAPTURED, CaptureBox } from "./os/capture";
 import { DailyHome } from "./os/daily";
+import { DayRitual } from "./os/rituals";
 import { TodayPanel } from "./os/today";
 import { EnrollTotp, GateNotice, SignOutButton } from "./screens";
 import { useToast } from "./toast";
@@ -264,6 +265,7 @@ export function TodayScreen() {
     <Shell title="Today">
       <PageTitle description={new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}>{greeting()}</PageTitle>
       <CaptureBox />
+      <DayRitual />
       <TodayPanel version={version} />
       <DailyHome version={version} />
 

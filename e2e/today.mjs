@@ -151,4 +151,55 @@ export async function todaySuite(ctx) {
 
   // The site gets one line on Today; its full overview has its own page.
   ctx.check("today: one line about the site, linking to its overview", await b.eval(`document.querySelector('[data-testid=site-glance]')?.getAttribute('href')?.endsWith('/admin/site/') ?? false`));
+
+  // ── Morning plan and evening wrap-up (times forced through their settings) ──
+  const tomorrowIso = iso(new Date(Date.now() + 86_400_000));
+  const setInput = (selector, value) =>
+    b.eval(`(() => {
+      const el = document.querySelector(${q(selector)});
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${q(value)});
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+  const clickText = (scope, label) => b.eval(`[...document.querySelectorAll(${q(scope)})].find(x => x.textContent.trim() === ${q(label)}).click()`);
+  const hour = new Date().getHours();
+  if (hour >= 4 && hour < 23) {
+    const [due] = await post("tasks", { title: "Ritual due", due_on: today, estimate_min: 60 });
+    const [started] = await post("tasks", { title: "Ritual started", start_on: today, due_on: iso(new Date(Date.now() + 5 * 86_400_000)) });
+    await b.eval(`localStorage.setItem('ritual-times', JSON.stringify({ wrap: '23:59', dayEnd: '23:59' })); localStorage.removeItem('ritual-done')`);
+    await open();
+    await b.waitFor(`!!document.querySelector('[data-testid=plan-day]')`, 10000).catch(() => false);
+    const row = (title) => `document.querySelector('[data-plan-task=${q(title)}] input[type=checkbox]')`;
+    ctx.check("plan: the morning card offers what's due (ticked) and what's started (not)", (await b.eval(`${row(due.title)}?.checked === true && ${row(started.title)}?.checked === false`)) === true);
+    const fitBefore = await b.eval(`document.querySelector('[data-testid=plan-fit]').textContent`);
+    await b.eval(`${row(started.title)}.click()`);
+    await sleep(100);
+    ctx.check("plan: ticking a task changes the time check", fitBefore !== (await b.eval(`document.querySelector('[data-testid=plan-fit]').textContent`)), fitBefore);
+    await b.eval(`${row(due.title)}.click()`);
+    await sleep(100);
+    ctx.check("plan: unticking something due says it moves to tomorrow", await b.eval(`document.querySelector('[data-testid=plan-day]').innerText.includes('moves to tomorrow')`));
+    await clickText("[data-testid=plan-day] button", "Start my day");
+    await sleep(900);
+    const [d1] = await rows(`tasks?id=eq.${due.id}&select=due_on`);
+    const [s1] = await rows(`tasks?id=eq.${started.id}&select=due_on`);
+    ctx.check("plan: Start my day puts what you picked on today and moves the rest to tomorrow", s1?.due_on === today && d1?.due_on === tomorrowIso, JSON.stringify({ d1, s1 }));
+    ctx.check("plan: …and the card goes away for today", !(await b.eval(`!!document.querySelector('[data-testid=plan-day]')`)));
+  }
+
+  const [left] = await post("tasks", { title: "Ritual left", due_on: today });
+  await b.eval(`localStorage.setItem('ritual-times', JSON.stringify({ wrap: '00:00', dayEnd: '23:59' })); localStorage.removeItem('ritual-done')`);
+  await open();
+  await b.waitFor(`!!document.querySelector('[data-testid=wrap-day]')`, 10000).catch(() => false);
+  ctx.check("wrap: the evening card shows what's still due", await b.eval(`!!document.querySelector('[data-wrap-task=${q(left.title)}]')`));
+  await b.eval(`[...document.querySelectorAll('[data-wrap-task=${q(left.title)}] button')].find(x => x.textContent === 'Tomorrow').click()`);
+  await sleep(700);
+  ctx.check("wrap: a task moved to tomorrow is saved", (await rows(`tasks?id=eq.${left.id}&select=due_on`))[0]?.due_on === tomorrowIso);
+  await setInput('[aria-label="Good thing 1"]', "Ritual good thing");
+  await setInput('input[placeholder="One thing to start with"]', "Ritual first thing");
+  await clickText("[data-testid=wrap-day] button", "Finish the day");
+  await sleep(900);
+  ctx.check("wrap: the good things are saved", (await rows(`good_things?text=eq.${encodeURIComponent("Ritual good thing")}&select=day`))[0]?.day === today);
+  const [firstThing] = await rows(`tasks?title=eq.${encodeURIComponent("Ritual first thing")}&select=due_on,priority`);
+  ctx.check("wrap: tomorrow's first thing becomes a task for tomorrow", firstThing?.due_on === tomorrowIso && firstThing?.priority === 2, JSON.stringify(firstThing));
+  ctx.check("wrap: …and the card goes away", !(await b.eval(`!!document.querySelector('[data-testid=wrap-day]')`)));
+  await b.eval(`localStorage.removeItem('ritual-times'); localStorage.removeItem('ritual-done')`);
 }

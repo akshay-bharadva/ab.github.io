@@ -11,7 +11,7 @@ import type { HabitLog } from "@/lib/os/habits";
 import { allDoneCheer } from "@/lib/os/cheer";
 import { dayProgress, todayPlan, type TodayInput } from "@/lib/os/today";
 import { cx, Skeleton } from "../admin-ui";
-import { useCheer } from "./cheer";
+import { ProgressRing, useCheer } from "./cheer";
 import { COLOR_CLASS, OsProblem } from "./shared";
 
 // Each module loads on its own: one whose migration hasn't run is left out.
@@ -105,7 +105,7 @@ export function TodayPanel({ version = 0 }: { version?: number }) {
         </h2>
         <span className="flex items-center gap-3">
           {plan.clear && <span className="flex items-center gap-1 text-[12.5px] text-a-ok"><CheckCircle2 className="size-3.5" /> All clear</span>}
-          {progress && <Ring done={progress.done} total={progress.total} />}
+          {progress && <ProgressRing done={progress.done} total={progress.total} size={40} />}
         </span>
       </div>
       <OsProblem error={error} />
@@ -225,20 +225,3 @@ function NextUp({ events }: { events: Occurrence[] }) {
   );
 }
 
-/** How much of today is done: fills as tasks and habits get ticked off. */
-function Ring({ done, total }: { done: number; total: number }) {
-  const r = 15;
-  const c = 2 * Math.PI * r;
-  const part = Math.min(1, done / total);
-  return (
-    <span className="flex items-center gap-2 text-[12.5px] text-a-muted" data-testid="day-ring" role="img" aria-label={`${done} of ${total} done today`}>
-      <svg viewBox="0 0 36 36" className="size-9 -rotate-90" aria-hidden>
-        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" className="stroke-a-line" />
-        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - part)} className={cx("motion-safe:transition-[stroke-dashoffset] motion-safe:duration-500", part >= 1 ? "stroke-a-ok" : "stroke-a-accent")} />
-      </svg>
-      <span className="tabular-nums">
-        <span className="font-semibold text-a-text">{done}</span>/{total}
-      </span>
-    </span>
-  );
-}
