@@ -57,7 +57,7 @@ export function useSaveCapture(after?: () => void) {
   };
 }
 
-export function CaptureBox() {
+export function CaptureBox({ autoFocus = false, onSaved, onEmptyEscape }: { autoFocus?: boolean; onSaved?: () => void; onEmptyEscape?: () => void } = {}) {
   const [ctx, setCtx] = useState<CaptureContext | null>(null);
   const [text, setText] = useState("");
   const [pick, setPick] = useState(0);
@@ -65,7 +65,7 @@ export function CaptureBox() {
   const [error, setError] = useState<unknown>(null);
   const [example] = useState(() => Math.floor(Math.random() * EXAMPLES.length));
   const input = useRef<HTMLInputElement>(null);
-  const save = useSaveCapture();
+  const save = useSaveCapture(onSaved);
 
   useEffect(() => {
     loadCaptureContext().then(setCtx, (e) => {
@@ -73,6 +73,11 @@ export function CaptureBox() {
       setCtx({});
     });
   }, []);
+
+  // In the phone sheet: ready to type as soon as it can save.
+  useEffect(() => {
+    if (autoFocus && ctx) input.current?.focus();
+  }, [autoFocus, ctx]);
 
   // "c" anywhere on the page (outside a field) jumps here.
   useEffect(() => {
@@ -136,6 +141,8 @@ export function CaptureBox() {
               e.preventDefault();
               setText("");
               setPick(0);
+            } else if (e.key === "Escape") {
+              onEmptyEscape?.();
             } else if (e.key === "Tab" && text.trim() && drafts.length > 1) {
               e.preventDefault();
               setPick((p) => (Math.min(p, drafts.length - 1) + (e.shiftKey ? drafts.length - 1 : 1)) % drafts.length);

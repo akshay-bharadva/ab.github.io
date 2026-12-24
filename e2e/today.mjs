@@ -248,4 +248,29 @@ export async function todaySuite(ctx) {
   ctx.check("year: Done counts what got done today", doneToday >= 3, String(doneToday));
   ctx.check("year: the view is remembered", (await b.eval(`localStorage.getItem('year-mode')`)) === "done");
   await b.eval(`localStorage.removeItem('year-mode')`);
+
+  // ── On a phone: the bottom bar, capture from anywhere, the menu behind More ──
+  await b.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await b.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  try {
+    await b.goto(`${ctx.base}/admin/tasks/`, 300);
+    await b.waitFor(`!!document.querySelector('[data-testid=bottom-bar]')`, 10000);
+    ctx.check("phone: the bottom bar shows, with the current page marked", await b.eval(`(() => { const bar = document.querySelector('[data-testid=bottom-bar]'); return bar.getBoundingClientRect().height > 0 && bar.querySelector('[aria-current=page]')?.textContent === 'Tasks'; })()`));
+    await b.eval(`document.querySelector('[data-testid=bottom-bar] [aria-label=Capture]').click()`);
+    await b.waitFor(`document.activeElement?.id === 'capture-input'`, 8000).catch(() => false);
+    ctx.check("phone: + opens the capture box, ready to type", await b.eval(`document.activeElement?.id === 'capture-input' && !!document.querySelector('[role=dialog][aria-label=Capture]')`));
+    await type("Phone capture task");
+    await sleep(100);
+    await submit();
+    await sleep(800);
+    ctx.check("phone: …saves it and closes", (await rows(`tasks?title=eq.${encodeURIComponent("Phone capture task")}&select=id`)).length === 1 && !(await b.eval(`!!document.querySelector('[role=dialog][aria-label=Capture]')`)));
+    await clickText("[data-testid=bottom-bar] button", "More");
+    await sleep(200);
+    ctx.check("phone: More opens the full menu", await b.eval(`!!document.querySelector('button[aria-label="Close menu"]')`));
+    const wide = await b.eval(`document.documentElement.scrollWidth - innerWidth`);
+    ctx.check("phone: nothing scrolls sideways", wide <= 0, String(wide));
+  } finally {
+    await b.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await b.send("Emulation.clearDeviceMetricsOverride");
+  }
 }

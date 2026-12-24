@@ -21,7 +21,7 @@ import { setAdminMode, useAdminMode, type AdminMode } from "./mode";
 import { describeDraft, parseCapture, type CaptureContext } from "@/lib/os/capture";
 import { loadCaptureContext } from "@/lib/os/capture-save";
 import { isoDay } from "@/lib/os/quick-add";
-import { useSaveCapture } from "./os/capture";
+import { CaptureBox, useSaveCapture } from "./os/capture";
 import { explainOsError } from "@/lib/os/db";
 import { useToast } from "./toast";
 
@@ -762,6 +762,7 @@ export function Shell({
 }) {
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [capture, setCapture] = useState(false);
   const path = useAdminPath();
 
   useEffect(() => {
@@ -833,6 +834,13 @@ export function Shell({
             ))}
             <span className="truncate font-medium">{title}</span>
           </nav>
+          <IconButton
+            label="Search"
+            className="sm:hidden"
+            onClick={() => setPalette(true)}
+          >
+            <Search className="size-4" />
+          </IconButton>
           <button
             type="button"
             onClick={() => setPalette(true)}
@@ -849,14 +857,72 @@ export function Shell({
         <main
           id="main"
           className={cx(
-            "mx-auto w-full flex-1 px-4 py-6 sm:px-6 lg:py-8",
+            // Below lg, room for the bottom bar (and the home indicator on phones).
+            "mx-auto w-full flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:py-8",
             wide ? "max-w-[1400px]" : "max-w-[1100px]",
           )}
         >
           {children}
         </main>
       </div>
+      <BottomBar
+        path={path}
+        onCapture={() => setCapture(true)}
+        onMore={() => setDrawer(true)}
+      />
+      {capture && <CaptureSheet onClose={() => setCapture(false)} />}
       {palette && <CommandPalette open onClose={() => setPalette(false)} />}
+    </div>
+  );
+}
+
+// ── Bottom bar (phones and iPad portrait) ────────────────────────────────────
+const BAR: { href: string; label: string; icon: React.ComponentType<{ className?: string }>; match: (p: string) => boolean }[] = [
+  { href: "/admin/", label: "Today", icon: Sun, match: (p) => p === "/admin/" },
+  { href: "/admin/tasks/", label: "Tasks", icon: SquareCheckBig, match: (p) => p.startsWith("/admin/tasks/") },
+  { href: "/admin/calendar/", label: "Calendar", icon: CalendarDays, match: (p) => p.startsWith("/admin/calendar/") },
+];
+
+function BottomBar({ path, onCapture, onMore }: { path: string; onCapture: () => void; onMore: () => void }) {
+  const item = "flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium";
+  const link = (n: (typeof BAR)[number]) => {
+    const on = n.match(path);
+    return (
+      <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={cx(item, on ? "text-a-text" : "text-a-muted")}>
+        <n.icon className="size-5" />
+        {n.label}
+      </Link>
+    );
+  };
+  return (
+    <nav aria-label="Quick" data-testid="bottom-bar" className="fixed inset-x-0 bottom-0 z-30 border-t border-a-line bg-a-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <div className="mx-auto grid h-14 max-w-lg grid-cols-5">
+        {link(BAR[0])}
+        {link(BAR[1])}
+        <button type="button" onClick={onCapture} aria-label="Capture" className={cx(item, "text-a-muted")}>
+          <span className="flex size-10 items-center justify-center rounded-full bg-a-text text-a-bg shadow-a">
+            <Plus className="size-5" />
+          </span>
+        </button>
+        {link(BAR[2])}
+        <button type="button" onClick={onMore} className={cx(item, "text-a-muted")}>
+          <Menu className="size-5" />
+          More
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+/** The capture box as a sheet from the bottom: type, save, done. */
+function CaptureSheet({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="a-fade fixed inset-0 z-50 flex items-end bg-black/30 lg:items-start lg:justify-center lg:pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label="Capture" className="a-pop w-full rounded-t-2xl border border-a-line bg-a-bg p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-a-lg lg:max-w-lg lg:rounded-2xl">
+        <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-a-line-strong lg:hidden" aria-hidden />
+        <CaptureBox autoFocus onSaved={onClose} onEmptyEscape={onClose} />
+        <p className="px-1 text-[12px] text-a-faint">A task, $6 coffee, gym fri 5:30pm, worried about…, water: it goes where it belongs.</p>
+      </div>
     </div>
   );
 }

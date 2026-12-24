@@ -200,6 +200,15 @@ try {
         if (wide > 0) tooWide.push(`${name} +${wide}px`);
       }
       ctx.check("ipad: no page scrolls sideways", tooWide.length === 0, tooWide.join(", "));
+      // And a phone: Today with the bottom bar, and the capture sheet.
+      await b.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+      await b.goto(`${ctx.base}/admin/`, 200);
+      await b.waitFor(`!!document.querySelector('main h1') && !document.querySelector('.animate-pulse')`, 8000).catch(() => {});
+      await new Promise((r) => setTimeout(r, 400));
+      await b.screenshot(path.join(shots, "phone-today.png"));
+      await b.eval(`document.querySelector('[data-testid=bottom-bar] [aria-label=Capture]')?.click()`);
+      await new Promise((r) => setTimeout(r, 600));
+      await b.screenshot(path.join(shots, "phone-capture.png"));
     } finally {
       await b.send("Emulation.setTouchEmulationEnabled", { enabled: false });
       await b.send("Emulation.clearDeviceMetricsOverride");
