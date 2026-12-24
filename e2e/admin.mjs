@@ -57,8 +57,9 @@ export async function adminSuite(ctx) {
   await code("111111");
   ctx.check("wrong code is rejected", Boolean(await b.waitFor(`document.querySelector('[role=alert]')?.textContent.includes('didn’t work')`)));
   await code(CODE);
-  ctx.check("correct code opens the dashboard", Boolean(await at("/admin/")) && (await h1()) === "Overview", await path());
-  ctx.check("…with numbers from admin_overview()", Boolean(await b.waitFor(`document.body.textContent.includes('Unread messages') && document.body.textContent.includes('Security check passed')`)));
+  ctx.check("correct code opens Today", Boolean(await at("/admin/")) && /^(Good|Working)/.test(await h1()), await path());
+  await b.goto(`${ctx.base}/admin/site/`, 300);
+  ctx.check("…and the site overview has numbers from admin_overview()", Boolean(await b.waitFor(`document.body.textContent.includes('Unread messages') && document.body.textContent.includes('Security check passed')`)));
 
   // Session storage: per tab, never localStorage.
   ctx.check(

@@ -1,5 +1,5 @@
 "use client";
-// The top of the Overview: a reason to open it today. How you've been showing
+// On the Today screen: a reason to open it today. How you've been showing
 // up, a one-tap check-in, a line for today's journal, and one thing from your
 // own past entries brought back (a different one each day).
 import { ArrowRight, CalendarHeart, Compass, Images, Mail, MessageCircleHeart, NotebookPen, Quote, Shuffle, Sun } from "lucide-react";
@@ -48,7 +48,7 @@ async function load(today: string): Promise<Loaded> {
 
 const DAY_LETTER = ["S", "M", "T", "W", "T", "F", "S"];
 
-export function DailyHome() {
+export function DailyHome({ version = 0 }: { version?: number }) {
   const [today] = useState(todayIso);
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -59,10 +59,10 @@ export function DailyHome() {
       setError(e);
       setData({});
     });
-  }, [today]);
+  }, [today, version]);
 
   if (!data) return <Skeleton className="mb-4 h-44 rounded-xl" />;
-  // Nothing of PersonalOS is set up: keep the Overview about the site.
+  // Nothing of PersonalOS is set up: leave it out.
   if (!data.checkins && !data.notes && !data.tasks && !error) return null;
 
   const r = rhythm(data, today);

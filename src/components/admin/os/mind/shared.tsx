@@ -155,7 +155,7 @@ function HelpPanel({ onClose }: { onClose: () => void }) {
       </ul>
 
       {missing ? (
-        <p className="mt-3 text-[12px] text-a-muted">To save your own contacts here, run the Mind migration (see the Overview’s schema version).</p>
+        <p className="mt-3 text-[12px] text-a-muted">To save your own contacts here, run the Mind migration (the Site overview shows the schema version).</p>
       ) : (
         <form onSubmit={add} className="mt-3 flex flex-wrap items-end gap-2" aria-label="Add a contact">
           <Field id="hc-name" label="Add someone to reach">

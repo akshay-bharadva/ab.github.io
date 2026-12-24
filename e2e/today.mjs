@@ -1,4 +1,4 @@
-// The Overview's Today panel, against the mock database. Runs signed in, after the module suites.
+// The Today screen: its plan panel and the capture box, against the mock database. Runs signed in, after the module suites.
 export async function todaySuite(ctx) {
   const b = ctx.browser;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -65,4 +65,90 @@ export async function todaySuite(ctx) {
     await sleep(250);
   }
   ctx.check("today: finishing the last task due gets a cheer", Boolean(await b.waitFor(`document.body.innerText.includes('Today’s list is clear')`).catch(() => false)));
+
+  // ── The capture box ──
+  const box = `document.querySelector('#capture-input')`;
+  const guess = () => b.eval(`document.querySelector('[data-testid=capture-guess]')?.dataset.kind ?? ''`);
+  const type = (value) =>
+    b.eval(`(() => {
+      const el = ${box};
+      el.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${q(value)});
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+  const submit = () => b.eval(`${box}.form.requestSubmit()`);
+  const rows = (path) => api(path);
+  const tomorrow = iso(new Date(Date.now() + 86_400_000));
+
+  const [acct] = await post("accounts", { name: "Capture Chequing", currency: "CAD" });
+  await post("categories", { name: "Snacks", kind: "expense" });
+  const [water] = await post("habits", { name: "Capture water", cadence: "daily", target: 8, unit: "glasses" });
+  await open();
+  await b.waitFor(`!!${box} && !${box}.disabled`, 10000);
+
+  await type("Capture box task tmrw");
+  await sleep(100);
+  ctx.check("capture: a plain line is guessed as a task", (await guess()) === "task", await guess());
+  await submit();
+  await sleep(700);
+  const made = await rows(`tasks?title=eq.${encodeURIComponent("Capture box task")}&select=id,due_on`);
+  ctx.check("capture: …and saved with its date", made[0]?.due_on === tomorrow, JSON.stringify(made));
+  ctx.check("capture: the box clears after saving", (await b.eval(`${box}.value`)) === "");
+
+  // Undo from the toast takes it back.
+  await b.eval(`[...document.querySelectorAll('[role=status] button')].find(x => x.textContent === 'Undo').click()`);
+  await sleep(700);
+  ctx.check("capture: Undo removes what was saved", (await rows(`tasks?title=eq.${encodeURIComponent("Capture box task")}&select=id`)).length === 0);
+
+  await type("$4.50 snacks");
+  await sleep(100);
+  ctx.check("capture: money is guessed as an expense", (await guess()) === "expense", await guess());
+  await submit();
+  await sleep(700);
+  const spent = await rows(`transactions?account_id=eq.${acct.id}&select=amount,payee,category_id`);
+  ctx.check("capture: …saved as spending on the account, with the category", Number(spent[0]?.amount) === -4.5 && !!spent[0]?.category_id, JSON.stringify(spent));
+
+  // Tab picks another kind; so does tapping one.
+  await type("worried about the capture exam");
+  await sleep(100);
+  const first = await guess();
+  await b.eval(`${box}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))`);
+  await sleep(100);
+  ctx.check("capture: a worry is guessed, and Tab moves to the next kind", first === "worry" && (await guess()) === "task", `${first} → ${await guess()}`);
+  await b.eval(`[...document.querySelectorAll('[aria-label="Save it as"] button')].find(x => x.textContent === 'Good thing').click()`);
+  await sleep(100);
+  await submit();
+  await sleep(700);
+  ctx.check("capture: the kind you pick is the one saved", (await rows(`good_things?text=eq.${encodeURIComponent("Worried about the capture exam")}&select=id`)).length === 1);
+
+  // A habit goes up by one, and the plan panel shows it without a reload.
+  await type("capture water");
+  await sleep(100);
+  ctx.check("capture: a habit name alone logs the habit", (await guess()) === "habit", await guess());
+  await submit();
+  await sleep(900);
+  const logs = await rows(`habit_logs?habit_id=eq.${water.id}&select=value`);
+  ctx.check("capture: …one glass", logs[0]?.value === 1, JSON.stringify(logs));
+  ctx.check("capture: the plan panel refreshes with it", (await text()).includes("1/8"), (await text()).slice(0, 400));
+  await b.eval(`document.querySelector('[aria-label=${q(`Add one to ${water.name}`)}]').click()`);
+  await sleep(700);
+  ctx.check("today: a counted habit goes up one tap at a time", (await rows(`habit_logs?habit_id=eq.${water.id}&select=value`))[0]?.value === 2);
+  ctx.check("today: a ring shows how much of the day is done", await b.eval(`!!document.querySelector('[data-testid=day-ring]')`));
+
+  // The command menu captures what it can't find.
+  await b.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))`);
+  await b.waitFor(`!!document.querySelector('[aria-label="Search commands"]')`, 5000);
+  await b.eval(`(() => {
+    const el = document.querySelector('[aria-label="Search commands"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'zebra capture from menu');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await b.waitFor(`!!document.querySelector('#cmd-capture')`, 5000).catch(() => false);
+  ctx.check("palette: offers to capture a line that matches nothing", await b.eval(`document.querySelector('#cmd-capture')?.textContent.startsWith('Task: zebra capture from menu') ?? false`), await b.eval(`document.querySelector('#cmd-list')?.innerText ?? ''`));
+  await b.eval(`document.querySelector('#cmd-capture').click()`);
+  await sleep(800);
+  ctx.check("palette: …and saves it", (await rows(`tasks?title=eq.${encodeURIComponent("zebra capture from menu")}&select=id`)).length === 1);
+
+  // The site gets one line on Today; its full overview has its own page.
+  ctx.check("today: one line about the site, linking to its overview", await b.eval(`document.querySelector('[data-testid=site-glance]')?.getAttribute('href')?.endsWith('/admin/site/') ?? false`));
 }

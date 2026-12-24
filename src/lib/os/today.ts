@@ -1,4 +1,4 @@
-// The Overview's "Today": what's due across the PersonalOS modules, from
+// The Today screen's plan: what's due across the PersonalOS modules, from
 // whatever each module returned. A module that isn't set up (its migration
 // not run yet) comes in as undefined and is left out.
 import { expand, type CalEvent, type EventException, type Occurrence } from "./calendar";
@@ -54,4 +54,21 @@ export function todayPlan(input: TodayInput, today: string, now = Date.now(), ma
   if (input.items) plan.home = { warranties: warranties(input.items, today, 14).filter((w) => w.days >= -7).length, low: shoppingList(input.items).length };
   if (input.focus) plan.focusMin = lastSevenDays(input.focus, today, now).at(-1)?.minutes ?? 0;
   return plan;
+}
+
+/**
+ * How much of today is done, for the ring: tasks finished today plus habits
+ * done, out of those plus what's still due. Undefined when there's nothing
+ * to count.
+ */
+export function dayProgress(input: TodayInput, plan: TodayPlan, today: string): { done: number; total: number } | undefined {
+  const localDay = (iso: string) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const tasksDone = (input.tasks ?? []).filter((t) => t.status === "done" && t.completed_at && localDay(t.completed_at) === today).length;
+  const habitsDone = plan.habits?.done ?? 0;
+  const done = tasksDone + habitsDone;
+  const total = done + (plan.tasks?.total ?? 0) + (plan.habits?.left.length ?? 0);
+  return total ? { done, total } : undefined;
 }

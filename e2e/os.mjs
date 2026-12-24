@@ -306,7 +306,7 @@ export async function osSuite(ctx) {
   ctx.check("os: notes persist", ["Ideas", "Reading list", "Trips"].every((t) => persisted.split(",").includes(t)), persisted);
 }
 
-// Backup status on Security and the Overview (the workflow writes app.backups).
+// Backup status on Security and the site overview (the workflow writes app.backups).
 export async function backupStatusSuite(ctx) {
   const b = ctx.browser;
   const has = (s, ms = 8000) => b.waitFor(`document.body.innerText.includes(${JSON.stringify(s)})`, ms).then(Boolean, () => false);
@@ -317,11 +317,11 @@ export async function backupStatusSuite(ctx) {
   await ctx.control("backup", { backup: { taken_at: twoDaysAgo, file: "db-2026-12-09T034100Z.dump.age", size_bytes: 52_000 } });
   await b.goto(`${ctx.base}/admin/security/`, 300);
   ctx.check("backups: Security shows the latest backup", (await has("Backup 2 days ago")) && (await has("db-2026-12-09T034100Z.dump.age")));
-  await b.goto(`${ctx.base}/admin/`, 300);
-  ctx.check("backups: the Overview health strip shows it too", await has("Backup 2 days ago"));
+  await b.goto(`${ctx.base}/admin/site/`, 300);
+  ctx.check("backups: the site overview's health strip shows it too", await has("Backup 2 days ago"));
   const late = new Date(Date.now() - 12 * 86_400_000).toISOString();
   await ctx.control("backup", { backup: { taken_at: late, file: "db-old.dump.age", size_bytes: 52_000 } });
-  await b.goto(`${ctx.base}/admin/`, 300);
+  await b.goto(`${ctx.base}/admin/site/`, 300);
   await has("Backup");
   ctx.check("backups: a missed week is flagged", Boolean(await b.waitFor(`[...document.querySelectorAll('span')].some(s => s.textContent.startsWith('Backup ') && s.className.includes('text-a-warn'))`)));
 }

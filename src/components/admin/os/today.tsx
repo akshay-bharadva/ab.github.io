@@ -9,7 +9,7 @@ import { listAll, listHabitLogs, listRows, OsSetupError, setHabitLog, updateRow,
 import { duration } from "@/lib/os/focus";
 import type { HabitLog } from "@/lib/os/habits";
 import { allDoneCheer } from "@/lib/os/cheer";
-import { todayPlan, type TodayInput } from "@/lib/os/today";
+import { dayProgress, todayPlan, type TodayInput } from "@/lib/os/today";
 import { cx, Skeleton } from "../admin-ui";
 import { useCheer } from "./cheer";
 import { COLOR_CLASS, OsProblem } from "./shared";
@@ -53,7 +53,7 @@ function Section({ icon: Icon, title, href, aside, children }: { icon: typeof Li
   );
 }
 
-export function TodayPanel() {
+export function TodayPanel({ version = 0 }: { version?: number }) {
   const [today] = useState(todayIso);
   const [input, setInput] = useState<TodayInput | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -64,12 +64,13 @@ export function TodayPanel() {
       setError(e);
       setInput({});
     });
-  }, [today]);
+  }, [today, version]);
 
   if (!input) return <Skeleton className="mb-4 h-40 rounded-xl" />;
   const plan = todayPlan(input, today);
+  const progress = dayProgress(input, plan, today);
   const none = !plan.tasks && !plan.events && !plan.habits && plan.reviews === undefined && plan.focusMin === undefined;
-  if (none && !error) return null; // PersonalOS isn't set up: keep the Overview about the site.
+  if (none && !error) return null; // PersonalOS isn't set up: leave it out.
 
   const finish = async (task: Task) => {
     if (plan.tasks && plan.tasks.total === 1) cheer({ title: "Today’s list is clear", body: "Everything due is done. Nice." });
@@ -81,11 +82,14 @@ export function TodayPanel() {
       setError(e);
     }
   };
+  const logged = (habitId: string) => input.habits?.logs.find((l: HabitLog) => l.habit_id === habitId && l.day === today)?.value ?? 0;
   const tick = async (habitId: string, target: number) => {
+    // Counted habits (8 glasses) go up one at a time; yes/no habits are done in one tap.
+    const value = target > 1 ? Math.min(target, logged(habitId) + 1) : target;
     // This panel only loads a week of history, so it cheers the day, not streaks.
-    if (plan.habits && plan.habits.left.length === 1 && plan.habits.left[0].id === habitId) cheer(allDoneCheer(plan.habits.total));
+    if (value >= target && plan.habits && plan.habits.left.length === 1 && plan.habits.left[0].id === habitId) cheer(allDoneCheer(plan.habits.total));
     try {
-      const saved = await setHabitLog(habitId, today, target);
+      const saved = await setHabitLog(habitId, today, value);
       if (saved) setInput((i) => (i?.habits ? { ...i, habits: { ...i.habits, logs: [...i.habits.logs.filter((l: HabitLog) => !(l.habit_id === habitId && l.day === today)), saved] } } : i));
     } catch (e) {
       setError(e);
@@ -95,11 +99,14 @@ export function TodayPanel() {
 
   return (
     <section aria-label="Today" className="mb-4 rounded-xl border border-a-line bg-a-panel p-4 shadow-a" data-testid="today">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold">
-          Today <span className="font-normal text-a-muted">· {now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</span>
+          Your plan
         </h2>
-        {plan.clear && <span className="flex items-center gap-1 text-[12.5px] text-a-ok"><CheckCircle2 className="size-3.5" /> All clear</span>}
+        <span className="flex items-center gap-3">
+          {plan.clear && <span className="flex items-center gap-1 text-[12.5px] text-a-ok"><CheckCircle2 className="size-3.5" /> All clear</span>}
+          {progress && <Ring done={progress.done} total={progress.total} />}
+        </span>
       </div>
       <OsProblem error={error} />
       <div className="grid gap-5 md:grid-cols-[3fr_2fr]">
@@ -157,10 +164,10 @@ export function TodayPanel() {
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {plan.habits.left.map((h) => (
-                    <button key={h.id} type="button" onClick={() => tick(h.id, h.target)} aria-label={`Mark ${h.name} done`} className="inline-flex items-center gap-1.5 rounded-full border border-a-line px-2.5 py-1 text-[12.5px] hover:border-a-line-strong hover:bg-a-hover">
+                    <button key={h.id} type="button" onClick={() => tick(h.id, h.target)} aria-label={h.target > 1 ? `Add one to ${h.name}` : `Mark ${h.name} done`} className="inline-flex items-center gap-1.5 rounded-full border border-a-line px-2.5 py-1 text-[12.5px] hover:border-a-line-strong hover:bg-a-hover">
                       <span className={cx("size-2 rounded-full", COLOR_CLASS[h.color])} />
                       {h.name}
-                      {h.target > 1 && <span className="text-a-faint">{`${h.target}${h.unit ? ` ${h.unit}` : ""}`}</span>}
+                      {h.target > 1 && <span className="text-a-faint tabular-nums">{`${logged(h.id)}/${h.target}${h.unit ? ` ${h.unit}` : ""}`}</span>}
                     </button>
                   ))}
                 </div>
@@ -215,5 +222,23 @@ function NextUp({ events }: { events: Occurrence[] }) {
     <p data-testid="next-up" data-state={n.state} className={cx("mb-1.5 text-[13px] font-medium", n.state === "now" || n.state === "soon" ? "text-a-accent" : "text-a-muted")}>
       {n.line}
     </p>
+  );
+}
+
+/** How much of today is done: fills as tasks and habits get ticked off. */
+function Ring({ done, total }: { done: number; total: number }) {
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  const part = Math.min(1, done / total);
+  return (
+    <span className="flex items-center gap-2 text-[12.5px] text-a-muted" data-testid="day-ring" role="img" aria-label={`${done} of ${total} done today`}>
+      <svg viewBox="0 0 36 36" className="size-9 -rotate-90" aria-hidden>
+        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" className="stroke-a-line" />
+        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - part)} className={cx("motion-safe:transition-[stroke-dashoffset] motion-safe:duration-500", part >= 1 ? "stroke-a-ok" : "stroke-a-accent")} />
+      </svg>
+      <span className="tabular-nums">
+        <span className="font-semibold text-a-text">{done}</span>/{total}
+      </span>
+    </span>
   );
 }

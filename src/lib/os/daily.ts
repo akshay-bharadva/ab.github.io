@@ -1,4 +1,4 @@
-// The Overview's daily home: how often you've shown up lately, and one thing
+// The Today screen's daily home: how often you've shown up lately, and one thing
 // from your own past entries brought back each day. Pure: the screen loads
 // whatever modules are set up and passes them in (missing ones are undefined).
 import type { Note, Task } from "./db";

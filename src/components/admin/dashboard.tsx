@@ -8,6 +8,7 @@ import { listItems, listMessages, type ListRow, type Message } from "@/lib/admin
 import { daysSince, timeAgo } from "@/lib/admin/time";
 import { PageTitle, Shell } from "./admin-shell";
 import { Badge, Button, buttonClass, Card, cx, EmptyState, Notice, Skeleton, StatusBadge } from "./admin-ui";
+import { CAPTURED, CaptureBox } from "./os/capture";
 import { DailyHome } from "./os/daily";
 import { TodayPanel } from "./os/today";
 import { EnrollTotp, GateNotice, SignOutButton } from "./screens";
@@ -86,9 +87,9 @@ export function DashboardScreen() {
   const stale = data ? daysSince(data.last_heartbeat) > 4 : false;
 
   return (
-    <Shell title="Overview">
+    <Shell title="Site" crumbs={[{ label: "Site" }]}>
       <PageTitle
-        description={`${greeting()}. Here’s your day and your site at a glance.`}
+        description="Your website at a glance: health, content and messages."
         actions={
           <>
             <Link href="/admin/work/edit/" className={buttonClass("secondary")}>
@@ -100,13 +101,10 @@ export function DashboardScreen() {
           </>
         }
       >
-        Overview
+        Site overview
       </PageTitle>
 
       <Notice tone="bad">{error}</Notice>
-
-      <DailyHome />
-      <TodayPanel />
 
       {/* Health strip */}
       <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-a-line bg-a-panel px-4 py-3 text-[13px] shadow-a">
@@ -232,6 +230,64 @@ export function DashboardScreen() {
           )}
         </Card>
       </div>
+    </Shell>
+  );
+}
+
+// ── /admin (Today) ───────────────────────────────────────────────────────────
+// The screen you open every day: what's on your mind, your day, and one line
+// about the site that only speaks up when something needs you.
+export function TodayScreen() {
+  const { screen, error: gateError } = useAdminGate(["ready"]);
+  const [version, setVersion] = useState(0);
+  const [site, setSite] = useState<Overview | null>(null);
+
+  useEffect(() => {
+    if (screen !== "ready") return;
+    adminClient()
+      .then((db) => db.rpc("admin_overview"))
+      .then(({ data, error }) => !error && setSite(data as Overview));
+  }, [screen]);
+
+  // Anything captured here or from the command menu shows up straight away.
+  useEffect(() => {
+    const refresh = () => setVersion((v) => v + 1);
+    window.addEventListener(CAPTURED, refresh);
+    return () => window.removeEventListener(CAPTURED, refresh);
+  }, []);
+
+  if (screen !== "ready") return <GateNotice screen={screen} error={gateError} />;
+  const problems = site?.security_problems.length ?? 0;
+  const stale = site ? daysSince(site.last_heartbeat) > 4 : false;
+
+  return (
+    <Shell title="Today">
+      <PageTitle description={new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}>{greeting()}</PageTitle>
+      <CaptureBox />
+      <TodayPanel version={version} />
+      <DailyHome version={version} />
+
+      <Link
+        href="/admin/site/"
+        data-testid="site-glance"
+        className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-a-line bg-a-panel px-4 py-2.5 text-[13px] shadow-a transition-colors hover:bg-a-hover"
+      >
+        <span className="font-medium">Site</span>
+        {!site ? (
+          <Skeleton className="h-4 w-48" />
+        ) : (
+          <>
+            <span className={cx("flex items-center gap-1.5", problems ? "text-a-bad" : "text-a-muted")}>
+              {problems ? <ShieldAlert className="size-3.5" /> : <span className={cx("size-2 rounded-full", stale ? "bg-a-warn" : "bg-a-ok")} aria-hidden />}
+              {problems ? `Security check failed: ${problems} problem${problems > 1 ? "s" : ""}` : stale ? "Keep-alive hasn’t run recently" : "All healthy"}
+            </span>
+            <span className={cx("flex items-center gap-1.5", site.messages_new ? "font-medium text-a-text" : "text-a-muted")}>
+              <Inbox className="size-3.5" /> {site.messages_new ? `${site.messages_new} unread` : "No new messages"}
+            </span>
+          </>
+        )}
+        <ArrowRight className="ml-auto size-3.5 text-a-faint" aria-hidden />
+      </Link>
     </Shell>
   );
 }

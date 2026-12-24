@@ -4,7 +4,7 @@ import type { Task } from "./db";
 import type { FocusSession } from "./focus";
 import type { Habit } from "./habits";
 import type { Topic } from "./learning";
-import { todayPlan } from "./today";
+import { dayProgress, todayPlan } from "./today";
 
 const TODAY = "2026-12-14";
 let n = 0;
@@ -76,5 +76,27 @@ describe("todayPlan", () => {
 
   it("is clear when nothing is left", () => {
     expect(todayPlan({ tasks: [task({ due_on: "2026-12-20" })], topics: [], habits: { habits: [], logs: [] } }, TODAY).clear).toBe(true);
+  });
+});
+
+describe("dayProgress", () => {
+  it("counts tasks finished today and habits done against what's still due", () => {
+    const local = (h: number) => new Date(2026, 11, 14, h).toISOString();
+    const input = {
+      tasks: [
+        task({ status: "done", completed_at: local(9), due_on: TODAY }),
+        task({ status: "done", completed_at: new Date(2026, 11, 13, 20).toISOString() }), // yesterday: not counted
+        task({ due_on: TODAY }),
+        task({ due_on: "2026-12-10" }), // overdue counts as still due
+        task({ due_on: "2026-12-20" }), // later: not due
+      ],
+      habits: { habits: [habit({ id: "a" }), habit({ id: "b" })], logs: [{ id: "l", habit_id: "a", day: TODAY, value: 1, created_at: "", updated_at: "" }] },
+    };
+    expect(dayProgress(input, todayPlan(input, TODAY), TODAY)).toEqual({ done: 2, total: 5 });
+  });
+
+  it("is undefined when there's nothing to count", () => {
+    expect(dayProgress({}, todayPlan({}, TODAY), TODAY)).toBeUndefined();
+    expect(dayProgress({ tasks: [] }, todayPlan({ tasks: [] }, TODAY), TODAY)).toBeUndefined();
   });
 });

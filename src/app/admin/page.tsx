@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { DashboardScreen } from "@/components/admin/dashboard";
+import { TodayScreen } from "@/components/admin/dashboard";
 
-export const metadata: Metadata = { title: { absolute: "Admin" } };
+export const metadata: Metadata = { title: { absolute: "Today · Admin" } };
 
 export default function Page() {
-  return <DashboardScreen />;
+  return <TodayScreen />;
 }

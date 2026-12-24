@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, BellRing, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, Wind, X } from "lucide-react";
+import { BarChart3, BellRing, Sparkles, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -18,6 +18,12 @@ import { DOCS } from "@/lib/admin/doc-specs";
 import { basePath } from "@/lib/site-url";
 import { cx, IconButton, Kbd } from "./admin-ui";
 import { setAdminMode, useAdminMode, type AdminMode } from "./mode";
+import { describeDraft, parseCapture, type CaptureContext } from "@/lib/os/capture";
+import { loadCaptureContext } from "@/lib/os/capture-save";
+import { isoDay } from "@/lib/os/quick-add";
+import { useSaveCapture } from "./os/capture";
+import { explainOsError } from "@/lib/os/db";
+import { useToast } from "./toast";
 
 // ── Navigation model (also feeds the command palette) ────────────────────────
 type NavItem = {
@@ -29,13 +35,54 @@ type NavItem = {
 };
 const NAV: { group: string; items: NavItem[] }[] = [
   {
-    group: "Site",
+    group: "Plan",
     items: [
       {
         href: "/admin/",
-        label: "Overview",
-        icon: LayoutDashboard,
+        label: "Today",
+        icon: Sun,
         match: (p) => p === "/admin/",
+      },
+      {
+        href: "/admin/tasks/",
+        label: "Tasks",
+        icon: SquareCheckBig,
+        match: (p) => p.startsWith("/admin/tasks/"),
+      },
+      {
+        href: "/admin/calendar/",
+        label: "Calendar",
+        icon: CalendarDays,
+        match: (p) => p.startsWith("/admin/calendar/"),
+      },
+      {
+        href: "/admin/focus/",
+        label: "Focus",
+        icon: Timer,
+        match: (p) => p.startsWith("/admin/focus/"),
+      },
+      {
+        href: "/admin/habits/",
+        label: "Habits",
+        icon: Flame,
+        match: (p) => p.startsWith("/admin/habits/"),
+      },
+      {
+        href: "/admin/review/",
+        label: "Weekly review",
+        icon: CalendarCheck,
+        match: (p) => p.startsWith("/admin/review/"),
+      },
+    ],
+  },
+  {
+    group: "Site",
+    items: [
+      {
+        href: "/admin/site/",
+        label: "Site overview",
+        icon: LayoutDashboard,
+        match: (p) => p.startsWith("/admin/site/"),
       },
       {
         href: "/admin/pages/",
@@ -67,41 +114,6 @@ const NAV: { group: string; items: NavItem[] }[] = [
         label: "Analytics",
         icon: BarChart3,
         match: (p) => p.startsWith("/admin/analytics/"),
-      },
-    ],
-  },
-  {
-    group: "Plan",
-    items: [
-      {
-        href: "/admin/tasks/",
-        label: "Tasks",
-        icon: SquareCheckBig,
-        match: (p) => p.startsWith("/admin/tasks/"),
-      },
-      {
-        href: "/admin/calendar/",
-        label: "Calendar",
-        icon: CalendarDays,
-        match: (p) => p.startsWith("/admin/calendar/"),
-      },
-      {
-        href: "/admin/focus/",
-        label: "Focus",
-        icon: Timer,
-        match: (p) => p.startsWith("/admin/focus/"),
-      },
-      {
-        href: "/admin/habits/",
-        label: "Habits",
-        icon: Flame,
-        match: (p) => p.startsWith("/admin/habits/"),
-      },
-      {
-        href: "/admin/review/",
-        label: "Weekly review",
-        icon: CalendarCheck,
-        match: (p) => p.startsWith("/admin/review/"),
       },
     ],
   },
@@ -514,10 +526,14 @@ function CommandPalette({
     projects: ListRow[];
   } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [captureCtx, setCaptureCtx] = useState<CaptureContext | null>(null);
+  const saveCapture = useSaveCapture();
+  const { toast } = useToast();
 
   // Mounted fresh each time it opens, so query and selection start empty.
   useEffect(() => {
     inputRef.current?.focus();
+    loadCaptureContext().then(setCaptureCtx, () => setCaptureCtx(null));
     Promise.all([listItems("post"), listItems("project")]).then(
       ([posts, projects]) => setContent({ posts, projects }),
       () => setContent({ posts: [], projects: [] }),
@@ -616,12 +632,26 @@ function CommandPalette({
       },
     ];
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return words.length
-      ? list.filter((c) =>
-          words.every((w) => `${c.label} ${c.group}`.toLowerCase().includes(w)),
-        )
-      : list.filter((c) => c.group !== "Posts" && c.group !== "Work");
-  }, [content, query, go, onClose, router]);
+    if (!words.length) return list.filter((c) => c.group !== "Posts" && c.group !== "Work");
+    const found = list.filter((c) =>
+      words.every((w) => `${c.label} ${c.group}`.toLowerCase().includes(w)),
+    );
+    // Whatever you typed can also be captured: first when nothing matches, else last.
+    const draft = captureCtx ? parseCapture(query, new Date(), captureCtx)[0] : undefined;
+    if (!draft) return found;
+    const d = describeDraft(draft, isoDay(new Date()));
+    const capture: Command = {
+      id: "capture",
+      group: "Capture",
+      label: `${d.kind}: ${d.detail}`,
+      icon: Sparkles,
+      run: () => {
+        onClose();
+        saveCapture(draft).catch((e) => toast({ tone: "bad", title: "Couldn’t save that", body: explainOsError(e).message }));
+      },
+    };
+    return found.length ? [...found, capture] : [capture];
+  }, [content, query, go, onClose, router, captureCtx, saveCapture, toast]);
 
   if (!open) return null;
   let lastGroup = "";

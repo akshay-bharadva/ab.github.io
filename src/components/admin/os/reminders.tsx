@@ -16,7 +16,7 @@ const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 /** Where tapping a notification goes. */
 const PAGES = [
-  { url: "/admin/", label: "Overview" },
+  { url: "/admin/", label: "Today" },
   { url: "/admin/tasks/", label: "Tasks" },
   { url: "/admin/calendar/", label: "Calendar" },
   { url: "/admin/focus/", label: "Focus" },
