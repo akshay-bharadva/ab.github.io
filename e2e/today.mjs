@@ -202,4 +202,34 @@ export async function todaySuite(ctx) {
   ctx.check("wrap: tomorrow's first thing becomes a task for tomorrow", firstThing?.due_on === tomorrowIso && firstThing?.priority === 2, JSON.stringify(firstThing));
   ctx.check("wrap: …and the card goes away", !(await b.eval(`!!document.querySelector('[data-testid=wrap-day]')`)));
   await b.eval(`localStorage.removeItem('ritual-times'); localStorage.removeItem('ritual-done')`);
+
+  // ── This week's focus: set on Today, ticked on Today, carried in the weekly review ──
+  const mondayOf = (d) => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };
+  const thisMonday = mondayOf(new Date());
+  const nextMonday = iso(new Date(new Date(`${thisMonday}T12:00`).getTime() + 7 * 86_400_000));
+  const goalNote = async (monday) => (await rows(`notes?select=id,body_md,tags,folder`)).find((n) => (n.tags ?? []).includes(`week-${monday}`));
+  await open();
+  await b.waitFor(`!!document.querySelector('[data-testid=week-focus]')`, 10000).catch(() => false);
+  ctx.check("goals: Today nudges you to set this week's focus", await b.eval(`document.querySelector('[data-testid=week-focus]').innerText.includes('No goals set for this week')`));
+  await clickText("[data-testid=week-focus] button", "Pick three things that would make it a good week");
+  await b.waitFor(`!!document.querySelector('[data-testid=goal-editor]')`, 3000);
+  await setInput('[aria-label="Goal 1"]', "Finish the Cisco module");
+  await setInput('[aria-label="Goal 2"]', "Gym three times");
+  await clickText("[data-testid=week-focus] button", "Save goals");
+  await sleep(700);
+  const focusNote = await goalNote(thisMonday);
+  ctx.check("goals: saved as a checklist note in Reviews", focusNote?.folder === "Reviews" && focusNote?.body_md === "- [ ] Finish the Cisco module\n- [ ] Gym three times", JSON.stringify(focusNote));
+  await b.eval(`document.querySelector('[data-testid=week-focus] [data-goal="Gym three times"] input').click()`);
+  await sleep(700);
+  ctx.check("goals: ticking a goal on Today saves it", (await goalNote(thisMonday))?.body_md.includes("- [x] Gym three times"));
+
+  await b.goto(`${ctx.base}/admin/review/`, 300);
+  await b.waitFor(`!!document.querySelector('[data-testid=review-week-focus]')`, 15000).catch(() => false);
+  const rf = await b.eval(`document.querySelector('[data-testid=review-week-focus]')?.innerText ?? ''`);
+  ctx.check("review: shows this week's focus and how it went", rf.includes("Finish the Cisco module") && rf.includes("1 of 2 done"), rf.slice(0, 300));
+  ctx.check("review: next week starts with what's still open", (await b.eval(`document.querySelector('[data-testid=review-week-focus] [aria-label="Goal 1"]')?.value`)) === "Finish the Cisco module");
+  await setInput('[data-testid=review-week-focus] [aria-label="Goal 2"]', "Write one lab write-up");
+  await clickText("[data-testid=review-week-focus] button", "Save goals");
+  await sleep(700);
+  ctx.check("review: next week's focus is saved for next week", (await goalNote(nextMonday))?.body_md === "- [ ] Finish the Cisco module\n- [ ] Write one lab write-up", JSON.stringify(await goalNote(nextMonday)));
 }

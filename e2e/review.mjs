@@ -49,8 +49,9 @@ export async function reviewSuite(ctx) {
   await b.waitFor(`document.querySelector('[aria-label=Reflection]')?.innerText.includes('Saved in Notes')`);
   await open();
   ctx.check("review: the reflection is kept", (await b.eval(`document.querySelector('#review-body').value`)).includes("Weekly review e2e works."));
-  const notes = await api(`notes?folder=eq.Reviews&select=title,body_md`);
-  ctx.check("…as a note in the Reviews folder", notes.length === 1 && notes[0].title.startsWith("Week of"), JSON.stringify(notes).slice(0, 160));
+  // The Reviews folder also keeps each week's focus goals; the reflection is the "Week of" note.
+  const notes = (await api(`notes?folder=eq.Reviews&select=title,body_md`)).filter((n) => n.title.startsWith("Week of"));
+  ctx.check("…as a note in the Reviews folder", notes.length === 1 && notes[0].body_md.includes("Weekly review e2e works."), JSON.stringify(notes).slice(0, 160));
 
   // Last week is its own review.
   const label = await b.eval(`document.querySelector('[data-testid=week-label]').textContent`);

@@ -11,6 +11,7 @@ import { Badge, Button, buttonClass, Card, cx, EmptyState, Notice, Skeleton, Sta
 import { CAPTURED, CaptureBox } from "./os/capture";
 import { DailyHome } from "./os/daily";
 import { DayRitual } from "./os/rituals";
+import { WeekFocus } from "./os/week-goals";
 import { TodayPanel } from "./os/today";
 import { EnrollTotp, GateNotice, SignOutButton } from "./screens";
 import { useToast } from "./toast";
@@ -267,6 +268,7 @@ export function TodayScreen() {
       <CaptureBox />
       <DayRitual />
       <TodayPanel version={version} />
+      <WeekFocus version={version} />
       <DailyHome version={version} />
 
       <Link

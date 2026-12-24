@@ -46,6 +46,7 @@ import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
 import { COLOR_CLASS, OsProblem } from "./shared";
+import { ReviewFocus } from "./week-goals";
 
 // History needed to review recent weeks; older weeks show what's still within it.
 const HISTORY_DAYS = 120;
@@ -161,7 +162,10 @@ export function ReviewScreen() {
           learning: reviews && sessions ? { reviews, sessions } : undefined,
           library,
           mind: checkins ? { checkins, good, worries } : undefined,
-          self: identities && values && identities.length > 0 ? { identities, values } : undefined,
+          self:
+            identities && values && identities.length > 0
+              ? { identities, values }
+              : undefined,
         });
         setNotes(n ?? []);
       },
@@ -226,7 +230,10 @@ export function ReviewScreen() {
       </header>
       <OsProblem error={error} />
       {week && prev && (
-        <p data-testid="week-sentence" className="a-fade mb-4 rounded-xl border border-a-line border-l-[3px] border-l-a-accent bg-a-panel px-4 py-3 text-[15px] leading-relaxed font-medium shadow-a">
+        <p
+          data-testid="week-sentence"
+          className="a-fade mb-4 rounded-xl border border-a-line border-l-[3px] border-l-a-accent bg-a-panel px-4 py-3 text-[15px] leading-relaxed font-medium shadow-a"
+        >
           {weekSentence(week, prev, thisWeek)}
         </p>
       )}
@@ -348,57 +355,112 @@ export function ReviewScreen() {
                 )}
               </Card>
             )}
-            {week.mind && (week.mind.checkins > 0 || week.mind.good > 0 || week.mind.wins.length > 0) && (
-              <Card icon={HeartPulse} title="Mind" href="/admin/mind/" testid="review-mind">
-                {week.mind.average !== null ? (
-                  <Big note={`average of ${week.mind.checkins} check-in${week.mind.checkins === 1 ? "" : "s"}`}>{MOODS[Math.round(week.mind.average) - 1].label}</Big>
-                ) : (
-                  <p className="text-[13px] text-a-muted">No check-ins this week.</p>
-                )}
-                <ul className="mt-1.5 space-y-0.5 text-[12.5px] text-a-muted">
-                  {week.mind.feelings.length > 0 && <li>Often felt: {week.mind.feelings.join(", ")}</li>}
-                  {week.mind.good > 0 && <li>{week.mind.good} good thing{week.mind.good === 1 ? "" : "s"} noticed</li>}
-                  {week.mind.lettingGo > 0 && <li>{week.mind.lettingGo} worr{week.mind.lettingGo === 1 ? "y" : "ies"} let go</li>}
-                  {week.mind.wins.map((w) => (
-                    <li key={w.id} className="text-a-text">
-                      <span className="text-a-ok">Win</span> {w.text}
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            )}
+            {week.mind &&
+              (week.mind.checkins > 0 ||
+                week.mind.good > 0 ||
+                week.mind.wins.length > 0) && (
+                <Card
+                  icon={HeartPulse}
+                  title="Mind"
+                  href="/admin/mind/"
+                  testid="review-mind"
+                >
+                  {week.mind.average !== null ? (
+                    <Big
+                      note={`average of ${week.mind.checkins} check-in${week.mind.checkins === 1 ? "" : "s"}`}
+                    >
+                      {MOODS[Math.round(week.mind.average) - 1].label}
+                    </Big>
+                  ) : (
+                    <p className="text-[13px] text-a-muted">
+                      No check-ins this week.
+                    </p>
+                  )}
+                  <ul className="mt-1.5 space-y-0.5 text-[12.5px] text-a-muted">
+                    {week.mind.feelings.length > 0 && (
+                      <li>Often felt: {week.mind.feelings.join(", ")}</li>
+                    )}
+                    {week.mind.good > 0 && (
+                      <li>
+                        {week.mind.good} good thing
+                        {week.mind.good === 1 ? "" : "s"} noticed
+                      </li>
+                    )}
+                    {week.mind.lettingGo > 0 && (
+                      <li>
+                        {week.mind.lettingGo} worr
+                        {week.mind.lettingGo === 1 ? "y" : "ies"} let go
+                      </li>
+                    )}
+                    {week.mind.wins.map((w) => (
+                      <li key={w.id} className="text-a-text">
+                        <span className="text-a-ok">Win</span> {w.text}
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
             {week.identities && week.identities.length > 0 && (
-              <Card icon={Compass} title="Who you want to be" href="/admin/mind/values/" testid="review-identities">
+              <Card
+                icon={Compass}
+                title="Who you want to be"
+                href="/admin/mind/values/"
+                testid="review-identities"
+              >
                 <ul className="space-y-1 text-[13px]">
                   {week.identities.map(({ identity, habit }) => (
                     <li key={identity.id}>
                       I’m someone who {identity.statement}
                       {habit && (
-                        <span className={cx("ml-1.5 text-[12px] tabular-nums", habit.goal > 0 && habit.done >= habit.goal ? "text-a-ok" : "text-a-muted")}>
+                        <span
+                          className={cx(
+                            "ml-1.5 text-[12px] tabular-nums",
+                            habit.goal > 0 && habit.done >= habit.goal
+                              ? "text-a-ok"
+                              : "text-a-muted",
+                          )}
+                        >
                           {habit.name} {habit.done}/{habit.goal}
                         </span>
                       )}
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1.5 text-[11.5px] text-a-faint">Did this week look like the person you want to be? A line in the reflection is enough.</p>
+                <p className="mt-1.5 text-[11.5px] text-a-faint">
+                  Did this week look like the person you want to be? A line in
+                  the reflection is enough.
+                </p>
               </Card>
             )}
           </div>
 
           {notes !== undefined && (
-            <Reflection
-              key={monday}
-              monday={monday}
-              notes={notes}
-              onSaved={(n) =>
-                setNotes((xs) => [
-                  n,
-                  ...(xs ?? []).filter((x) => x.id !== n.id),
-                ])
-              }
-              onError={setError}
-            />
+            <div className="space-y-4 xl:sticky xl:top-16">
+              <ReviewFocus
+                key={`focus-${monday}`}
+                monday={monday}
+                notes={notes}
+                onSaved={(n) =>
+                  setNotes((xs) => [
+                    n,
+                    ...(xs ?? []).filter((x) => x.id !== n.id),
+                  ])
+                }
+                onError={setError}
+              />
+              <Reflection
+                key={monday}
+                monday={monday}
+                notes={notes}
+                onSaved={(n) =>
+                  setNotes((xs) => [
+                    n,
+                    ...(xs ?? []).filter((x) => x.id !== n.id),
+                  ])
+                }
+                onError={setError}
+              />
+            </div>
           )}
         </div>
       )}
@@ -625,7 +687,7 @@ function Reflection({
   return (
     <section
       aria-label="Reflection"
-      className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a xl:sticky xl:top-16"
+      className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a"
     >
       <h2 className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-a-muted">
         <NotebookPen className="size-3.5" aria-hidden /> Reflection
