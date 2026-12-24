@@ -232,4 +232,20 @@ export async function todaySuite(ctx) {
   await clickText("[data-testid=review-week-focus] button", "Save goals");
   await sleep(700);
   ctx.check("review: next week's focus is saved for next week", (await goalNote(nextMonday))?.body_md === "- [ ] Finish the Cisco module\n- [ ] Write one lab write-up", JSON.stringify(await goalNote(nextMonday)));
+
+  // ── Your year: a square a day, by mood or by how much got done ──
+  await b.eval(`localStorage.removeItem('year-mode')`);
+  await open();
+  await b.waitFor(`!!document.querySelector('[data-testid=year] [data-day]')`, 15000).catch(() => false);
+  const squares = await b.eval(`document.querySelectorAll('[data-testid=year] [data-day]').length`);
+  const year = Number(today.slice(0, 4));
+  const daysInYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365;
+  ctx.check("year: one square for every day of the year", squares === daysInYear, String(squares));
+  ctx.check("year: starts on mood, with how many days have a check-in", /days with a check-in/.test(await b.eval(`document.querySelector('[data-testid=year-summary]').textContent`)));
+  await b.eval(`[...document.querySelectorAll('[data-testid=year] [role=radio]')].find(x => x.textContent === 'Done').click()`);
+  await sleep(150);
+  const doneToday = await b.eval(`Number(document.querySelector('[data-testid=year] [data-day=${q(today)}]').dataset.value)`);
+  ctx.check("year: Done counts what got done today", doneToday >= 3, String(doneToday));
+  ctx.check("year: the view is remembered", (await b.eval(`localStorage.getItem('year-mode')`)) === "done");
+  await b.eval(`localStorage.removeItem('year-mode')`);
 }

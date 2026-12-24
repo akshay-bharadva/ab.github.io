@@ -12,6 +12,7 @@ import { CAPTURED, CaptureBox } from "./os/capture";
 import { DailyHome } from "./os/daily";
 import { DayRitual } from "./os/rituals";
 import { WeekFocus } from "./os/week-goals";
+import { YearCard } from "./os/year";
 import { TodayPanel } from "./os/today";
 import { EnrollTotp, GateNotice, SignOutButton } from "./screens";
 import { useToast } from "./toast";
@@ -270,6 +271,7 @@ export function TodayScreen() {
       <TodayPanel version={version} />
       <WeekFocus version={version} />
       <DailyHome version={version} />
+      <YearCard version={version} />
 
       <Link
         href="/admin/site/"

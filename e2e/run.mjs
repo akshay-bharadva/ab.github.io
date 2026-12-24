@@ -175,6 +175,12 @@ try {
         await b.waitFor(`!!document.querySelector('main h1, main textarea') && !document.querySelector('.animate-pulse')`, 8000).catch(() => {});
         await new Promise((r) => setTimeout(r, 400));
         await b.screenshot(path.join(shots, `${name}-${mode}.png`));
+        // Today's lower cards (week goals, the year) sit below the fold.
+        if (name === "overview") {
+          await b.eval(`document.querySelector('[data-testid=year]')?.scrollIntoView({ block: 'end' })`);
+          await new Promise((r) => setTimeout(r, 200));
+          await b.screenshot(path.join(shots, `overview-lower-${mode}.png`));
+        }
       }
     }
     // The same screens on an iPad (portrait, touch), to check layout and touch sizing.
