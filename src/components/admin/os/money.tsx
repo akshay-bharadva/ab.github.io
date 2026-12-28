@@ -25,7 +25,7 @@ import {
 } from "@/lib/os/money";
 import type { Recurring } from "@/lib/os/money-plan";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, Select, Skeleton } from "../admin-ui";
+import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, SectionHead, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -301,12 +301,16 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
           </>
         )}
       <section aria-label="Accounts" className="min-w-0 xl:col-span-12">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="a-h2">Accounts</h2>
-          <Button variant="secondary" size="sm" icon={<Plus className="size-3.5" />} onClick={() => setAdding((a) => !a)}>
-            Add account
-          </Button>
-        </div>
+        <SectionHead
+          className="mb-3"
+          action={
+            <Button variant="secondary" size="sm" icon={<Plus className="size-3.5" />} onClick={() => setAdding((a) => !a)}>
+              Add account
+            </Button>
+          }
+        >
+          Accounts
+        </SectionHead>
         {adding && (
           <div className="mb-3 a-card p-4 shadow-a">
             <AccountForm

@@ -65,6 +65,8 @@ export function CalendarScreen() {
   useEffect(() => {
     if (screen !== "ready") return;
     Promise.all([listAll("calendars"), listRows("events"), listRows("event_exceptions"), listAll("tasks")]).then(([c, e, x, t]) => {
+      // Seven columns don't fit a phone: open on the agenda there.
+      if (window.matchMedia("(max-width: 639px)").matches) setView((v) => (v === "week" ? "agenda" : v));
       setCalendars(c.sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at)));
       setEvents(e);
       setSkips(x);
@@ -136,7 +138,7 @@ export function CalendarScreen() {
 
   return (
     <Shell title="Calendar" crumbs={[{ label: "Plan" }]} wide>
-      <div className={cx("grid items-start gap-5", selection ? "xl:grid-cols-[200px_minmax(0,1fr)_380px]" : "lg:grid-cols-[200px_minmax(0,1fr)]")}>
+      <div className={cx("grid grid-cols-[minmax(0,1fr)] items-start gap-5", selection ? "xl:grid-cols-[200px_minmax(0,1fr)_380px]" : "lg:grid-cols-[200px_minmax(0,1fr)]")}>
         <CalendarSidebar
           calendars={calendars}
           showTasks={showTasks}
@@ -292,7 +294,7 @@ function CalendarSidebar({
   const nextColor = COLORS[((calendars?.length ?? 0) * 3 + 6) % COLORS.length] as Color;
 
   return (
-    <aside aria-label="Calendars" className="space-y-4 text-[13px]">
+    <aside aria-label="Calendars" className="order-last space-y-4 text-[13px] lg:order-none">
       <div>
         <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-wide text-a-faint uppercase">Calendars</p>
         {!calendars ? (

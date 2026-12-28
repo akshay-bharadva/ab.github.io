@@ -264,7 +264,8 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
 }
 
 // One grid for the header and every row, so the seven days line up as columns.
-const ROW = "grid min-w-[620px] grid-cols-[104px_minmax(0,1fr)_repeat(7,40px)_84px] items-center gap-x-1 px-4";
+// The name gets room first: on a phone, today's button and the name show, and the week scrolls in.
+const ROW = "grid min-w-[700px] grid-cols-[104px_minmax(190px,1fr)_repeat(7,40px)_84px] items-center gap-x-1 px-4";
 
 /** The days across the top of the habit list, today marked. */
 function WeekHeader({ today }: { today: string }) {

@@ -290,7 +290,7 @@ export function TasksScreen() {
 
   return (
     <Shell title="Tasks" crumbs={[{ label: "Plan" }]} wide>
-      <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         {/* Views and projects */}
         <nav aria-label="Task views" className="lg:sticky lg:top-16">
           <ul className="flex gap-1 overflow-x-auto pb-1 lg:block lg:space-y-px lg:overflow-visible">
@@ -341,7 +341,7 @@ export function TasksScreen() {
 
         <div className={cx("grid min-w-0 items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
           <div className="min-w-0">
-            <header className="mb-3 flex items-baseline justify-between gap-3">
+            <header className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               {where.kind === "project" && projectRow ? (
                 <ProjectHeader
                   key={projectRow.id}
