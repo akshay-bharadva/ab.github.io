@@ -170,7 +170,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={cx("h-8 rounded-full border px-3 text-[12.5px] pointer-coarse:h-10", on ? "border-a-accent bg-a-accent-soft text-a-accent" : "border-a-line text-a-muted hover:bg-a-hover")}
+      className={cx("h-8 rounded-full border px-3 text-[12.5px] pointer-coarse:h-10", on ? "border-a-text bg-a-text text-a-bg" : "border-a-line text-a-muted hover:bg-a-hover")}
     >
       {children}
     </button>

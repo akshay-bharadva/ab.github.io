@@ -134,7 +134,7 @@ export function NotesScreen() {
                     aria-current={n.id === openId ? "true" : undefined}
                     data-note={n.title}
                     onClick={() => setOpenId(n.id)}
-                    className="block w-full px-3 py-2.5 text-left hover:bg-a-hover aria-[current=true]:bg-a-accent-soft"
+                    className="block w-full px-3 py-2.5 text-left hover:bg-a-hover aria-[current=true]:bg-a-sunken"
                   >
                     <span className="flex items-center gap-1.5 text-[13px] font-medium">
                       {n.pinned && <Pin className="size-3 shrink-0 text-a-faint" aria-label="Pinned" />}

@@ -53,7 +53,7 @@ function Boundaries() {
   return (
     <div className="space-y-4">
       <OsProblem error={error ?? logError} />
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className={cx("grid items-start gap-4", sorted.length > 0 && "lg:grid-cols-[minmax(0,1fr)_380px]")}>
         <div className="min-w-0 space-y-4">
           <Card title="Your boundaries" description="Keep the words short and kind. You don’t owe a long explanation.">
             {sorted.length === 0 && <p className="mb-3 text-[13px] text-a-muted">None yet. Write your own, or start from one below.</p>}
@@ -311,7 +311,7 @@ function LogMoment({ boundaries, people, today, onLogged, onError }: { boundarie
         <Textarea aria-label="What happened" rows={2} maxLength={2000} placeholder="What happened" value={what} onChange={(e) => setWhat(e.target.value)} />
         <div role="group" aria-label="What I did" className="flex flex-wrap gap-1.5">
           {RESPONSES.map((r) => (
-            <button key={r} type="button" aria-pressed={response === r} onClick={() => setResponse(r)} className={cx("h-8 rounded-full border px-3 text-[12.5px] pointer-coarse:h-10", response === r ? "border-a-accent bg-a-accent-soft text-a-accent" : "border-a-line hover:bg-a-hover")}>
+            <button key={r} type="button" aria-pressed={response === r} onClick={() => setResponse(r)} className={cx("h-8 rounded-full border px-3 text-[12.5px] pointer-coarse:h-10", response === r ? "border-a-text bg-a-text text-a-bg" : "border-a-line hover:bg-a-hover")}>
               {RESPONSE_LABEL[r]}
             </button>
           ))}
@@ -322,7 +322,7 @@ function LogMoment({ boundaries, people, today, onLogged, onError }: { boundarie
           <div role="group" aria-label="How do you feel about it now?" className="flex items-center gap-1.5 text-[11.5px] text-a-faint">
             <span>Awful</span>
             {[1, 2, 3, 4, 5].map((n) => (
-              <button key={n} type="button" aria-label={String(n)} aria-pressed={feeling === n} onClick={() => setFeeling(feeling === n ? null : n)} className={cx("grid size-8 place-items-center rounded-full border text-[12.5px] pointer-coarse:size-10", feeling === n ? "border-a-accent bg-a-accent-soft text-a-accent" : "border-a-line text-a-text hover:bg-a-hover")}>
+              <button key={n} type="button" aria-label={String(n)} aria-pressed={feeling === n} onClick={() => setFeeling(feeling === n ? null : n)} className={cx("grid size-8 place-items-center rounded-full border text-[12.5px] pointer-coarse:size-10", feeling === n ? "border-a-text bg-a-text text-a-bg" : "border-a-line text-a-text hover:bg-a-hover")}>
                 {n}
               </button>
             ))}

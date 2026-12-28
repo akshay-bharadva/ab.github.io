@@ -126,7 +126,7 @@ export function MessagesScreen() {
                   data-message={m.id}
                   aria-current={m.id === openId ? "true" : undefined}
                   onClick={() => select(m)}
-                  className="block w-full px-4 py-3 text-left transition-colors hover:bg-a-hover aria-[current=true]:bg-a-accent-soft"
+                  className="block w-full px-4 py-3 text-left transition-colors hover:bg-a-hover aria-[current=true]:bg-a-sunken"
                 >
                   <span className="flex items-center gap-2">
                     {m.status === "new" && <span className="size-2 shrink-0 rounded-full bg-a-accent" aria-label="Unread" />}

@@ -87,7 +87,7 @@ function Urges() {
                 setSurfing(false);
                 setCard(false);
               }}
-              className={cx("h-8 rounded-full border px-3 text-[13px] pointer-coarse:h-10", u.id === urge.id ? "border-a-accent bg-a-accent-soft font-medium text-a-accent" : "border-a-line hover:bg-a-hover")}
+              className={cx("h-8 rounded-full border px-3 text-[13px] pointer-coarse:h-10", u.id === urge.id ? "border-a-text bg-a-text font-medium text-a-bg" : "border-a-line hover:bg-a-hover")}
             >
               {u.name}
             </button>
@@ -242,7 +242,7 @@ function NewUrge({ today, onAdd, onCancel }: { today: string; onAdd: (row: Pick<
       >
         <div className="flex flex-wrap gap-1.5">
           {SUGGESTED.map((s) => (
-            <button key={s} type="button" aria-pressed={name === s} onClick={() => setName(s)} className={cx("h-8 rounded-full border px-3 text-[12.5px] pointer-coarse:h-10", name === s ? "border-a-accent bg-a-accent-soft text-a-accent" : "border-a-line hover:bg-a-hover")}>
+            <button key={s} type="button" aria-pressed={name === s} onClick={() => setName(s)} className={cx("h-8 rounded-full border px-3 text-[12.5px] pointer-coarse:h-10", name === s ? "border-a-text bg-a-text text-a-bg" : "border-a-line hover:bg-a-hover")}>
               {s}
             </button>
           ))}
@@ -395,7 +395,7 @@ function Surf({ urge, plans, pastTriggers, pastHelps, thisYear, onCancel, onSave
                   { v: false, label: "No" },
                   { v: true, label: "Yes, I slipped" },
                 ].map((o) => (
-                  <button key={o.label} type="button" aria-pressed={acted === o.v} onClick={() => setActed(o.v)} className={cx("h-8 rounded-full border px-3 text-[12.5px] pointer-coarse:h-10", acted === o.v ? "border-a-accent bg-a-accent-soft text-a-accent" : "border-a-line hover:bg-a-hover")}>
+                  <button key={o.label} type="button" aria-pressed={acted === o.v} onClick={() => setActed(o.v)} className={cx("h-8 rounded-full border px-3 text-[12.5px] pointer-coarse:h-10", acted === o.v ? "border-a-text bg-a-text text-a-bg" : "border-a-line hover:bg-a-hover")}>
                     {o.label}
                   </button>
                 ))}

@@ -293,7 +293,7 @@ export function ListLayout(p: LayoutProps) {
                       d.dragId && d.manual && d.target?.group === g.key && d.target.index === i + 1 && i === g.tasks.length - 1 && "after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded after:bg-a-accent",
                     )}
                   >
-                    <div className={cx("group flex items-start gap-2 rounded-md px-2 py-2 hover:bg-a-hover", t.id === openId && "bg-a-accent-soft hover:bg-a-accent-soft")}>
+                    <div className={cx("group flex items-start gap-2 rounded-md px-2 py-2 hover:bg-a-hover", t.id === openId && "bg-a-sunken hover:bg-a-sunken")}>
                       {d.manual && <GripVertical className="mt-0.5 -ml-1 size-4 shrink-0 cursor-grab text-a-faint opacity-0 group-hover:opacity-100 pointer-coarse:hidden" aria-hidden />}
                       <Tick task={t} onToggle={() => act.toggle(t)} />
                       <button
@@ -399,7 +399,7 @@ export function TableLayout(p: LayoutProps) {
               const waiting = blockers(t.id, deps, all).length > 0;
               const projSections = sections.filter((s) => s.project_id === t.project_id);
               return (
-                <tr key={t.id} data-task={t.title} className={cx("border-b border-a-line last:border-b-0 hover:bg-a-hover/50", t.id === openId && "bg-a-accent-soft")}>
+                <tr key={t.id} data-task={t.title} className={cx("border-b border-a-line last:border-b-0 hover:bg-a-hover/50", t.id === openId && "bg-a-sunken")}>
                   <td className="py-1.5 pl-3">
                     <Tick task={t} small onToggle={() => act.toggle(t)} />
                   </td>
@@ -667,7 +667,7 @@ export function TimelineLayout(p: LayoutProps) {
                   </div>
                 )}
                 {rows.map((t) => (
-                  <div key={t.id} className={cx("flex border-b border-a-line last:border-b-0", t.id === openId && "bg-a-accent-soft")} data-task={t.title}>
+                  <div key={t.id} className={cx("flex border-b border-a-line last:border-b-0", t.id === openId && "bg-a-sunken")} data-task={t.title}>
                     <button type="button" onClick={() => act.open(t.id)} aria-expanded={t.id === openId} className={cx("sticky left-0 z-[1] w-56 shrink-0 truncate border-r border-a-line bg-a-panel px-3 py-2 text-left text-[13px] hover:bg-a-hover", !isOpen(t) && "text-a-faint line-through")}>
                       {t.title}
                     </button>

@@ -301,7 +301,7 @@ export function LearningScreen() {
                           aria-expanded={t.id === openId}
                           className={cx(
                             "flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-a-hover",
-                            t.id === openId && "bg-a-accent-soft",
+                            t.id === openId && "bg-a-sunken",
                           )}
                         >
                           {!subjectId && subject && (

@@ -186,7 +186,7 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
   };
 
   return (
-    <li data-habit={habit.name} className={cx(ROW, "py-3", selected && "bg-a-accent-soft/50")}>
+    <li data-habit={habit.name} className={cx(ROW, "py-3", selected && "bg-a-sunken")}>
       <div className="flex items-center justify-center">
       {habit.target === 1 ? (
         <button

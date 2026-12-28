@@ -203,7 +203,7 @@ export function LibraryScreen() {
                     const Icon = KIND_ICON[s.kind];
                     const count = highlights.filter((h) => h.source_id === s.id).length;
                     return (
-                      <li key={s.id} className={cx("flex items-center gap-3 px-4 py-3", s.id === openId && "bg-a-accent-soft")} data-source={s.title}>
+                      <li key={s.id} className={cx("flex items-center gap-3 px-4 py-3", s.id === openId && "bg-a-sunken")} data-source={s.title}>
                         <Icon className="size-4 shrink-0 text-a-faint" aria-label={KINDS.find((k) => k.value === s.kind)!.label} />
                         <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpenId(s.id === openId ? null : s.id)} aria-expanded={s.id === openId}>
                           <span className="block truncate text-[14px] font-medium">{s.title}</span>

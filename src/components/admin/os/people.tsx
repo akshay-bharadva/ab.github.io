@@ -416,7 +416,7 @@ function Choice<T extends string | number>({ label, options, value, onChange }: 
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(value === o.value ? null : o.value)}
-          className={cx("h-7 rounded-full border px-2.5 text-[12px] pointer-coarse:h-9", value === o.value ? "border-a-accent bg-a-accent-soft text-a-accent" : "border-a-line hover:bg-a-hover")}
+          className={cx("h-7 rounded-full border px-2.5 text-[12px] pointer-coarse:h-9", value === o.value ? "border-a-text bg-a-text text-a-bg" : "border-a-line hover:bg-a-hover")}
         >
           {o.label}
         </button>

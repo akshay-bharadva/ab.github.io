@@ -193,7 +193,7 @@ function Write({ today, onSealed, onError }: { today: string; onSealed: (l: Futu
                 type="button"
                 aria-pressed={openOn === o.day}
                 onClick={() => setOpenOn(o.day)}
-                className={cx("h-8 rounded-full border px-3 text-[12.5px] pointer-coarse:h-10", openOn === o.day ? "border-a-accent bg-a-accent-soft text-a-accent" : "border-a-line hover:bg-a-hover")}
+                className={cx("h-8 rounded-full border px-3 text-[12.5px] pointer-coarse:h-10", openOn === o.day ? "border-a-text bg-a-text text-a-bg" : "border-a-line hover:bg-a-hover")}
               >
                 {o.label}
               </button>
