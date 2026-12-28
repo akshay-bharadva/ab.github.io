@@ -90,7 +90,7 @@ export function PageEditor({
       {held && view === "markdown" && (
         <div className="mb-3">
           <Notice
-            tone="accent"
+            tone="note"
             title="This page opens as Markdown"
             action={
               <Button

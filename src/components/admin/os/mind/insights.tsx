@@ -83,7 +83,7 @@ function Insights() {
         </p>
       </div>
 
-      <Notice tone="accent" title="A pattern, not proof">
+      <Notice tone="note" title="A pattern, not proof">
         Two things showing up together doesn’t mean one causes the other: a good day might make a walk easier, rather than the other way round. Use these as gentle hints to try things, not as rules.
       </Notice>
 

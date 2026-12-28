@@ -66,7 +66,7 @@ export function ExportScreen() {
       <PageTitle description="Download everything you’ve written and recorded, to keep or to take elsewhere.">Export data</PageTitle>
 
       <div className="mb-4">
-        <Notice tone="accent" title="Made in your browser">
+        <Notice tone="note" title="Made in your browser">
           The files are built on this device from what the database sends you, and are never uploaded anywhere. They aren’t encrypted, so keep them somewhere private. For disaster recovery, rely on the encrypted weekly backups (see{" "}
           <Link href="/admin/security/" className="underline underline-offset-2">
             Security

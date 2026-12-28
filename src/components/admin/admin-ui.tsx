@@ -269,13 +269,15 @@ export function Tabs<T extends string>({ label, items, value, onChange, classNam
   );
 }
 
-export function Notice({ tone = "bad", title, children, action }: { tone?: "bad" | "warn" | "ok" | "accent"; title?: string; children?: React.ReactNode; action?: React.ReactNode }) {
+/** A notice. "note" is a side remark: a quiet grey box, ink title, muted text; colour is kept for good, warning and bad. */
+export function Notice({ tone = "bad", title, children, action }: { tone?: "bad" | "warn" | "ok" | "accent" | "note"; title?: string; children?: React.ReactNode; action?: React.ReactNode }) {
   if (!title && !children) return null;
+  const note = tone === "note";
   return (
-    <div role={tone === "bad" ? "alert" : "status"} className={cx("flex items-start justify-between gap-3 rounded-lg px-3 py-2.5 text-[13px]", toneClass[tone])}>
+    <div role={tone === "bad" ? "alert" : "status"} className={cx("flex items-start justify-between gap-3 rounded-lg px-3 py-2.5 text-[13px]", note ? "border border-a-line bg-a-sunken text-a-text" : toneClass[tone])}>
       <div>
         {title && <p className="font-medium">{title}</p>}
-        {children && <div className={title ? "mt-0.5 opacity-90" : undefined}>{children}</div>}
+        {children && <div className={cx(title && "mt-0.5", note ? "text-a-muted" : title && "opacity-90")}>{children}</div>}
       </div>
       {action}
     </div>

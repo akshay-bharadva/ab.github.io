@@ -244,7 +244,7 @@ export function DocumentEditor({ docKey, fileValue, fileProjects }: { docKey: st
               <Database className="size-3.5" /> From the database · saved {timeAgo(loadedAt)}
             </p>
           ) : (
-            <Notice tone="accent" title={`Showing ${config.file}`}>
+            <Notice tone="note" title={`Showing ${config.file}`}>
               This page isn’t in the database yet, so the site uses the repo file. Saving copies it into the database, and the site uses that from then on.
             </Notice>
           )}

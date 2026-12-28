@@ -264,7 +264,7 @@ function ThisDevice({ devices, onSaved, onError, onTestFromServer }: { devices: 
             Reminders need a one-time setup: a key pair, a small server function and a schedule. See docs/REMINDERS.md, then add NEXT_PUBLIC_VAPID_PUBLIC_KEY to the site’s build settings.
           </Notice>
         ) : support.state === "install-first" ? (
-          <Notice tone="accent" title="Add the admin to your Home Screen first">
+          <Notice tone="note" title="Add the admin to your Home Screen first">
             On iPhone and iPad, notifications only work from the installed app. In Safari, tap Share, then “Add to Home Screen”, open the admin from there, and come back to this page.
           </Notice>
         ) : support.state === "unsupported" ? (
