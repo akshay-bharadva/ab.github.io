@@ -121,7 +121,12 @@ export async function osSuite(ctx) {
   })()`);
   ctx.check("os: dragging a note to Done completes it", Boolean(await waitCol("done")) && (await has("Today’s list is clear")));
   const boardToken = await b.eval(`JSON.parse(sessionStorage.getItem('admin-auth')).access_token`);
-  const savedDone = await (await fetch(`http://localhost:8787/rest/v1/tasks?select=status&title=eq.${encodeURIComponent(P)}`, { headers: { apikey: "x", Authorization: `Bearer ${boardToken}`, "Accept-Profile": "os" } })).json();
+  // The save goes out as the cheer shows; give it a moment to land.
+  let savedDone = [];
+  for (let i = 0; i < 20 && savedDone[0]?.status !== "done"; i++) {
+    if (i) await sleep(200);
+    savedDone = await (await fetch(`http://localhost:8787/rest/v1/tasks?select=status&title=eq.${encodeURIComponent(P)}`, { headers: { apikey: "x", Authorization: `Bearer ${boardToken}`, "Accept-Profile": "os" } })).json();
+  }
   ctx.check("…as done in the database", savedDone[0]?.status === "done", JSON.stringify(savedDone));
   await fill("#task-filter", "no:project");
   ctx.check("os: the board filters by project", Boolean(await b.waitFor(`!document.querySelector('[data-sticky="Call mom"]') && !!document.querySelector('[data-sticky="${P}"]')`, 3000)));

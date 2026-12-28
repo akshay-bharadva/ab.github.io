@@ -3,13 +3,15 @@
 // All open, Board, Done), each project, and your saved views all run a
 // filter, a grouping and a sort through src/lib/os/task-query.ts and show
 // the result as a List, Table, Board of sticky notes, or Timeline.
-import { CalendarDays, CalendarRange, CheckCircle2, Columns3, Filter, Flag, GanttChart, Hash, Inbox, Layers, List, Plus, Save, SquareKanban, Table2, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, CalendarRange, CheckCircle2, Columns3, Filter, Flag, GanttChart, Hash, Inbox, Layers, List, Plus, Save, SlidersHorizontal, SquareKanban, Table2, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dayRun, streakCheer } from "@/lib/os/cheer";
 import { addDaysIso, dueLabel, todayIso } from "@/lib/os/dates";
-import { addTaskDep, COLORS, deleteRow, insertRow, listAll, listRows, listTaskDeps, OsSetupError, removeTaskDep, updateRow, type Color, type Project, type Task, type TaskDep, type TaskGroupBy, type TaskSection, type TaskSortBy, type TaskView } from "@/lib/os/db";
+import { addTaskDep, COLORS, deleteRow, insertRow, listAll, listRows, listTaskDeps, OsSetupError, removeTaskDep, updateRow, type Color, type Project, type Task, type TaskDep, type TaskField, type TaskGroupBy, type TaskRule, type TaskSection, type TaskSortBy, type TaskView } from "@/lib/os/db";
 import { parseQuickAdd } from "@/lib/os/quick-add";
-import { GROUP_LABEL, groupPatch, keyForDrop, PRESETS, PROJECT_SPEC, runView, SORT_LABEL, type Layout, type SortBy, type ViewSpec } from "@/lib/os/task-query";
+import { groupableFields, groupLabel, groupPatch, keyForDrop, mergeFields, PRESETS, PROJECT_SPEC, runView, SORT_LABEL, type Ctx, type Layout, type SortBy, type ViewSpec } from "@/lib/os/task-query";
+import { runRules, type RuleResult } from "@/lib/os/task-rules";
 import { counts, dayTally, doneDays, findProject, isOpen } from "@/lib/os/tasks";
 import { Shell } from "../admin-shell";
 import { Button, cx, EmptyState, IconButton, Input, Kbd, Select, Skeleton } from "../admin-ui";
@@ -49,6 +51,8 @@ export function TasksScreen() {
   const [sections, setSections] = useState<TaskSection[] | null>(null);
   const [deps, setDeps] = useState<TaskDep[] | null>(null);
   const [views, setViews] = useState<TaskView[] | null>(null);
+  const [fields, setFields] = useState<TaskField[] | null>(null);
+  const [rules, setRules] = useState<TaskRule[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   // #board, #upcoming… open that view, so it can be linked to.
   const [where, setWhere] = useState<Where>(() => ({ kind: "preset", id: presetFromHash().id }));
@@ -59,8 +63,10 @@ export function TasksScreen() {
 
   useEffect(() => {
     if (screen !== "ready") return;
-    Promise.all([listAll("tasks"), listAll("projects"), optional(listRows("task_sections")), optional(listTaskDeps()), optional(listRows("task_views"))]).then(([t, p, s, d, v]) => {
+    Promise.all([listAll("tasks"), listAll("projects"), optional(listRows("task_sections")), optional(listTaskDeps()), optional(listRows("task_views")), optional(listRows("task_fields")), optional(listRows("task_rules"))]).then(([t, p, s, d, v, f, r]) => {
       setTasks(t);
+      setFields(f && f.sort((a, b) => a.sort_key - b.sort_key));
+      setRules(r && r.sort((a, b) => a.sort_key - b.sort_key));
       setProjects(p.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)));
       setSections(s);
       setDeps(d);
@@ -105,16 +111,46 @@ export function TasksScreen() {
     }
   };
 
-  const patch = useCallback(async (task: Task, changes: Partial<Task>) => {
-    setTasks((ts) => ts?.map((t) => (t.id === task.id ? { ...t, ...changes } : t)) ?? null);
-    try {
-      const saved = await updateRow("tasks", task.id, changes);
-      setTasks((ts) => ts?.map((t) => (t.id === task.id ? saved : t)) ?? null);
-    } catch (e) {
-      setTasks((ts) => ts?.map((t) => (t.id === task.id ? task : t)) ?? null);
-      setError(e);
-    }
-  }, []);
+  // Rules run right after a change, against the tasks as they are now.
+  const runAuto = useCallback(
+    (before: Task | null, after: Task): RuleResult | null => {
+      if (!rules?.length) return null;
+      const ctx: Ctx = { projects: projects ?? [], deps: deps ?? [], tasks: tasks ?? [], today: todayIso(), fields: fields ?? [] };
+      const r = runRules(rules, { before, after }, ctx);
+      return r.fired.length ? r : null;
+    },
+    [rules, projects, deps, tasks, fields],
+  );
+  // What a rule did beyond the task itself: tasks it added, its run count, a word about it.
+  const afterRules = useCallback(
+    async (r: RuleResult) => {
+      const made = await Promise.all(r.create.map((row) => insertRow("tasks", row)));
+      if (made.length) setTasks((ts) => [...made, ...(ts ?? [])]);
+      const at = new Date().toISOString();
+      const bumped = await Promise.all(r.fired.map((rule) => updateRow("task_rules", rule.id, { runs: rule.runs + 1, last_run_at: at }).catch(() => ({ ...rule, runs: rule.runs + 1, last_run_at: at }))));
+      setRules((rs) => rs?.map((x) => bumped.find((b) => b.id === x.id) ?? x) ?? null);
+      const names = r.fired.map((x) => `“${x.name}”`).join(", ");
+      toast({ tone: "info", title: r.fired.length > 1 ? `Rules ran: ${names}` : `Rule ran: ${names}`, body: made.length ? `Added ${made.map((t) => `“${t.title}”`).join(", ")}.` : undefined });
+    },
+    [toast],
+  );
+
+  const patch = useCallback(
+    async (task: Task, changes: Partial<Task>) => {
+      const ran = runAuto(task, { ...task, ...changes });
+      const all = ran ? { ...changes, ...ran.patch } : changes;
+      setTasks((ts) => ts?.map((t) => (t.id === task.id ? { ...t, ...all } : t)) ?? null);
+      try {
+        const saved = await updateRow("tasks", task.id, all);
+        setTasks((ts) => ts?.map((t) => (t.id === task.id ? saved : t)) ?? null);
+        if (ran) await afterRules(ran);
+      } catch (e) {
+        setTasks((ts) => ts?.map((t) => (t.id === task.id ? task : t)) ?? null);
+        setError(e);
+      }
+    },
+    [runAuto, afterRules],
+  );
 
   const complete = useCallback(
     (task: Task, extra: Partial<Task> = {}) => {
@@ -173,18 +209,22 @@ export function TasksScreen() {
       if (!row.due_on && where.kind === "preset" && where.id === "today") row.due_on = today;
       if (!row.due_on && where.kind === "preset" && where.id === "upcoming") row.due_on = addDaysIso(today, 1);
       row.project_id = p.project ? await ensureProject(p.project) : project0;
-      const created = await insertRow("tasks", row);
+      let created = await insertRow("tasks", row);
+      const ran = runAuto(null, created);
+      if (ran && Object.keys(ran.patch).length) created = await updateRow("tasks", created.id, ran.patch);
       setTasks((ts) => [created, ...(ts ?? [])]);
+      if (ran) await afterRules(ran).catch(setError);
       return created;
     },
-    [where, today, ensureProject, project0],
+    [where, today, ensureProject, project0, runAuto, afterRules],
   );
 
   if (screen !== "ready") return <GateNotice screen={screen} error={gateError} />;
 
   // Grouping by section only means something inside a project.
-  const effective: ViewSpec = spec.group_by === "section" && (!project || !core) ? { ...spec, group_by: "none" } : spec;
-  const ctx = { projects: projects ?? [], deps: deps ?? [], tasks: tasks ?? [], today, sections: sections ?? [], project };
+  const fieldGroup = spec.group_by.startsWith("field:") && !fields?.some((f) => `field:${f.id}` === spec.group_by);
+  const effective: ViewSpec = (spec.group_by === "section" && (!project || !core)) || fieldGroup ? { ...spec, group_by: "none" } : spec;
+  const ctx = { projects: projects ?? [], deps: deps ?? [], tasks: tasks ?? [], today, sections: sections ?? [], project, fields: fields ?? [] };
   const result = tasks && projects ? runView(effective, tasks, ctx) : null;
   const open = tasks?.find((t) => t.id === openId) ?? null;
   const c = tasks && projects ? counts(tasks, projects, today) : null;
@@ -200,8 +240,9 @@ export function TasksScreen() {
       const change = groupPatch(effective.group_by, key);
       if (!change) return;
       const next: Partial<Task> = { ...change };
+      if (change.fields) next.fields = mergeFields(t, change.fields);
       if (effective.sort_by === "manual" && core) next.sort_key = keyForDrop(list, t.id, index);
-      const real = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== t[k as keyof Task])) as Partial<Task>;
+      const real = Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(t[k as keyof Task]))) as Partial<Task>;
       if (!Object.keys(real).length) return;
       if (real.status === "done" && isOpen(t)) complete(t, Object.fromEntries(Object.entries(real).filter(([k]) => k !== "status")));
       else patch(t, real);
@@ -242,10 +283,10 @@ export function TasksScreen() {
       : null;
 
   const layoutProps: LayoutProps | null = result
-    ? { groups: result.groups, spec: effective, all: tasks!, projects: projects!, sections: sections ?? [], deps: deps ?? [], today, openId, project, act, sectionOps: effective.group_by === "section" ? sectionOps : null }
+    ? { groups: result.groups, spec: effective, all: tasks!, projects: projects!, sections: sections ?? [], deps: deps ?? [], today, openId, project, act, sectionOps: effective.group_by === "section" ? sectionOps : null, fields: fields ?? [] }
     : null;
   const shownCount = result?.groups.reduce((n, g) => n + g.tasks.length, 0) ?? 0;
-  const groupChoices: TaskGroupBy[] = ["none", "status", "priority", ...(project ? [] : (["project"] as TaskGroupBy[])), ...(project && core ? (["section"] as TaskGroupBy[]) : []), "due"];
+  const groupChoices: TaskGroupBy[] = ["none", "status", "priority", ...(project ? [] : (["project"] as TaskGroupBy[])), ...(project && core ? (["section"] as TaskGroupBy[]) : []), "due", ...groupableFields(fields ?? []).map((f) => `field:${f.id}` as TaskGroupBy)];
 
   return (
     <Shell title="Tasks" crumbs={[{ label: "Plan" }]} wide>
@@ -320,6 +361,14 @@ export function TasksScreen() {
                 <h1 className="a-h1">{title}</h1>
               )}
               {tasks && where.kind !== "project" && <DayTally tasks={tasks} today={today} />}
+              <span className="flex-1" />
+              {fields !== null && (
+                <Link href="/admin/tasks/customize/" className="inline-flex shrink-0 items-center gap-1.5 self-center rounded-md px-2 py-1 text-[12.5px] text-a-muted hover:bg-a-hover hover:text-a-text" data-testid="tasks-customize">
+                  <SlidersHorizontal className="size-3.5" aria-hidden />
+                  Fields &amp; rules
+                  {rules && rules.some((r) => r.enabled) && <span className="rounded-full bg-a-accent-soft px-1.5 text-[11px] font-medium text-a-accent tabular-nums">{rules.filter((r) => r.enabled).length} on</span>}
+                </Link>
+              )}
               <p className="hidden text-[12px] text-a-faint sm:block pointer-coarse:hidden">
                 <Kbd>Q</Kbd> to add · click a task to edit
               </p>
@@ -336,6 +385,7 @@ export function TasksScreen() {
               spec={spec}
               onSpec={setSpec}
               groupChoices={groupChoices}
+              fields={fields ?? []}
               unknown={result?.query.unknown ?? []}
               dirty={dirty}
               canSave={views !== null}
@@ -401,6 +451,7 @@ export function TasksScreen() {
               projects={projects ?? []}
               sections={sections}
               deps={deps}
+              fields={fields ?? []}
               onPatch={(changes) => patch(open, changes)}
               onToggle={(t) => complete(t)}
               onOpen={(id) => setOpenId(id)}
@@ -458,6 +509,7 @@ function Toolbar({
   spec,
   onSpec,
   groupChoices,
+  fields,
   unknown,
   dirty,
   canSave,
@@ -468,6 +520,7 @@ function Toolbar({
   spec: ViewSpec;
   onSpec: (s: ViewSpec) => void;
   groupChoices: TaskGroupBy[];
+  fields: TaskField[];
   unknown: string[];
   dirty: boolean;
   canSave: boolean;
@@ -503,7 +556,7 @@ function Toolbar({
         <Select id="task-group" aria-label="Group by" className="h-8 w-auto text-[12.5px]" value={groupChoices.includes(spec.group_by) ? spec.group_by : "none"} onChange={(e) => onSpec({ ...spec, group_by: e.target.value as TaskGroupBy })}>
           {groupChoices.map((g) => (
             <option key={g} value={g}>
-              {g === "none" ? "No grouping" : `Group: ${GROUP_LABEL[g]}`}
+              {g === "none" ? "No grouping" : `Group: ${groupLabel(g, fields)}`}
             </option>
           ))}
         </Select>
@@ -568,7 +621,7 @@ function Toolbar({
         </div>
       {unknown.length > 0 && (
         <p className="text-[12px] text-a-warn" role="status">
-          Not understood: {unknown.join(" ")}. Filters are words or is:, p:, #tag, +project, due:, start: and no:.
+          Not understood: {unknown.join(" ")}. Filters are words or is:, p:, #tag, +project, due:, start:, no: and your own fields (name:value).
         </p>
       )}
       <details className="text-[12px] text-a-muted">
@@ -588,6 +641,9 @@ function Toolbar({
           </li>
           <li>
             <code>start:any</code> <code>no:project</code> <code>no:section</code>
+          </li>
+          <li>
+            Your fields: <code>{fields[0] ? `${fields[0].name.toLowerCase()}:${fields[0].kind === "number" ? ">2" : fields[0].kind === "checkbox" ? "yes" : fields[0].kind === "date" ? "<7d" : (fields[0].options[0]?.toLowerCase().replace(/\s+/g, "-") ?? "any")}` : "stage:review"}</code> <code>no:{fields[0]?.name.toLowerCase() ?? "stage"}</code>
           </li>
           <li>
             A <code>-</code> in front leaves those out; other words search titles and notes.

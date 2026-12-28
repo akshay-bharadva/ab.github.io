@@ -3,11 +3,12 @@
 // subtasks and what it's waiting on.
 import { ArrowUpRight, Flag, Lock, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import type { Priority, Project, Task, TaskDep, TaskSection, TaskStatus } from "@/lib/os/db";
-import { blocking, canBlock, datePatch, STATUS_LABEL, subtaskProgress, subtasksOf } from "@/lib/os/task-query";
+import type { Priority, Project, Task, TaskDep, TaskField, TaskSection, TaskStatus } from "@/lib/os/db";
+import { blocking, canBlock, datePatch, fieldValue, mergeFields, STATUS_LABEL, subtaskProgress, subtasksOf } from "@/lib/os/task-query";
 import { isOpen } from "@/lib/os/tasks";
 import { Button, cx, IconButton, Input, Select, Textarea } from "../admin-ui";
 import { PRIORITY } from "./shared";
+import { FieldInput } from "./tasks-fields";
 
 export type PanelProps = {
   task: Task;
@@ -16,6 +17,8 @@ export type PanelProps = {
   /** Null when the tasks core (schema v24) isn't in the database yet. */
   sections: TaskSection[] | null;
   deps: TaskDep[] | null;
+  /** Your own fields (schema v26). */
+  fields: TaskField[];
   onPatch: (c: Partial<Task>) => void;
   onToggle: (t: Task) => void;
   onOpen: (id: string) => void;
@@ -26,7 +29,7 @@ export type PanelProps = {
   onRemoveDep: (blockedBy: string) => void;
 };
 
-export function TaskPanel({ task, all, projects, sections, deps, onPatch, onToggle, onOpen, onClose, onDelete, onAddSubtask, onAddDep, onRemoveDep }: PanelProps) {
+export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch, onToggle, onOpen, onClose, onDelete, onAddSubtask, onAddDep, onRemoveDep }: PanelProps) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes_md);
   const [tags, setTags] = useState(task.tags.join(", "));
@@ -194,6 +197,9 @@ export function TaskPanel({ task, all, projects, sections, deps, onPatch, onTogg
             />
             <span className="text-a-faint">minutes</span>
           </dd>
+          {fields.map((f) => (
+            <FieldRow key={f.id} field={f} task={task} onPatch={onPatch} />
+          ))}
         </dl>
 
         {core && !parent && (
@@ -314,5 +320,21 @@ export function TaskPanel({ task, all, projects, sections, deps, onPatch, onTogg
         </div>
       </div>
     </aside>
+  );
+}
+
+function FieldRow({ field, task, onPatch }: { field: TaskField; task: Task; onPatch: (c: Partial<Task>) => void }) {
+  const id = `task-field-${field.id}`;
+  return (
+    <>
+      <dt className="text-a-muted">
+        <label htmlFor={id} className="break-words">
+          {field.name}
+        </label>
+      </dt>
+      <dd className="flex min-w-0 items-center gap-2">
+        <FieldInput id={id} field={field} value={fieldValue(task, field)} onChange={(v) => onPatch({ fields: mergeFields(task, { [field.id]: v }) })} />
+      </dd>
+    </>
   );
 }

@@ -11,7 +11,7 @@ export const ref = (table: string, key: string): Ref => ({ $ref: `${table}:${key
 
 /** Parents before children, so every reference already exists. */
 export const ORDER = [
-  "projects", "task_sections", "tasks", "task_deps", "task_views",
+  "projects", "task_sections", "task_fields", "tasks", "task_deps", "task_views", "task_rules",
   "notes",
   "habits",
   "calendars", "events",
@@ -38,7 +38,7 @@ const CONFLICT: Record<string, string[]> = {
   life_ratings: ["day", "area"],
 };
 /** The schema each table first appears in, past the base the seed needs. */
-const SINCE: Record<string, number> = { life_ratings: 25 };
+const SINCE: Record<string, number> = { life_ratings: 25, task_fields: 26, task_rules: 26 };
 /** Column defaults the lookups above rely on. */
 const DEFAULTS: Record<string, Record<string, Value>> = { categories: { kind: "expense" } };
 /** Columns that only make sense at creation: never overwritten on a re-run. */

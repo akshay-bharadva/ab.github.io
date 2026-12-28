@@ -5,12 +5,13 @@
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CornerDownRight, Flag, GripVertical, Lock, NotebookText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { addDaysIso, daysBetween, dueLabel } from "@/lib/os/dates";
-import type { Priority, Project, Task, TaskDep, TaskSection, TaskStatus } from "@/lib/os/db";
-import { blockers, datePatch, groupPatch, shiftDates, STATUS_LABEL, subtaskProgress, subtasksOf, timeline, type Group, type SortBy, type ViewSpec } from "@/lib/os/task-query";
+import type { Priority, Project, Task, TaskDep, TaskField, TaskSection, TaskStatus } from "@/lib/os/db";
+import { blockers, datePatch, fieldValue, groupPatch, mergeFields, shiftDates, STATUS_LABEL, subtaskProgress, subtasksOf, timeline, type Group, type SortBy, type ViewSpec } from "@/lib/os/task-query";
 import { isOpen, stickyTilt } from "@/lib/os/tasks";
 import { cx, Input, Select } from "../admin-ui";
 import { Burst } from "./cheer";
 import { COLOR_CLASS, PRIORITY } from "./shared";
+import { FieldChips, FieldInput } from "./tasks-fields";
 
 export type Actions = {
   /** Tick or untick. */
@@ -35,6 +36,8 @@ export type LayoutProps = {
   project: string | null;
   act: Actions;
   sectionOps: SectionOps | null;
+  /** Your own fields (schema v26); empty without them. */
+  fields: TaskField[];
 };
 
 const fmt = (d: string) => new Date(`${d}T00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -68,13 +71,14 @@ function Tick({ task, onToggle, small }: { task: Task; onToggle: () => void; sma
   );
 }
 
-function Meta({ task, today, project, all, deps, showProject }: { task: Task; today: string; project?: Project; all: Task[]; deps: TaskDep[]; showProject: boolean }) {
+function Meta({ task, today, project, all, deps, showProject, fields }: { task: Task; today: string; project?: Project; all: Task[]; deps: TaskDep[]; showProject: boolean; fields: TaskField[] }) {
   const done = !isOpen(task);
   const overdue = !done && task.due_on !== null && task.due_on < today;
   const subs = subtaskProgress(task.id, all);
   const waiting = blockers(task.id, deps, all);
   const parent = task.parent_id ? all.find((t) => t.id === task.parent_id) : undefined;
-  if (!task.due_on && !task.start_on && !project && !task.tags.length && !task.notes_md && !subs.total && !waiting.length && !parent) return null;
+  const hasFields = fields.some((f) => fieldValue(task, f) !== undefined);
+  if (!task.due_on && !task.start_on && !project && !task.tags.length && !task.notes_md && !subs.total && !waiting.length && !parent && !hasFields) return null;
   return (
     <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-a-muted">
       {waiting.length > 0 && (
@@ -99,6 +103,7 @@ function Meta({ task, today, project, all, deps, showProject }: { task: Task; to
       {task.tags.map((t) => (
         <span key={t}>#{t}</span>
       ))}
+      <FieldChips task={task} fields={fields} />
       {project && showProject && (
         <span className="ml-auto inline-flex items-center gap-1.5">
           <span className={cx("size-2 rounded-full", COLOR_CLASS[project.color])} />
@@ -305,7 +310,7 @@ export function ListLayout(p: LayoutProps) {
                         className="ml-1 min-w-0 flex-1 text-left"
                       >
                         <span className={cx("block text-[13.5px] leading-snug", !isOpen(t) && "text-a-faint line-through")}>{t.title}</span>
-                        <Meta task={t} today={today} project={projects.find((x) => x.id === t.project_id)} all={all} deps={deps} showProject={!p.project && spec.group_by !== "project"} />
+                        <Meta task={t} today={today} project={projects.find((x) => x.id === t.project_id)} all={all} deps={deps} showProject={!p.project && spec.group_by !== "project"} fields={p.fields.filter((f) => `field:${f.id}` !== spec.group_by)} />
                       </button>
                       {subs.length > 0 && (
                         <button type="button" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} subtasks of “${t.title}”`} onClick={() => setExpanded((s) => flip(s, t.id))} className="rounded p-1 text-a-faint hover:bg-a-hover hover:text-a-text">
@@ -356,7 +361,7 @@ export function TableLayout(p: LayoutProps) {
       )}
     </th>
   );
-  const cols = p.project ? 8 : 9;
+  const cols = (p.project ? 8 : 9) + p.fields.length;
   return (
     <div className="mt-4 overflow-x-auto a-card shadow-a" data-layout="table">
       <table className="w-full min-w-[880px] border-collapse text-[13px]" data-testid="task-table">
@@ -373,6 +378,11 @@ export function TableLayout(p: LayoutProps) {
             {head("Start", "start")}
             {head("Due", "due")}
             {head("Tags", null)}
+            {p.fields.map((f) => (
+              <th key={f.id} scope="col" className="px-2 py-2 text-left font-medium whitespace-nowrap">
+                <span className="px-1">{f.name}</span>
+              </th>
+            ))}
           </tr>
         </thead>
         {groups.map((g) => (
@@ -455,6 +465,11 @@ export function TableLayout(p: LayoutProps) {
                     />
                   </td>
                   <td className="max-w-40 truncate px-2 py-1.5 text-[12px] text-a-muted">{t.tags.map((x) => `#${x}`).join(" ")}</td>
+                  {p.fields.map((f) => (
+                    <td key={f.id} className="px-2 py-1" data-field-cell={f.name}>
+                      <FieldInput field={f} compact value={fieldValue(t, f)} onChange={(v) => act.patch(t, { fields: mergeFields(t, { [f.id]: v }) })} />
+                    </td>
+                  ))}
                 </tr>
               );
             })}
@@ -569,6 +584,7 @@ export function BoardLayout(p: LayoutProps) {
                           )}
                           {subs.total > 0 && <span className="tabular-nums" aria-label={`${subs.done} of ${subs.total} subtasks done`}>{`☑ ${subs.done}/${subs.total}`}</span>}
                           {proj && !p.project && spec.group_by !== "project" && <span className="truncate">{proj.name}</span>}
+                          <FieldChips task={t} fields={p.fields.filter((f) => f.kind !== "text" && `field:${f.id}` !== spec.group_by)} />
                           <span className="ml-auto flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
                             {at > 0 && prev && (
                               <button type="button" aria-label={`Move “${t.title}” to ${prev.title}`} title={`Move to ${prev.title}`} onClick={() => act.drop(t, prev.key, prev.tasks.length, prev.tasks)} className="rounded p-1 hover:bg-black/10 dark:hover:bg-white/10">

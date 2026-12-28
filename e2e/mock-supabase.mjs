@@ -86,6 +86,8 @@ const db = {
   "os.task_sections": [],
   "os.task_deps": [],
   "os.task_views": [],
+  "os.task_fields": [],
+  "os.task_rules": [],
   "os.notes": [],
   "os.habits": [],
   "os.habit_logs": [],
@@ -143,9 +145,11 @@ let lastKey = 0;
 const sortKey = () => (lastKey = Math.max(Date.now() / 1000, lastKey + 1e-6));
 const OS_DEFAULTS = {
   "os.projects": () => ({ color: "gray", sort_order: 0, archived_at: null }),
-  "os.tasks": () => ({ notes_md: "", project_id: null, status: "todo", priority: 4, due_on: null, due_time: null, estimate_min: null, tags: [], completed_at: null, archived_at: null, section_id: null, parent_id: null, start_on: null, sort_key: sortKey() }),
+  "os.tasks": () => ({ notes_md: "", project_id: null, status: "todo", priority: 4, due_on: null, due_time: null, estimate_min: null, tags: [], completed_at: null, archived_at: null, section_id: null, parent_id: null, start_on: null, fields: {}, sort_key: sortKey() }),
   "os.task_sections": () => ({ sort_key: sortKey() }),
   "os.task_views": () => ({ layout: "list", query: "", group_by: "none", sort_by: "manual", project_id: null, sort_key: sortKey() }),
+  "os.task_fields": () => ({ options: [], sort_key: sortKey() }),
+  "os.task_rules": () => ({ enabled: true, trigger_value: "", condition: "", project_id: null, runs: 0, last_run_at: null, sort_key: sortKey() }),
   "os.habits": () => ({ color: "green", cadence: "daily", times_per_week: 3, target: 1, unit: "", sort_order: 0, archived_at: null }),
   "os.habit_logs": () => ({ value: 1 }),
   "os.calendars": () => ({ color: "blue", visible: true, sort_order: 0, archived_at: null }),
@@ -200,7 +204,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.site_views": () => false, "os.feeds": () => false, "os.feed_items": () => false, "os.try_list": () => false, "os.places": () => false, "os.items": () => false, "os.boards": () => false, "os.mindmaps": () => false, "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.recurring": () => false, "os.life_ratings": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.task_sections": () => false, "os.task_deps": () => false, "os.task_views": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.site_views": () => false, "os.task_fields": () => false, "os.task_rules": () => false, "os.feeds": () => false, "os.feed_items": () => false, "os.try_list": () => false, "os.places": () => false, "os.items": () => false, "os.boards": () => false, "os.mindmaps": () => false, "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.recurring": () => false, "os.life_ratings": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.task_sections": () => false, "os.task_deps": () => false, "os.task_views": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -273,9 +277,15 @@ function checkRow(table, row, existingId) {
   if (table === "os.task_sections" && (!row.name || row.name.length > 80 || !row.project_id)) return { code: "23514", message: "violates check constraint on name" };
   if (table === "os.task_views") {
     if (!row.name || row.name.length > 60 || (row.query ?? "").length > 500) return { code: "23514", message: "violates check constraint on name" };
-    if (!["list", "table", "board", "timeline"].includes(row.layout) || !["none", "status", "priority", "project", "section", "due"].includes(row.group_by) || !["manual", "due", "start", "priority", "created", "title"].includes(row.sort_by))
+    if (!["list", "table", "board", "timeline"].includes(row.layout) || !(["none", "status", "priority", "project", "section", "due"].includes(row.group_by) || /^field:[0-9a-f-]{36}$/.test(row.group_by)) || !["manual", "due", "start", "priority", "created", "title"].includes(row.sort_by))
       return { code: "23514", message: "violates check constraint on layout" };
   }
+  if (table === "os.task_fields") {
+    if (!row.name || row.name.length > 40 || /[:\s"]/.test(row.name) || !["text", "number", "select", "date", "checkbox"].includes(row.kind)) return { code: "23514", message: "violates check constraint on name" };
+    if (db["os.task_fields"].some((f) => f.id !== existingId && f.name.toLowerCase() === row.name.toLowerCase())) return { code: "23505", message: "duplicate key value violates unique constraint" };
+  }
+  if (table === "os.task_rules" && (!row.name || !["created", "completed", "status", "field"].includes(row.trigger) || !Array.isArray(row.actions) || !row.actions.length || row.actions.length > 10))
+    return { code: "23514", message: "violates check constraint on actions" };
   if (table === "os.task_deps") {
     if (row.task_id === row.blocked_by) return { code: "23514", message: "violates check constraint" };
     if (db["os.task_deps"].some((d) => d.task_id === row.task_id && d.blocked_by === row.blocked_by)) return { code: "23505", message: "duplicate key value violates unique constraint" };

@@ -51,11 +51,26 @@ export type Task = {
   parent_id?: string | null;
   sort_key?: number;
   start_on?: string | null;
+  // Schema v26: your own fields, keyed by the field's id.
+  fields?: Record<string, FieldValue>;
 };
 export type TaskSection = { id: string; project_id: string; name: string; sort_key: number; created_at: string; updated_at: string };
 export type TaskDep = { task_id: string; blocked_by: string; created_at: string };
+export type FieldKind = "text" | "number" | "select" | "date" | "checkbox";
+export type FieldValue = string | number | boolean;
+export type TaskField = { id: string; name: string; kind: FieldKind; options: string[]; sort_key: number; created_at: string; updated_at: string };
+export type RuleTrigger = "created" | "completed" | "status" | "field";
+export type RuleAction =
+  | { type: "set_status"; value: TaskStatus }
+  | { type: "set_priority"; value: Priority }
+  | { type: "add_tag" | "remove_tag"; value: string }
+  | { type: "set_field"; field: string; value: FieldValue | null }
+  | { type: "set_due"; value: string }
+  | { type: "move_project"; value: string | null }
+  | { type: "create_task"; title: string; due?: string };
+export type TaskRule = { id: string; name: string; enabled: boolean; trigger: RuleTrigger; trigger_value: string; condition: string; actions: RuleAction[]; project_id: string | null; runs: number; last_run_at: string | null; sort_key: number; created_at: string; updated_at: string };
 export type TaskLayout = "list" | "table" | "board" | "timeline";
-export type TaskGroupBy = "none" | "status" | "priority" | "project" | "section" | "due";
+export type TaskGroupBy = "none" | "status" | "priority" | "project" | "section" | "due" | `field:${string}`;
 export type TaskSortBy = "manual" | "due" | "start" | "priority" | "created" | "title";
 export type TaskView = { id: string; name: string; layout: TaskLayout; query: string; group_by: TaskGroupBy; sort_by: TaskSortBy; project_id: string | null; sort_key: number; created_at: string; updated_at: string };
 export type Note = {
@@ -71,7 +86,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; task_sections: TaskSection; task_views: TaskView; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; recurring: Recurring; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder; memories: Memory; looking_forward: LookingForward; future_letters: FutureLetter; people: Person; interactions: Interaction; boundaries: Boundary; boundary_logs: BoundaryLog; urges: Urge; urge_plans: UrgePlan; urge_logs: UrgeLog; boards: Board; mindmaps: MindMap; places: Place; items: Item; feeds: Feed; feed_items: FeedItem; try_list: TryItem; life_ratings: LifeRating };
+type Tables = { projects: Project; tasks: Task; task_sections: TaskSection; task_views: TaskView; task_fields: TaskField; task_rules: TaskRule; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; recurring: Recurring; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder; memories: Memory; looking_forward: LookingForward; future_letters: FutureLetter; people: Person; interactions: Interaction; boundaries: Boundary; boundary_logs: BoundaryLog; urges: Urge; urge_plans: UrgePlan; urge_logs: UrgeLog; boards: Board; mindmaps: MindMap; places: Place; items: Item; feeds: Feed; feed_items: FeedItem; try_list: TryItem; life_ratings: LifeRating };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -109,7 +124,7 @@ export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
 }
 
 /** Every row of a table that has no archive state (events, skips). */
-export async function listRows<N extends "task_sections" | "task_views" | "events" | "event_exceptions" | "transactions" | "recurring" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts" | "self_talk" | "good_things" | "treat_logs" | "files" | "folders" | "memories" | "looking_forward" | "interactions" | "boundary_logs" | "urge_plans" | "urge_logs" | "places" | "feeds" | "feed_items" | "try_list" | "life_ratings">(name: N): Promise<Tables[N][]> {
+export async function listRows<N extends "task_sections" | "task_views" | "task_fields" | "task_rules" | "events" | "event_exceptions" | "transactions" | "recurring" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts" | "self_talk" | "good_things" | "treat_logs" | "files" | "folders" | "memories" | "looking_forward" | "interactions" | "boundary_logs" | "urge_plans" | "urge_logs" | "places" | "feeds" | "feed_items" | "try_list" | "life_ratings">(name: N): Promise<Tables[N][]> {
   const db = await os();
   return every(() => db.from(name).select("*", { count: "exact" }).order("id"));
 }

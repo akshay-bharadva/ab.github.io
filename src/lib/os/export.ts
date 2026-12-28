@@ -13,6 +13,8 @@ export const EXPORT_TABLES: ExportTable[] = [
   { schema: "os", name: "tasks", label: "Tasks", group: "Tasks", key: "id" },
   { schema: "os", name: "task_deps", label: "Task dependencies", group: "Tasks", key: "task_id,blocked_by" },
   { schema: "os", name: "task_views", label: "Saved task views", group: "Tasks", key: "id" },
+  { schema: "os", name: "task_fields", label: "Task fields", group: "Tasks", key: "id" },
+  { schema: "os", name: "task_rules", label: "Task rules", group: "Tasks", key: "id" },
   { schema: "os", name: "notes", label: "Notes", group: "Notes", key: "id" },
   { schema: "os", name: "habits", label: "Habits", group: "Habits", key: "id" },
   { schema: "os", name: "habit_logs", label: "Habit check-ins", group: "Habits", key: "id" },

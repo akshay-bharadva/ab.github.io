@@ -2,13 +2,13 @@
 // "is:open label:bug"), grouping, sorting, manual order, subtasks,
 // dependencies and the timeline. Pure, so every layout shows the same tasks.
 import { addDaysIso, dayHeading, daysBetween, isoDay } from "./dates";
-import type { Priority, Project, Task, TaskDep, TaskGroupBy, TaskSection, TaskSortBy, TaskStatus } from "./db";
+import type { FieldValue, Priority, Project, Task, TaskDep, TaskField, TaskGroupBy, TaskSection, TaskSortBy, TaskStatus } from "./db";
 import { compareTasks, isOpen } from "./tasks";
 
 // ── Filter ───────────────────────────────────────────────────────────────
 
 type Test = (t: Task, c: Ctx) => boolean;
-export type Ctx = { projects: Project[]; deps: TaskDep[]; tasks: Task[]; today: string };
+export type Ctx = { projects: Project[]; deps: TaskDep[]; tasks: Task[]; today: string; fields?: TaskField[] };
 export type Query = { tests: Test[]; text: string[]; unknown: string[]; hasStatus: boolean };
 
 const STATUS_WORDS: Record<string, (t: Task, c: Ctx) => boolean> = {
@@ -25,7 +25,8 @@ const STATUS_WORDS: Record<string, (t: Task, c: Ctx) => boolean> = {
 const STATUS_ONLY = new Set(["open", "todo", "doing", "done", "closed", "cancelled"]);
 
 /** "today", "tomorrow", "7d", "2w", "-3d" or a date → a day; null if it isn't one. */
-function dayOf(v: string, today: string): string | null {
+export function dayOf(v: string, today: string): string | null {
+  v = v.replace(/^\+/, "");
   if (v === "today") return today;
   if (v === "tomorrow") return addDaysIso(today, 1);
   if (v === "yesterday") return addDaysIso(today, -1);
@@ -53,14 +54,71 @@ function dateTest(field: "due_on" | "start_on", expr: string): Test | null {
 
 const norm = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, "");
 
+// ── Your own fields ──────────────────────────────────────────────────────
+
+export const fieldValue = (t: Task, f: TaskField): FieldValue | undefined => {
+  const v = t.fields?.[f.id];
+  return v === "" || v === null ? undefined : v;
+};
+export const findField = (fields: TaskField[], name: string) => fields.find((f) => norm(f.name) === norm(name));
+const YES = new Set(["yes", "true", "1", "on", "y"]);
+const NO = new Set(["no", "false", "0", "off", "n"]);
+
+/** How a field's value reads: "3", "Yes", "Dec 28". */
+export function showValue(f: TaskField, v: FieldValue | undefined): string {
+  if (v === undefined) return "";
+  if (f.kind === "checkbox") return v ? "Yes" : "No";
+  if (f.kind === "date" && typeof v === "string") return new Date(`${v}T00:00`).toLocaleDateString("en-CA", { month: "short", day: "numeric" });
+  return String(v);
+}
+
+/** A test on one of your fields: "stage:review", "estimate:>3", "billable:yes", "due-back:<7d", any/none. */
+function fieldTest(f: TaskField, expr: string): Test | null {
+  if (expr === "any") return (t) => fieldValue(t, f) !== undefined;
+  if (expr === "none") return (t) => fieldValue(t, f) === undefined;
+  switch (f.kind) {
+    case "checkbox":
+      if (YES.has(expr)) return (t) => fieldValue(t, f) === true;
+      if (NO.has(expr)) return (t) => fieldValue(t, f) !== true;
+      return null;
+    case "number": {
+      const m = /^(<=|>=|<|>|=)?(-?\d+(?:\.\d+)?)$/.exec(expr);
+      if (!m) return null;
+      const n = Number(m[2]);
+      const op = m[1] ?? "=";
+      return (t) => {
+        const v = fieldValue(t, f);
+        if (typeof v !== "number") return false;
+        return op === "<" ? v < n : op === "<=" ? v <= n : op === ">" ? v > n : op === ">=" ? v >= n : v === n;
+      };
+    }
+    case "date": {
+      const m = /^(<=|>=|<|>|=)?(.+)$/.exec(expr);
+      if (!m || !dayOf(m[2], "2000-01-01")) return null;
+      const op = m[1] ?? "=";
+      return (t, c) => {
+        const d = fieldValue(t, f);
+        if (typeof d !== "string") return false;
+        const day = dayOf(m[2], c.today)!;
+        return op === "<" ? d < day : op === "<=" ? d <= day : op === ">" ? d > day : op === ">=" ? d >= day : d === day;
+      };
+    }
+    case "select":
+      return (t) => norm(String(fieldValue(t, f) ?? "")) === norm(expr);
+    case "text":
+      return (t) => String(fieldValue(t, f) ?? "").toLowerCase().includes(expr);
+  }
+}
+
 /**
  * Parses a filter. Words match the title and notes; "-" in front of any
  * token negates it. Understood:
  *   is:open|todo|doing|done|closed|cancelled|blocked|overdue|sub
  *   p:1 (or p:1,2)   #tag   +project   no:project|due|tags|section
  *   due:today|tomorrow|overdue|<7d|>=2026-12-01|none|any   start:… (the same)
+ *   <field>:<value> for your own fields (see fieldTest), no:<field>
  */
-export function parseQuery(input: string): Query {
+export function parseQuery(input: string, fields: TaskField[] = []): Query {
   const q: Query = { tests: [], text: [], unknown: [], hasStatus: false };
   for (const raw of input.match(/-?"[^"]*"|\S+/g) ?? []) {
     const neg = raw.startsWith("-") && raw.length > 1;
@@ -81,11 +139,14 @@ export function parseQuery(input: string): Query {
       test = (t, c) => norm(c.projects.find((p) => p.id === t.project_id)?.name ?? "") === name;
     } else if (lower.startsWith("no:")) {
       const what = lower.slice(3);
-      test = what === "project" ? (t) => !t.project_id : what === "due" ? (t) => !t.due_on : what === "tags" ? (t) => t.tags.length === 0 : what === "section" ? (t) => !t.section_id : null;
+      const f = findField(fields, what);
+      test = what === "project" ? (t) => !t.project_id : what === "due" ? (t) => !t.due_on : what === "tags" ? (t) => t.tags.length === 0 : what === "section" ? (t) => !t.section_id : f ? fieldTest(f, "none") : null;
     } else if (lower.startsWith("due:")) {
       test = lower === "due:overdue" ? STATUS_WORDS.overdue : dateTest("due_on", lower.slice(4));
     } else if (lower.startsWith("start:")) {
       test = dateTest("start_on", lower.slice(6));
+    } else if (/^[^:]+:./.test(tok) && findField(fields, tok.slice(0, tok.indexOf(":")))) {
+      test = fieldTest(findField(fields, tok.slice(0, tok.indexOf(":")))!, lower.slice(lower.indexOf(":") + 1));
     } else if (!/^[a-z]+:/.test(lower)) {
       const word = lower;
       test = (t) => t.title.toLowerCase().includes(word) || t.notes_md.toLowerCase().includes(word);
@@ -188,18 +249,34 @@ export function keyForDrop(list: Task[], moving: string, index: number): number 
 export type Group = { key: string; title: string; tasks: Task[]; tone?: "bad"; color?: string };
 
 export const STATUS_LABEL: Record<TaskStatus, string> = { todo: "To do", doing: "Doing", done: "Done", cancelled: "Cancelled" };
-export const GROUP_LABEL: Record<TaskGroupBy, string> = { none: "No grouping", status: "Status", priority: "Priority", project: "Project", section: "Section", due: "Due date" };
+export const GROUP_LABEL: Record<Exclude<TaskGroupBy, `field:${string}`>, string> = { none: "No grouping", status: "Status", priority: "Priority", project: "Project", section: "Section", due: "Due date" };
 export const SORT_LABEL: Record<SortBy, string> = { manual: "Manual", due: "Due date", start: "Start date", priority: "Priority", created: "Newest", title: "Title", completed: "Recently done" };
 const DUE_DAYS = 14;
+
+export const fieldOfGroup = (by: TaskGroupBy, fields: TaskField[] = []) => (by.startsWith("field:") ? fields.find((f) => f.id === by.slice(6)) : undefined);
+/** "Status", or a field's own name. */
+export const groupLabel = (by: TaskGroupBy, fields: TaskField[] = []) => (by.startsWith("field:") ? (fieldOfGroup(by, fields)?.name ?? "Field") : GROUP_LABEL[by as keyof typeof GROUP_LABEL]);
+/** The fields a view can be grouped by: the ones with a few set values. */
+export const groupableFields = (fields: TaskField[]) => fields.filter((f) => f.kind === "select" || f.kind === "checkbox");
 
 /**
  * Splits tasks into groups, in a fixed order per field. Empty groups are
  * kept only where they're somewhere to drop a task (status, sections).
  */
-export function groupBy(tasks: Task[], by: TaskGroupBy, ctx: { projects: Project[]; sections: TaskSection[]; project: string | null; today: string }): Group[] {
+export function groupBy(tasks: Task[], by: TaskGroupBy, ctx: { projects: Project[]; sections: TaskSection[]; project: string | null; today: string; fields?: TaskField[] }): Group[] {
   const { today } = ctx;
   const make = (key: string, title: string, f: (t: Task) => boolean, extra: Partial<Group> = {}): Group => ({ key, title, tasks: tasks.filter(f), ...extra });
-  switch (by) {
+  if (by.startsWith("field:")) {
+    const field = fieldOfGroup(by, ctx.fields);
+    if (!field) return [{ key: "all", title: "", tasks }];
+    const none = make("none", `No ${field.name}`, (t) => fieldValue(t, field) === undefined);
+    if (field.kind === "checkbox") return [make("yes", "Yes", (t) => fieldValue(t, field) === true), make("no", "No", (t) => fieldValue(t, field) !== true)];
+    const known = field.kind === "select" ? field.options : [];
+    const extra = [...new Set(tasks.map((t) => fieldValue(t, field)).filter((v) => v !== undefined && !known.includes(String(v))).map(String))].sort();
+    // Every choice is a column to drop into; values no longer among them still show.
+    return [...[...known, ...extra].map((o) => make(`v:${o}`, o, (t) => fieldValue(t, field) !== undefined && String(fieldValue(t, field)) === o)), ...(none.tasks.length || field.kind === "select" ? [none] : [])];
+  }
+  switch (by as Exclude<TaskGroupBy, `field:${string}`>) {
     case "none":
       return [{ key: "all", title: "", tasks }];
     case "status":
@@ -232,7 +309,11 @@ export function groupBy(tasks: Task[], by: TaskGroupBy, ctx: { projects: Project
 
 /** What changes on a task dropped into a group; null where that can't be set by moving (overdue, earlier, later). */
 export function groupPatch(by: TaskGroupBy, key: string): Partial<Task> | null {
-  switch (by) {
+  if (by.startsWith("field:")) {
+    const id = by.slice(6);
+    return { fields: { [id]: key === "yes" ? true : key === "no" ? false : key === "none" ? "" : key.slice(2) } };
+  }
+  switch (by as Exclude<TaskGroupBy, `field:${string}`>) {
     case "none":
       return {};
     case "status":
@@ -311,14 +392,24 @@ export const PROJECT_SPEC: ViewSpec = { layout: "list", query: "is:open", group_
  * Done keeps only the last 7 days.
  */
 export function runView(spec: ViewSpec, all: Task[], ctx: Ctx & { sections: TaskSection[]; project: string | null }): { groups: Group[]; shown: Task[]; query: Query } {
-  const query = parseQuery(spec.query);
+  const query = parseQuery(spec.query, ctx.fields);
   let shown = applyQuery(ctx.project ? all.filter((t) => t.project_id === ctx.project) : all, query, ctx);
   if (spec.layout === "board" && spec.group_by === "status") {
     const since = addDaysIso(ctx.today, -6);
     shown = shown.filter((t) => t.status !== "done" || !t.completed_at || isoDay(new Date(t.completed_at)) >= since);
   }
   const sorted = sortTasks(topLevel(shown), spec.sort_by);
-  return { groups: groupBy(sorted, spec.group_by, { projects: ctx.projects, sections: ctx.sections, project: ctx.project, today: ctx.today }), shown, query };
+  return { groups: groupBy(sorted, spec.group_by, { projects: ctx.projects, sections: ctx.sections, project: ctx.project, today: ctx.today, fields: ctx.fields }), shown, query };
+}
+
+/** Merges a field change into a task's fields; an empty value clears it. */
+export function mergeFields(t: Task, change: Record<string, FieldValue | null>): Record<string, FieldValue> {
+  const next: Record<string, FieldValue> = { ...(t.fields ?? {}) };
+  for (const [k, v] of Object.entries(change)) {
+    if (v === null || v === "") delete next[k];
+    else next[k] = v;
+  }
+  return next;
 }
 
 /** Setting a start or due date, keeping start ≤ due by moving the other one along. */
