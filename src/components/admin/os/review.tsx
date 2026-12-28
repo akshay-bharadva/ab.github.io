@@ -67,14 +67,10 @@ function Card({
   testid?: string;
 }) {
   return (
-    <section
-      className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a"
-      aria-label={title}
-      data-testid={testid}
-    >
-      <h2 className="mb-2 flex items-center gap-1.5 a-label">
-        <Icon className="size-3.5" aria-hidden />
-        <Link href={href} className="hover:text-a-text">
+    <section className="a-card p-6" aria-label={title} data-testid={testid}>
+      <h2 className="mb-3 flex items-center gap-2 text-[14px] font-semibold">
+        <Icon className="size-4 text-a-muted" aria-hidden />
+        <Link href={href} className="hover:underline">
           {title}
         </Link>
       </h2>
@@ -91,7 +87,7 @@ const Big = ({
   note?: React.ReactNode;
 }) => (
   <p className="flex flex-wrap items-baseline gap-x-2">
-    <span className="text-[24px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">
+    <span className="a-serif text-[44px] leading-none tabular-nums">
       {children}
     </span>
     {note && <span className="text-[12.5px] text-a-muted">{note}</span>}
@@ -230,11 +226,12 @@ export function ReviewScreen() {
       {week && prev && (
         <p
           data-testid="week-sentence"
-          className="a-fade mb-4 rounded-xl border border-a-line border-l-[3px] border-l-a-accent bg-a-panel px-4 py-3 text-[15px] leading-relaxed font-medium shadow-a"
+          className="a-fade a-serif mb-6 border-y border-a-line py-5 text-pretty text-[clamp(22px,1.2vw+12px,30px)] leading-snug"
         >
           {weekSentence(week, prev, thisWeek)}
         </p>
       )}
+      {week && <WeekAxis w={week} today={today} />}
 
       {!week || !prev ? (
         <div className="grid gap-4 md:grid-cols-3">
@@ -683,10 +680,7 @@ function Reflection({
   };
 
   return (
-    <section
-      aria-label="Reflection"
-      className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a"
-    >
+    <section aria-label="Reflection" className="a-card p-4 shadow-a">
       <h2 className="mb-2 flex items-center gap-1.5 a-label">
         <NotebookPen className="size-3.5" aria-hidden /> Reflection
         {existing && (
@@ -722,3 +716,142 @@ function Reflection({
     </section>
   );
 }
+
+/**
+ * The week as an axis: seven day columns, one row per area. Tasks finished
+ * and focus minutes per day, and each habit's days. Today's column is marked
+ * and days still to come are faint.
+ */
+function WeekAxis({ w, today }: { w: WeekReview; today: string }) {
+  const tasksPerDay = w.days.map(
+    (d) =>
+      (w.tasks?.done ?? []).filter(
+        (t) => t.completed_at && isoOf(t.completed_at) === d,
+      ).length,
+  );
+  const focus = w.focus?.perDay.map((p) => p.minutes) ?? [];
+  const peak = Math.max(1, ...focus);
+  const cols =
+    "grid grid-cols-[minmax(96px,160px)_repeat(7,minmax(36px,1fr))] items-center";
+  const day = (d: string, child: React.ReactNode, key: string) => (
+    <div
+      key={key}
+      className={cx(
+        "flex h-11 items-center justify-center border-l border-a-line",
+        d === today && "bg-a-accent-soft/60",
+        d > today && "opacity-40",
+      )}
+    >
+      {child}
+    </div>
+  );
+  return (
+    <section
+      aria-label="The week, day by day"
+      className="a-card mb-6 overflow-x-auto px-6 pt-5 pb-4"
+    >
+      <h2 className="a-h2">The week, day by day</h2>
+      <div className="mt-4 min-w-[560px] text-[13px]">
+        <div className={cx(cols, "text-[11.5px] text-a-muted")}>
+          <span />
+          {w.days.map((d) => (
+            <span
+              key={d}
+              className={cx(
+                "pb-2 text-center tabular-nums",
+                d === today && "font-semibold text-a-accent",
+              )}
+            >
+              {new Date(`${d}T00:00`).toLocaleDateString("en-CA", {
+                weekday: "short",
+              })}{" "}
+              {Number(d.slice(8))}
+            </span>
+          ))}
+        </div>
+        {w.tasks && (
+          <div className={cx(cols, "border-t border-a-line")}>
+            <span className="truncate pr-3 font-medium">Tasks done</span>
+            {w.days.map((d, i) =>
+              day(
+                d,
+                tasksPerDay[i] ? (
+                  <span className="a-serif text-[22px] leading-none tabular-nums">
+                    {tasksPerDay[i]}
+                  </span>
+                ) : (
+                  <span className="text-a-faint">·</span>
+                ),
+                d,
+              ),
+            )}
+          </div>
+        )}
+        {w.focus && (
+          <div className={cx(cols, "border-t border-a-line")}>
+            <span className="truncate pr-3 font-medium">Focus</span>
+            {w.days.map((d, i) =>
+              day(
+                d,
+                focus[i] ? (
+                  <span
+                    className="flex h-full w-full flex-col items-center justify-end gap-0.5 py-1"
+                    title={duration(focus[i])}
+                  >
+                    <span
+                      className="w-3 rounded-t-[3px] bg-a-text"
+                      style={{
+                        height: `${Math.max(10, (focus[i] / peak) * 60)}%`,
+                      }}
+                    />
+                    <span className="text-[10.5px] text-a-muted tabular-nums">
+                      {duration(focus[i])}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-a-faint">·</span>
+                ),
+                d,
+              ),
+            )}
+          </div>
+        )}
+        {(w.habits ?? []).map((h) => (
+          <div key={h.habit.id} className={cx(cols, "border-t border-a-line")}>
+            <span className="flex min-w-0 items-center gap-2 pr-3">
+              <span
+                className={cx(
+                  "size-2 shrink-0 rounded-full",
+                  COLOR_CLASS[h.habit.color],
+                )}
+                aria-hidden
+              />
+              <span className="truncate">{h.habit.name}</span>
+            </span>
+            {w.days.map((d, i) =>
+              day(
+                d,
+                <span
+                  role="img"
+                  aria-label={`${h.habit.name} on ${d}: ${h.byDay[i] ? "done" : "not done"}`}
+                  className={cx(
+                    "size-5 rounded-[5px]",
+                    h.byDay[i]
+                      ? COLOR_CLASS[h.habit.color]
+                      : "border border-a-line-strong",
+                  )}
+                />,
+                d,
+              ),
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const isoOf = (ts: string) => {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};

@@ -358,7 +358,7 @@ export function TableLayout(p: LayoutProps) {
   );
   const cols = p.project ? 8 : 9;
   return (
-    <div className="mt-4 overflow-x-auto rounded-xl border border-a-line bg-a-panel shadow-a" data-layout="table">
+    <div className="mt-4 overflow-x-auto a-card shadow-a" data-layout="table">
       <table className="w-full min-w-[880px] border-collapse text-[13px]" data-testid="task-table">
         <thead className="border-b border-a-line text-[12px] text-a-muted">
           <tr>
@@ -624,7 +624,7 @@ export function TimelineLayout(p: LayoutProps) {
             el.scrollLeft = Math.max(0, todayAt * DAY - 3 * DAY);
           }
         }}
-        className="overflow-x-auto rounded-xl border border-a-line bg-a-panel shadow-a"
+        className="overflow-x-auto a-card shadow-a"
         data-testid="timeline"
       >
         <div style={{ width: width + 224 }}>
@@ -668,7 +668,7 @@ export function TimelineLayout(p: LayoutProps) {
         </div>
       </div>
       {tl.undated.length > 0 && (
-        <section aria-label="Without dates" className="rounded-xl border border-a-line bg-a-panel p-3 shadow-a">
+        <section aria-label="Without dates" className="a-card p-3 shadow-a">
           <h2 className="mb-1.5 a-label">
             Without dates <span className="font-normal text-a-faint">{tl.undated.length}</span>
           </h2>

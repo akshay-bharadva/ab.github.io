@@ -239,7 +239,7 @@ function Feeds() {
               {feeds.length === 0 ? "Paste a blog's address or its feed. Newsletters often have a feed too (look for RSS)." : view.kind === "saved" ? "Star an item to keep it here; saved items are never cleared out." : "Nothing new since you last looked."}
             </EmptyState>
           ) : (
-            <ul className="divide-y divide-a-line rounded-xl border border-a-line bg-a-panel" data-testid="feed-items">
+            <ul className="divide-y divide-a-line a-card" data-testid="feed-items">
               {shown.map((i) => (
                 <li key={i.id} className="flex gap-3 px-4 py-3" data-entry={i.title}>
                   <div className="min-w-0 flex-1">
@@ -434,7 +434,7 @@ function TryList() {
         </EmptyState>
       ) : (
         <div className="space-y-5">
-          <ul className="divide-y divide-a-line rounded-xl border border-a-line bg-a-panel" data-testid="try-want">
+          <ul className="divide-y divide-a-line a-card" data-testid="try-want">
             {want.length === 0 && <li className="px-4 py-3 text-[13px] text-a-muted">Nothing left of this kind. Time to add more?</li>}
             {want.map((t) => (
               <li key={t.id} className="px-4 py-2.5" data-try={t.title}>
@@ -465,7 +465,7 @@ function TryList() {
           {done.length > 0 && (
             <section>
               <h2 className="mb-1.5 a-label">Tried ({done.length})</h2>
-              <ul className="divide-y divide-a-line rounded-xl border border-a-line bg-a-panel" data-testid="try-done">
+              <ul className="divide-y divide-a-line a-card" data-testid="try-done">
                 {done.map((t) => (
                   <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5" data-try={t.title}>
                     <div className="min-w-0 flex-1">

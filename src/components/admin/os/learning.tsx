@@ -205,7 +205,7 @@ export function LearningScreen() {
           ) : (
             <>
               <section
-                className="flex flex-wrap items-center gap-4 rounded-xl border border-a-line bg-a-panel p-5 shadow-a"
+                className="flex flex-wrap items-center gap-4 a-card p-5 shadow-a"
                 aria-label="Review queue"
               >
                 <Brain className="size-6 text-a-accent" />
@@ -275,7 +275,7 @@ export function LearningScreen() {
                     : "Add a subject on the left: a language, a course, an exam."}
                 </EmptyState>
               ) : (
-                <ul className="divide-y divide-a-line overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a">
+                <ul className="divide-y divide-a-line overflow-hidden a-card shadow-a">
                   {topics.map((t) => {
                     const subject = subjectOf(t.subject_id);
                     const minutes = data.sessions
@@ -652,7 +652,7 @@ function ReviewSession({
     const w = sessionWrap(grades, dueQueue(data.topics, today).length, dayRun(reviewDays(data.reviews), today));
     return (
       <section
-        className="a-pop rounded-xl border border-a-line bg-a-panel p-8 text-center shadow-a"
+        className="a-pop a-card p-8 text-center shadow-a"
         data-testid="review-done"
         data-clear={w.clear || undefined}
       >
@@ -677,7 +677,7 @@ function ReviewSession({
   return (
     <section
       aria-label="Review"
-      className="rounded-xl border border-a-line bg-a-panel shadow-a"
+      className="a-card shadow-a"
       data-testid="review"
     >
       <div className="flex items-center justify-between border-b border-a-line px-5 py-2.5 text-[12.5px] text-a-muted">
@@ -829,7 +829,7 @@ function TopicPanel({
   return (
     <aside
       aria-label={`${topic.title} details`}
-      className="a-pop rounded-xl border border-a-line bg-a-panel shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto"
+      className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto"
     >
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[14px] font-semibold">{topic.title}</p>

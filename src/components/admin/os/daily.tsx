@@ -69,14 +69,14 @@ export function DailyHome({ version = 0 }: { version?: number }) {
   const checkin = data.checkinRows?.find((c) => c.day === today) ?? null;
 
   return (
-    <section aria-label="Your day" data-testid="daily" className="mb-4 grid gap-4 rounded-xl border border-a-line bg-a-panel p-4 shadow-a md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <section aria-label="Your day" data-testid="daily" className="mb-4 grid gap-6 a-card p-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div className="min-w-0 space-y-4">
         <OsProblem error={error} />
         <div>
-          <p className="text-[15px] font-semibold" data-testid="rhythm">
+          <p className="a-h2" data-testid="rhythm">
             {rhythmLine(r)}
           </p>
-          <ol aria-label="The last 7 days" className="mt-2 flex gap-1.5">
+          <ol aria-label="The last 7 days" className="mt-3 flex gap-2">
             {r.week.map((d) => {
               const [y, m, dd] = d.day.split("-").map(Number);
               const isToday = d.day === today;
@@ -85,7 +85,7 @@ export function DailyHome({ version = 0 }: { version?: number }) {
                   <span
                     aria-label={`${formatDay(d.day, today)}: ${d.on ? "showed up" : "not yet"}`}
                     data-on={d.on || undefined}
-                    className={cx("size-6 rounded-full border transition-colors", d.on ? "border-transparent bg-a-accent" : "border-a-line-strong bg-transparent", isToday && !d.on && "border-dashed border-a-accent")}
+                    className={cx("size-8 rounded-xl border transition-colors", d.on ? "border-transparent bg-a-text" : "border-a-line-strong bg-transparent", isToday && !d.on && "border-dashed border-a-accent")}
                   />
                   <span className={cx("text-[10.5px]", isToday ? "font-semibold text-a-text" : "text-a-faint")}>{DAY_LETTER[new Date(y, m - 1, dd).getDay()]}</span>
                 </li>
@@ -147,7 +147,7 @@ function QuickMood({ today, checkin, onSaved, onError }: { today: string; checki
   }
   return (
     <div>
-      <p className="mb-1.5 text-[13px] font-medium">How are you today?</p>
+      <p className="a-title mb-2">How are you today?</p>
       <div role="group" aria-label="Mood" className="flex gap-1.5">
         {MOODS.map((m) => (
           <button
@@ -166,7 +166,7 @@ function QuickMood({ today, checkin, onSaved, onError }: { today: string; checki
                 setBusy(false);
               }
             }}
-            className={cx("h-8 flex-1 rounded-lg text-[11.5px] font-medium text-a-text/80 transition-transform hover:scale-[1.04] active:scale-95 disabled:opacity-60", MOOD_BG[m.value])}
+            className={cx("h-11 flex-1 rounded-xl text-[12px] font-semibold text-a-text/80 transition-transform hover:scale-[1.04] active:scale-95 disabled:opacity-60", MOOD_BG[m.value])}
           >
             <span className="hidden sm:inline">{m.label}</span>
           </button>
@@ -202,7 +202,7 @@ function Jot({ today, journal, onSaved, onError }: { today: string; journal: Not
         save();
       }}
     >
-      <label htmlFor="jot" className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium">
+      <label htmlFor="jot" className="a-title mb-2 flex items-center gap-2">
         <NotebookPen className="size-3.5 text-a-muted" aria-hidden /> Jot something down
       </label>
       <input
@@ -214,7 +214,7 @@ function Jot({ today, journal, onSaved, onError }: { today: string; journal: Not
           setDone(false);
         }}
         placeholder="A thought, what happened, what you’re grateful for…"
-        className="h-9 w-full rounded-lg border border-a-line bg-a-sunken px-3 text-[13px] outline-none placeholder:text-a-faint focus:border-a-accent"
+        className="h-11 w-full rounded-xl border border-a-line bg-a-sunken px-4 text-[14px] outline-none placeholder:text-a-faint focus:border-a-accent"
       />
       <p className="mt-1 h-4 text-[12px] text-a-faint" aria-live="polite">
         {done ? (
@@ -240,8 +240,8 @@ function FromYou({ list, today }: { list: Moment[]; today: string }) {
   const m = list.length ? list[index % list.length] : null;
   if (!m) {
     return (
-      <div className="flex flex-col justify-center rounded-lg bg-a-sunken p-4 text-[13px]" data-testid="from-you-empty">
-        <p className="font-medium">Things you write come back here.</p>
+      <div className="flex flex-col justify-center rounded-xl bg-a-sunken p-6 text-[13.5px]" data-testid="from-you-empty">
+        <p className="a-h2">Things you write come back here.</p>
         <p className="mt-1 text-a-muted">A good thing from today, a memory, a kind answer to your inner critic: some day, on an ordinary morning, one of them will be waiting for you.</p>
         <Link href="/admin/mind/good/" className="mt-2 inline-flex items-center gap-1 text-a-accent hover:underline">
           Write a good thing <ArrowRight className="size-3.5" />
@@ -251,7 +251,7 @@ function FromYou({ list, today }: { list: Moment[]; today: string }) {
   }
   const Icon = MOMENT_ICON[m.kind];
   return (
-    <figure className="flex min-w-0 flex-col rounded-lg bg-a-sunken p-4" data-testid="from-you" data-moment={m.kind}>
+    <figure className="flex min-w-0 flex-col rounded-xl bg-a-sunken p-6" data-testid="from-you" data-moment={m.kind}>
       <figcaption className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-a-muted">
         <Icon className="size-3.5 text-a-accent" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{heading(m, today)}</span>
@@ -293,7 +293,7 @@ function heading(m: Moment, today: string): string {
 }
 
 function MomentBody({ m }: { m: Moment }) {
-  const big = "text-[16px] leading-snug font-medium text-a-text";
+  const big = "a-serif text-[24px] leading-tight text-a-text";
   switch (m.kind) {
     case "letter":
       return (

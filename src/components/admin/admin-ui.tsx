@@ -18,9 +18,9 @@ type ButtonProps = {
 
 export const buttonClass = (variant: ButtonProps["variant"] = "primary", size: ButtonProps["size"] = "md") =>
   cx(
-    "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-[background,color,box-shadow,opacity] disabled:pointer-events-none disabled:opacity-50",
+    "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium transition-[background,color,box-shadow,opacity] disabled:pointer-events-none disabled:opacity-50",
     // Touch screens (iPad, phones) get taller targets.
-    size === "sm" ? "h-7 px-2.5 text-[13px] pointer-coarse:h-9" : "h-8 px-3 text-[13px] pointer-coarse:h-10",
+    size === "sm" ? "h-8 px-3.5 text-[13px] pointer-coarse:h-9" : "h-9 px-4 text-[13px] pointer-coarse:h-10",
     variant === "primary" && "bg-a-text text-a-bg shadow-sm hover:opacity-90",
     variant === "secondary" && "border border-a-line bg-a-panel text-a-text shadow-[0_1px_1px_oklch(0_0_0/0.04)] hover:bg-a-hover",
     variant === "ghost" && "text-a-muted hover:bg-a-hover hover:text-a-text",
@@ -52,13 +52,13 @@ export function IconButton({ label, children, className, ...rest }: { label: str
 
 // ── Inputs ───────────────────────────────────────────────────────────────────
 export const inputClass =
-  "block rounded-md border border-a-line bg-a-panel px-2.5 text-[13px] text-a-text shadow-[0_1px_1px_oklch(0_0_0/0.03)] outline-none transition-[border,box-shadow] placeholder:text-a-faint hover:border-a-line-strong focus:border-a-accent focus:ring-3 focus:ring-a-accent/15 aria-[invalid=true]:border-a-bad aria-[invalid=true]:ring-a-bad/15";
+  "block rounded-xl border border-a-line bg-a-panel px-3 text-[13px] text-a-text shadow-[0_1px_1px_oklch(0_0_0/0.03)] outline-none transition-[border,box-shadow] placeholder:text-a-faint hover:border-a-line-strong focus:border-a-accent focus:ring-3 focus:ring-a-accent/15 aria-[invalid=true]:border-a-bad aria-[invalid=true]:ring-a-bad/15";
 
 /** Full width unless the caller sets its own width (there's no class merging, so drop the default). */
 const sized = (className?: string) => (className && /(^|\s)(w-|min-w-|flex-1|flex-\[)/.test(className) ? "" : "w-full");
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} {...rest} className={cx(inputClass, sized(className), "h-8 pointer-coarse:h-10", className)} />;
+  return <input ref={ref} {...rest} className={cx(inputClass, sized(className), "h-9 pointer-coarse:h-10", className)} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
@@ -66,7 +66,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttrib
 });
 
 export function Select({ className, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...rest} className={cx(inputClass, sized(className), "h-8 pr-7 pointer-coarse:h-10", className)} />;
+  return <select {...rest} className={cx(inputClass, sized(className), "h-9 pr-7 pointer-coarse:h-10", className)} />;
 }
 
 /** Label + control + hint/error, with ids wired for screen readers. */
@@ -156,17 +156,17 @@ export function StatusBadge({ status }: { status: string }) {
 
 export function Card({ title, description, actions, children, className, padded = true }: { title?: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode; className?: string; padded?: boolean }) {
   return (
-    <section className={cx("rounded-xl border border-a-line bg-a-panel shadow-a", className)}>
+    <section className={cx("a-card", className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-4 border-b border-a-line px-5 py-3.5">
+        <header className={cx("flex items-start justify-between gap-4 px-6 pt-5", padded ? "pb-0" : "pb-4")}>
           <div>
             {title && <h2 className="a-title">{title}</h2>}
-            {description && <p className="mt-0.5 text-[12.5px] text-a-muted">{description}</p>}
+            {description && <p className="mt-1 text-[12.5px] text-a-muted">{description}</p>}
           </div>
           {actions}
         </header>
       )}
-      <div className={padded ? "p-5" : undefined}>{children}</div>
+      <div className={padded ? (title || actions ? "px-6 pt-4 pb-6" : "p-6") : undefined}>{children}</div>
     </section>
   );
 }

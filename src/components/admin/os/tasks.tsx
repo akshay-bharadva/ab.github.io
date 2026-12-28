@@ -624,7 +624,7 @@ function QuickAdd({ inputRef, projects, onAdd, onError }: { inputRef: React.RefO
         e.preventDefault();
         submit();
       }}
-      className="rounded-xl border border-a-line bg-a-panel shadow-a focus-within:border-a-accent focus-within:ring-3 focus-within:ring-a-accent/15"
+      className="a-card shadow-a focus-within:border-a-accent focus-within:ring-3 focus-within:ring-a-accent/15"
     >
       <div className="flex items-center gap-2 px-3">
         <Plus className="size-4 shrink-0 text-a-faint" aria-hidden />

@@ -182,7 +182,7 @@ function Folp() {
         ) : past.length === 0 ? (
           <p className="text-[13px] text-a-muted">Nothing yet. After two weeks, each fear comes back with one question: did it happen?</p>
         ) : (
-          <ul className="divide-y divide-a-line rounded-xl border border-a-line bg-a-panel" data-testid="folp-history">
+          <ul className="divide-y divide-a-line a-card" data-testid="folp-history">
             {past.map((e) => {
               const o = e.data.outcome as Outcome | undefined;
               return (

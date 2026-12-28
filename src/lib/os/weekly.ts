@@ -28,7 +28,8 @@ export type WeekReview = {
   sunday: string;
   days: string[];
   tasks?: { done: Task[]; added: number; carried: Task[] };
-  habits?: { habit: Habit; done: number; goal: number }[];
+  /** Each habit's week, with whether it was done on each of the seven days. */
+  habits?: { habit: Habit; done: number; goal: number; byDay: boolean[] }[];
   focus?: { minutes: number; perDay: { day: string; minutes: number }[]; sessions: number };
   money?: { currency: string; income: number; spending: number }[];
   learning?: { reviews: number; remembered: number | null; minutes: number };
@@ -64,7 +65,10 @@ export function weekReview(input: WeekInput, anyDay: string, today: string, now 
     const elapsed = upTo < monday ? 0 : days.filter((d) => d <= upTo).length;
     r.habits = habits
       .filter((h) => localDay(h.created_at) <= sunday)
-      .map((h) => ({ habit: h, done: upTo < monday ? 0 : thisWeekCount(h, daysOf(h.id, logs), upTo), goal: h.cadence === "daily" ? elapsed : h.times_per_week }));
+      .map((h) => {
+        const logged = daysOf(h.id, logs);
+        return { habit: h, done: upTo < monday ? 0 : thisWeekCount(h, logged, upTo), goal: h.cadence === "daily" ? elapsed : h.times_per_week, byDay: days.map((d) => (logged.get(d) ?? 0) >= h.target) };
+      });
   }
 
   if (input.focus) {

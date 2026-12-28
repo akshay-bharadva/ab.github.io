@@ -292,7 +292,7 @@ function MemoryCard({ memory: m, today, urls, onSaved, onRemoved, onError }: { m
   };
 
   return (
-    <li className="rounded-xl border border-a-line bg-a-panel p-4" data-memory={m.title}>
+    <li className="a-card p-4" data-memory={m.title}>
       {editing ? (
         <form
           className="space-y-2"

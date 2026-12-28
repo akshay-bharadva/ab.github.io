@@ -208,7 +208,7 @@ function Finding({ c }: { c: Comparison }) {
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="rounded-xl border border-a-line bg-a-panel px-4 py-3 shadow-a">
+    <div className="a-card px-4 py-3 shadow-a">
       <p className="text-[12px] text-a-muted">{label}</p>
       <p className="mt-0.5 a-figure">{value}</p>
       {note && <p className="text-[12px] text-a-muted">{note}</p>}

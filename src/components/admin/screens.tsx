@@ -21,7 +21,7 @@ function AuthLayout({ icon, title, intro, step, children, footer }: { icon?: Rea
       />
       <main id="main" className="a-pop relative w-full max-w-[380px]">
         <div className="mb-6 flex flex-col items-center text-center">
-          <span className="mb-4 flex size-11 items-center justify-center rounded-xl border border-a-line bg-a-panel text-a-text shadow-a">{icon ?? <Lock className="size-5" />}</span>
+          <span className="mb-4 flex size-11 items-center justify-center a-card text-a-text shadow-a">{icon ?? <Lock className="size-5" />}</span>
           {step && (
             <ol aria-label="Sign-in steps" className="mb-3 flex items-center gap-2 text-[11.5px] text-a-faint">
               <li className={cx("flex items-center gap-1.5", step === 1 && "font-medium text-a-text")} aria-current={step === 1 ? "step" : undefined}>
@@ -36,7 +36,7 @@ function AuthLayout({ icon, title, intro, step, children, footer }: { icon?: Rea
           <h1 className="text-[20px] font-semibold tracking-[-0.02em]">{title}</h1>
           {intro && <div className="mt-1.5 text-[13.5px] text-a-muted">{intro}</div>}
         </div>
-        {children && <div className="rounded-xl border border-a-line bg-a-panel p-5 shadow-a">{children}</div>}
+        {children && <div className="a-card p-5 shadow-a">{children}</div>}
         <div className="mt-5 flex items-center justify-center gap-4 text-[12.5px] text-a-muted">
           {footer}
           <a href={`${basePath}/`} className="inline-flex items-center gap-1 hover:text-a-text">

@@ -51,8 +51,8 @@ export async function todaySuite(ctx) {
   await b.eval(`document.querySelector('[aria-label=${q(`Mark ${habit.name} done`)}]').click()`);
   await sleep(600);
   await open();
-  const after = await text();
-  ctx.check("today: a task completed here is saved", !after.includes("Today panel: overdue"));
+  // It moves from the to-do list to the "Behind you" log, so look at the list.
+  ctx.check("today: a task completed here is saved", !(await b.eval(`!!document.querySelector('[data-today-task=${q("Today panel: overdue")}]')`)));
   ctx.check("today: a habit ticked here is saved", !(await b.eval(`!!document.querySelector('[aria-label=${q(`Mark ${habit.name} done`)}]')`)));
   const saved = await api(`tasks?id=eq.${overdue.id}&select=status`);
   ctx.check("…as done in the database", saved[0]?.status === "done", JSON.stringify(saved));

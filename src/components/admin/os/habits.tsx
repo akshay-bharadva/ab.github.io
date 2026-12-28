@@ -141,7 +141,8 @@ export function HabitsScreen() {
               Something small you want to do every day, or a few times a week.
             </EmptyState>
           ) : (
-            <ul className="space-y-2">
+            <ul className="a-card divide-y divide-a-line overflow-x-auto">
+              <WeekHeader today={today} />
               {habits.map((h) => (
                 <HabitRow key={h.id} habit={h} days={byHabit.get(h.id)!} today={today} selected={h.id === openId} onOpen={() => setOpenId(h.id === openId ? null : h.id)} onSet={(day, v) => record(h, day, v)} />
               ))}
@@ -185,7 +186,8 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
   };
 
   return (
-    <li data-habit={habit.name} className={cx("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-a-panel px-4 py-3 shadow-a", selected ? "border-a-accent" : "border-a-line")}>
+    <li data-habit={habit.name} className={cx(ROW, "py-3", selected && "bg-a-accent-soft/50")}>
+      <div className="flex items-center justify-center">
       {habit.target === 1 ? (
         <button
           type="button"
@@ -194,7 +196,7 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
           onClick={() => set(today, done ? 0 : 1)}
           className={cx(
             "relative flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-            done ? cx(COLOR_CLASS[habit.color], "border-transparent text-white") : "border-a-line-strong text-transparent hover:text-a-faint",
+            done ? cx(COLOR_CLASS[habit.color], "border-transparent text-white") : "border-dashed border-a-line-strong text-transparent hover:text-a-faint",
           )}
         >
           <Check key={pop} className={cx("size-4", pop > 0 && done && "a-tick")} strokeWidth={3} />
@@ -206,7 +208,7 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
           <IconButton label={`One less ${habit.unit || "time"}`} disabled={value === 0} onClick={() => set(today, value - 1)}>
             <Minus className="size-4" />
           </IconButton>
-          <span className={cx("min-w-14 text-center text-[13px] tabular-nums", done && "font-semibold text-a-ok")} aria-live="polite">
+          <span className={cx("min-w-9 text-center text-[13px] tabular-nums", done && "font-semibold text-a-ok")} aria-live="polite">
             {value}/{habit.target}
           </span>
           <IconButton label={`One more ${habit.unit || "time"}`} onClick={() => set(today, value + 1)}>
@@ -215,24 +217,26 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
         </div>
       )}
 
-      <button type="button" onClick={onOpen} aria-expanded={selected} className="min-w-0 flex-1 text-left">
-        <span className={cx("flex items-center gap-2 text-[14px] font-medium", finished && "text-a-muted")}>
-          <span className={cx("size-2 shrink-0 rounded-full", COLOR_CLASS[habit.color])} />
+      </div>
+
+      <button type="button" onClick={onOpen} aria-expanded={selected} className="min-w-0 text-left">
+        <span className={cx("flex items-center gap-2 text-[14.5px] font-medium", finished && !done && "text-a-muted")}>
+          <span className={cx("size-2 shrink-0 rounded-full", COLOR_CLASS[habit.color])} aria-hidden />
           <span className="truncate">{habit.name}</span>
         </span>
-        <span className="mt-0.5 block text-[12px] text-a-muted">
+        <span className="mt-0.5 block truncate text-[12px] text-a-muted">
           {cadenceLabel(habit)}
           {habit.target > 1 && ` · ${habit.target} ${habit.unit}`.trimEnd()}
           {habit.cadence === "weekly" && ` · ${thisWeekCount(habit, days, today)} of ${habit.times_per_week} this week`}
         </span>
       </button>
 
-      <ol className="flex gap-1" aria-label="Last 7 days">
+      <ol className="contents" aria-label="Last 7 days">
         {week.map((day) => {
           const on = isDone(habit, days, day);
           const partial = !on && (days.get(day) ?? 0) > 0;
           return (
-            <li key={day}>
+            <li key={day} className={cx("flex justify-center", day === today && "bg-a-accent-soft/40")}>
               <button
                 type="button"
                 aria-pressed={on}
@@ -240,9 +244,8 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
                 title={dayLabel(day, "long")}
                 onClick={() => set(day, on ? 0 : habit.target)}
                 className={cx(
-                  "flex size-6 items-center justify-center rounded-md text-[10px] font-medium transition-colors",
-                  on ? cx(COLOR_CLASS[habit.color], "text-white") : partial ? cx(COLOR_CLASS[habit.color], "text-white opacity-40") : "bg-a-sunken text-a-faint hover:bg-a-hover",
-                  day === today && "ring-1 ring-a-line-strong ring-offset-1 ring-offset-a-panel",
+                  "flex size-7 items-center justify-center rounded-md text-[10px] font-semibold text-transparent transition-colors",
+                  on ? COLOR_CLASS[habit.color] : partial ? cx(COLOR_CLASS[habit.color], "opacity-40") : "border border-a-line-strong hover:bg-a-hover",
                 )}
               >
                 {dayLabel(day)}
@@ -252,10 +255,30 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
         })}
       </ol>
 
-      <span className={cx("inline-flex w-20 items-center justify-end gap-1 text-[12.5px] tabular-nums", s.current > 0 ? "text-a-text" : "text-a-faint")} title={`Best: ${s.best} ${s.unit}s`}>
+      <span className={cx("inline-flex items-center justify-end gap-1 text-[12.5px] font-medium tabular-nums", s.current > 0 ? "text-a-text" : "text-a-faint")} title={`Best: ${s.best} ${s.unit}s`}>
         <Flame className={cx("size-3.5", s.current > 0 ? "text-orange-500" : "")} />
         {streakLabel(s)}
       </span>
+    </li>
+  );
+}
+
+// One grid for the header and every row, so the seven days line up as columns.
+const ROW = "grid min-w-[620px] grid-cols-[104px_minmax(0,1fr)_repeat(7,40px)_84px] items-center gap-x-1 px-4";
+
+/** The days across the top of the habit list, today marked. */
+function WeekHeader({ today }: { today: string }) {
+  const week = Array.from({ length: 7 }, (_, i) => addDaysIso(today, i - 6));
+  return (
+    <li className={cx(ROW, "py-2 text-[11px] text-a-muted")} aria-hidden>
+      <span>Today</span>
+      <span>Habit</span>
+      {week.map((d) => (
+        <span key={d} className={cx("text-center tabular-nums", d === today && "font-semibold text-a-accent")}>
+          {dayLabel(d)} {Number(d.slice(8))}
+        </span>
+      ))}
+      <span className="text-right">Streak</span>
     </li>
   );
 }
@@ -268,7 +291,7 @@ function HabitForm({ initial, submitLabel, onSubmit, onCancel }: { initial?: For
   const set = (patch: Partial<FormValues>) => setV((x) => ({ ...x, ...patch }));
   return (
     <form
-      className={cx("space-y-3", !initial && "mb-4 rounded-xl border border-a-line bg-a-panel p-4 shadow-a")}
+      className={cx("space-y-3", !initial && "mb-4 a-card p-4 shadow-a")}
       onSubmit={async (e) => {
         e.preventDefault();
         if (!v.name.trim()) return;
@@ -352,7 +375,7 @@ function HabitPanel({
   const total = [...days.values()].filter((v) => v >= habit.target).length;
 
   return (
-    <aside aria-label={`${habit.name} details`} className="a-pop rounded-xl border border-a-line bg-a-panel shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
+    <aside aria-label={`${habit.name} details`} className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
       <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
         <p className="flex items-center gap-2 text-[14px] font-semibold">
           <span className={cx("size-2.5 rounded-full", COLOR_CLASS[habit.color])} />

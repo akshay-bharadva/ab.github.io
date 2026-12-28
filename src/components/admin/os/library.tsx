@@ -178,7 +178,7 @@ export function LibraryScreen() {
                 {feed.map((h) => {
                   const s = sources.find((x) => x.id === h.source_id)!;
                   return (
-                    <li key={h.id} className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
+                    <li key={h.id} className="a-card p-4 shadow-a">
                       <blockquote className="border-l-2 border-a-accent pl-3 text-[14px] leading-relaxed">{h.quote}</blockquote>
                       {h.note && <p className="mt-2 text-[13px] text-a-muted">{h.note}</p>}
                       <button type="button" className="mt-2 text-[12px] text-a-muted hover:text-a-text" onClick={() => setOpenId(s.id)}>
@@ -201,7 +201,7 @@ export function LibraryScreen() {
                   </EmptyState>
                 );
               return (
-                <ul className="divide-y divide-a-line overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a">
+                <ul className="divide-y divide-a-line overflow-hidden a-card shadow-a">
                   {list.map((s) => {
                     const Icon = KIND_ICON[s.kind];
                     const count = highlights.filter((h) => h.source_id === s.id).length;
@@ -314,7 +314,7 @@ function AddSource({ onAdd }: { onAdd: (row: Partial<Source>) => Promise<boolean
   return (
     <form
       aria-label="Add to the library"
-      className="space-y-2 rounded-xl border border-a-line bg-a-panel p-3 shadow-a"
+      className="space-y-2 a-card p-3 shadow-a"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!title.trim()) return setProblem("Add a title.");
@@ -406,7 +406,7 @@ function SourcePanel({
   };
 
   return (
-    <aside aria-label={`${source.title} details`} className="a-pop rounded-xl border border-a-line bg-a-panel shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
+    <aside aria-label={`${source.title} details`} className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[14px] font-semibold">{source.title}</p>
         <div className="flex items-center">

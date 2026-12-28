@@ -443,7 +443,7 @@ function WeekView({
   const hasAllDay = days.some((d) => onDay(occ, d).some((o) => o.allDay) || tasks.some((t) => t.due_on === d));
 
   return (
-    <div className="overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a" data-testid="week">
+    <div className="overflow-hidden a-card shadow-a" data-testid="week">
       <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))] overflow-y-hidden border-b border-a-line [scrollbar-gutter:stable]">
         <span />
         {days.map((d) => (
@@ -558,7 +558,7 @@ function MonthView({
   const month = anchor.slice(0, 7);
   const MAX = 3;
   return (
-    <div className="overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a" data-testid="month">
+    <div className="overflow-hidden a-card shadow-a" data-testid="month">
       <div className="grid grid-cols-7 border-b border-a-line">
         {WEEKDAYS.map((d) => (
           <p key={d} className="px-2 py-1.5 text-[11px] text-a-muted uppercase">
@@ -620,14 +620,14 @@ function AgendaView({ from, to, today, occ, tasks, colorOf, onPick }: { from: st
   const days = Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => addDaysIso(from, i)).filter((d) => onDay(occ, d).length || tasks.some((t) => t.due_on === d));
   if (!days.length)
     return (
-      <div className="rounded-xl border border-a-line bg-a-panel px-6 py-14 text-center shadow-a">
+      <div className="a-card px-6 py-14 text-center shadow-a">
         <CalendarDays className="mx-auto mb-2 size-5 text-a-faint" />
         <p className="text-[14px] font-medium">Nothing in the next six weeks</p>
         <p className="mt-1 text-[13px] text-a-muted pointer-coarse:hidden">Press N to add an event.</p>
       </div>
     );
   return (
-    <ol className="divide-y divide-a-line overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a" data-testid="agenda">
+    <ol className="divide-y divide-a-line overflow-hidden a-card shadow-a" data-testid="agenda">
       {days.map((d) => (
         <li key={d} className="grid grid-cols-[120px_minmax(0,1fr)] gap-3 px-4 py-2.5">
           <p className={cx("text-[13px]", d === today ? "font-semibold text-a-accent" : "text-a-muted")}>
@@ -790,7 +790,7 @@ function EventPanel({
   };
 
   return (
-    <aside aria-label={existing ? "Edit event" : "New event"} className="a-pop rounded-xl border border-a-line bg-a-panel shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
+    <aside aria-label={existing ? "Edit event" : "New event"} className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
       <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
         <p className="text-[14px] font-semibold">{existing ? "Event" : "New event"}</p>
         <IconButton label="Close event" onClick={onClose}>

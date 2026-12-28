@@ -31,7 +31,7 @@ export function GoalTicks({ note, onSaved, onError }: { note: Note; onSaved: (n:
   return (
     <ul className="space-y-1" aria-label="Focus goals">
       {goals.map((g, i) => (
-        <li key={i} className="flex items-start gap-2 text-[13px]" data-goal={g.text}>
+        <li key={i} className="flex items-start gap-2.5 py-1 text-[14px]" data-goal={g.text}>
           <input type="checkbox" checked={g.done} onChange={() => tick(i)} aria-label={g.text} className="mt-0.5 size-4 shrink-0 accent-[var(--a-accent)]" />
           <span className={cx("min-w-0", g.done && "text-a-muted line-through decoration-a-faint")}>{g.text}</span>
         </li>
@@ -115,19 +115,20 @@ export function WeekFocus({ version = 0 }: { version?: number }) {
   const put = (n: Note) => setNotes((ns) => (ns ? [...ns.filter((x) => x.id !== n.id), n] : [n]));
 
   return (
-    <section aria-label="This week’s goals" data-testid="week-focus" className="mb-4 rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
-      <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-a-muted">
-        <Target className="size-3.5" aria-hidden />
-        <span>This week’s goals</span>
+    <section aria-label="This week’s goals" data-testid="week-focus" className="mb-4 a-card p-6">
+      <div className="mb-3 flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="a-title">This week’s goals</h2>
+          {goals.length > 0 && !editing && (
+            <p className="mt-0.5 text-[12.5px] text-a-muted tabular-nums">
+              {goals.filter((g) => g.done).length} of {goals.length} done
+            </p>
+          )}
+        </div>
         {goals.length > 0 && !editing && (
-          <>
-            <span className="ml-auto font-normal tabular-nums">
-              {goals.filter((g) => g.done).length} of {goals.length}
-            </span>
-            <button type="button" onClick={() => setEditing(true)} className="font-normal hover:text-a-text">
-              Edit
-            </button>
-          </>
+          <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-a-line px-3 py-1 text-[12.5px] text-a-muted hover:bg-a-hover hover:text-a-text">
+            Edit
+          </button>
         )}
       </div>
       <OsProblem error={error} />
@@ -169,11 +170,11 @@ export function ReviewFocus({ monday, notes, onSaved, onError }: { monday: strin
   const carry = theseGoals.filter((g) => !g.done).map((g) => g.text);
 
   return (
-    <section aria-label="Week goals" data-testid="review-week-focus" className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
+    <section aria-label="Week goals" data-testid="review-week-focus" className="a-card p-4 shadow-a">
       <h2 className="mb-2 flex items-center gap-1.5 a-label">
         <Target className="size-3.5" aria-hidden /> This week’s goals
         {theseGoals.length > 0 && (
-          <span className="ml-auto font-normal tabular-nums">
+          <span className="ml-auto font-normal tracking-normal normal-case tabular-nums">
             {theseGoals.filter((g) => g.done).length} of {theseGoals.length} done
           </span>
         )}
@@ -183,7 +184,7 @@ export function ReviewFocus({ monday, notes, onSaved, onError }: { monday: strin
       <h2 className="mt-4 mb-2 flex items-center gap-1.5 a-label">
         <Target className="size-3.5" aria-hidden /> Next week’s goals
         {upcoming && !editing && (
-          <button type="button" onClick={() => setEditing(true)} className="ml-auto font-normal hover:text-a-text">
+          <button type="button" onClick={() => setEditing(true)} className="ml-auto font-normal tracking-normal normal-case hover:text-a-text">
             Edit
           </button>
         )}

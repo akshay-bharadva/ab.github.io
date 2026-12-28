@@ -13,7 +13,7 @@ import { DailyHome } from "./os/daily";
 import { DayRitual } from "./os/rituals";
 import { WeekFocus } from "./os/week-goals";
 import { YearCard } from "./os/year";
-import { TodayPanel } from "./os/today";
+import { TodayBoard } from "./os/today";
 import { EnrollTotp, GateNotice, SignOutButton } from "./screens";
 import { useToast } from "./toast";
 import { useAdminGate } from "./use-admin-gate";
@@ -51,7 +51,7 @@ function Stat({ icon: Icon, label, value, note, href }: { icon: typeof FileText;
       {note && <p className="mt-2 text-[12px] text-a-muted">{note}</p>}
     </>
   );
-  const cls = "block rounded-xl border border-a-line bg-a-panel p-4 shadow-a";
+  const cls = "block a-card p-4 shadow-a";
   return href ? (
     <Link href={href} className={cx(cls, "transition-colors hover:border-a-line-strong")}>
       {body}
@@ -110,7 +110,7 @@ export function DashboardScreen() {
       <Notice tone="bad">{error}</Notice>
 
       {/* Health strip */}
-      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-a-line bg-a-panel px-4 py-3 text-[13px] shadow-a">
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 a-card px-4 py-3 text-[13px] shadow-a">
         {!data ? (
           <Skeleton className="h-4 w-80" />
         ) : (
@@ -264,32 +264,24 @@ export function TodayScreen() {
   const stale = site ? daysSince(site.last_heartbeat) > 4 : false;
 
   return (
-    <Shell title="Today">
-      {/* The band: the date, the greeting at the largest size in the admin,
-          and capture, the one thing to do first. */}
-      <header data-testid="today-hero">
-        <p className="a-label">{new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}</p>
-        <h1 className="a-display mt-2">{greeting()}</h1>
-        <div className="mt-6 max-w-3xl [&>*]:mb-0">
-          <CaptureBox />
-        </div>
-      </header>
-      {/* The morning plan or evening wrap-up beside this week's goals; either
-          takes the full width when the other has nothing to show. */}
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] [&>*]:m-0 [&>:only-child]:col-span-full">
-        <DayRitual />
-        <WeekFocus version={version} />
-      </div>
-      <div className="mt-4 flex flex-col gap-4 [&>*]:m-0">
-        <TodayPanel version={version} />
+    <Shell title="Today" wide>
+      <TodayBoard
+        version={version}
+        greeting={greeting()}
+        capture={<CaptureBox hero />}
+        aside={
+          <>
+            <DayRitual />
+            <WeekFocus version={version} />
+          </>
+        }
+      >
         <DailyHome version={version} />
         <YearCard version={version} />
-      </div>
-
       <Link
         href="/admin/site/"
         data-testid="site-glance"
-        className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-a-line bg-a-panel px-4 py-2.5 text-[13px] shadow-a transition-colors hover:bg-a-hover"
+        className="flex flex-wrap items-center gap-x-5 gap-y-1 a-card px-5 py-3.5 text-[13px] transition-colors hover:bg-a-hover"
       >
         <span className="font-medium">Site</span>
         {!site ? (
@@ -307,6 +299,7 @@ export function TodayScreen() {
         )}
         <ArrowRight className="ml-auto size-3.5 text-a-faint" aria-hidden />
       </Link>
+      </TodayBoard>
     </Shell>
   );
 }

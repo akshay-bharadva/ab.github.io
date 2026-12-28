@@ -22,7 +22,7 @@ export function DocForm({ sections, ...ctx }: FormCtx & { sections: Section[] })
     <Ctx.Provider value={ctx}>
       <div className="space-y-5">
         {sections.map((s) => (
-          <section key={s.title} id={`s-${s.title.toLowerCase().replace(/\W+/g, "-")}`} className="scroll-mt-20 rounded-xl border border-a-line bg-a-panel shadow-a">
+          <section key={s.title} id={`s-${s.title.toLowerCase().replace(/\W+/g, "-")}`} className="scroll-mt-20 a-card shadow-a">
             <header className="border-b border-a-line px-5 py-3">
               <h2 className="a-title">{s.title}</h2>
               {s.description && <p className="mt-0.5 text-[12.5px] text-a-muted">{s.description}</p>}

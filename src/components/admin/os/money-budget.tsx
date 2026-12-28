@@ -89,7 +89,7 @@ export function BudgetTab({ api }: { api: MoneyApi }) {
           ["Budgeted", formatMoney(totalBudget, currency), ""],
           ["Left to spend", totalBudget ? formatMoney(totalBudget - totalSpent, currency) : "—", totalBudget - totalSpent < 0 ? "text-a-bad" : ""],
         ].map(([label, value, tone]) => (
-          <div key={label} className="rounded-xl border border-a-line bg-a-panel px-4 py-3 shadow-a">
+          <div key={label} className="a-card px-4 py-3 shadow-a">
             <dt className="text-[12px] text-a-muted">{label}</dt>
             <dd className={cx("mt-0.5 text-[18px] font-semibold tabular-nums", tone)}>{value}</dd>
           </div>
@@ -122,7 +122,7 @@ export function BudgetTab({ api }: { api: MoneyApi }) {
           </Button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a">
+        <div className="overflow-hidden a-card shadow-a">
           <div className="grid grid-cols-[minmax(0,1.3fr)_120px_minmax(0,2fr)_110px] gap-3 border-b border-a-line px-4 py-2 text-[11.5px] font-medium text-a-muted max-sm:hidden">
             <span>Category</span>
             <span className="text-right">Budget</span>
@@ -187,7 +187,7 @@ function CategoryManager({ api }: { api: MoneyApi }) {
   const used = (id: string) => txns.filter((t) => t.category_id === id).length;
 
   return (
-    <details className="rounded-xl border border-a-line bg-a-panel shadow-a">
+    <details className="a-card shadow-a">
       <summary className="cursor-pointer px-4 py-2.5 text-[13px] font-medium">Categories ({categories.length})</summary>
       <div className="space-y-3 border-t border-a-line p-4">
         <ul className="flex flex-wrap gap-1.5">

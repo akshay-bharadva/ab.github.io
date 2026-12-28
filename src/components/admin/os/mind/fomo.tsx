@@ -88,7 +88,7 @@ function Fomo() {
         ) : past.length === 0 ? (
           <p className="text-[13px] text-a-muted">Your choices will collect here: a record of what you said yes to.</p>
         ) : (
-          <ul className="divide-y divide-a-line rounded-xl border border-a-line bg-a-panel" data-testid="fomo-history">
+          <ul className="divide-y divide-a-line a-card" data-testid="fomo-history">
             {past.map((e) => (
               <li key={e.id} className="flex items-center gap-3 px-3 py-2">
                 <div className="min-w-0 flex-1">

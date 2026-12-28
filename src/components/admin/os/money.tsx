@@ -12,9 +12,6 @@ import {
   cents,
   formatMoney,
   guessCurrency,
-  monthFlow,
-  spendingPace,
-  monthEnd,
   monthOf,
   netWorth,
   normPayee,
@@ -26,7 +23,7 @@ import {
   type Category,
   type Txn,
 } from "@/lib/os/money";
-import { forecast, type Recurring } from "@/lib/os/money-plan";
+import type { Recurring } from "@/lib/os/money-plan";
 import { Shell } from "../admin-shell";
 import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
@@ -35,6 +32,8 @@ import { useAdminGate } from "../use-admin-gate";
 import { BudgetTab } from "./money-budget";
 import { ImportTab } from "./money-import";
 import { DuePanel, InsightsTab, RecurringTab } from "./money-plan";
+import { ComingUp, Ledger, MoneyHead, MonthAxis, WhereItGoes } from "./money-overview";
+import { CAPTURED, CaptureBox } from "./capture";
 import { COLOR_CLASS, OsProblem } from "./shared";
 
 type Tab = "overview" | "transactions" | "recurring" | "budget" | "insights" | "import";
@@ -85,6 +84,14 @@ export function MoneyScreen() {
     history.replaceState(null, "", `#${t}`);
   };
 
+  // Spending captured from the box at the top (or anywhere) shows up straight away.
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const refresh = () => setVersion((v) => v + 1);
+    window.addEventListener(CAPTURED, refresh);
+    return () => window.removeEventListener(CAPTURED, refresh);
+  }, []);
+
   useEffect(() => {
     if (screen !== "ready") return;
     // Recurring is newer: if its table isn't there yet, the rest of Money still works.
@@ -97,7 +104,7 @@ export function MoneyScreen() {
         recurring,
       });
     }, setError);
-  }, [screen]);
+  }, [screen, version]);
 
   const mainCurrency = useMemo(() => {
     const count = new Map<string, number>();
@@ -117,7 +124,7 @@ export function MoneyScreen() {
           <p className="mt-0.5 text-[13px] text-a-muted">Accounts, spending and budgets. Amounts are stored exactly, never rounded.</p>
         </div>
         {api && api.data.accounts.length > 0 && (
-          <div role="tablist" aria-label="Money" className="flex max-w-full overflow-x-auto rounded-lg border border-a-line bg-a-sunken p-0.5">
+          <div role="tablist" aria-label="Money" className="flex max-w-full overflow-x-auto rounded-full border border-a-line bg-a-panel p-1">
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -125,7 +132,7 @@ export function MoneyScreen() {
                 type="button"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className="shrink-0 rounded-md px-3 py-1 text-[13px] font-medium text-a-muted aria-selected:bg-a-panel aria-selected:text-a-text aria-selected:shadow-a"
+                className="shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium text-a-muted hover:text-a-text aria-selected:bg-a-sunken aria-selected:text-a-text"
               >
                 {t.label}
               </button>
@@ -241,7 +248,7 @@ const blankAccount = (currency: string): AccountDraft => ({ name: "", type: "che
 
 function FirstAccount({ api }: { api: MoneyApi }) {
   return (
-    <div className="mx-auto max-w-xl rounded-xl border border-a-line bg-a-panel p-6 shadow-a">
+    <div className="mx-auto max-w-xl a-card p-6 shadow-a">
       <Landmark className="mb-2 size-5 text-a-faint" />
       <h2 className="a-h2">Start with an account</h2>
       <p className="mt-1 mb-4 text-[13px] text-a-muted">A bank account, a card or your wallet. Then add transactions by hand or import your bank’s CSV export.</p>
@@ -271,55 +278,37 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
   const bal = useMemo(() => balances(accounts, txns), [accounts, txns]);
   const worth = netWorth(accounts, bal);
   const month = monthOf(todayIso());
-  const currencies = [...new Set(accounts.map((a) => a.currency))];
+
+  const main = worth.find((w) => w.currency === api.mainCurrency) ?? worth[0];
+  const rules = api.data.recurring ?? [];
 
   return (
-    <div className="space-y-6">
-      <DuePanel api={api} />
-      <section aria-label="Net worth" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {worth.map((w) => {
-          const ids = new Set(accounts.filter((a) => a.currency === w.currency).map((a) => a.id));
-          const flow = monthFlow(txns, month, ids);
-          const pace = spendingPace(txns, todayIso(), ids);
-          // With recurring rules for this currency: where the month should end.
-          const rules = (api.data.recurring ?? []).filter((r) => !r.paused && ids.has(r.account_id));
-          const end = rules.length ? forecast(accounts, txns, rules, w.currency, todayIso(), 31).find((p) => p.day === monthEnd(month)) : undefined;
-          return (
-            <div key={w.currency} className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a" data-net-worth={w.currency}>
-              <p className="text-[12px] text-a-muted">Net worth{currencies.length > 1 ? ` · ${w.currency}` : ""}</p>
-              <p className={cx("mt-1 text-[24px] font-semibold tracking-[-0.02em] tabular-nums", w.cents < 0 && "text-a-bad")}>{formatMoney(w.cents, w.currency)}</p>
-              <p className="mt-2 flex flex-wrap gap-x-3 text-[12px] text-a-muted tabular-nums">
-                <span>
-                  In this month <span className="text-a-ok">{formatMoney(flow.income, w.currency)}</span>
-                </span>
-                <span>
-                  Out <span className="text-a-text">{formatMoney(flow.spending, w.currency)}</span>
-                </span>
-              </p>
-              {pace && (
-                <p className={cx("mt-1 text-[12px]", pace.less ? "text-a-ok" : "text-a-muted")} data-testid="spending-pace">
-                  Spending: {pace.line}
-                </p>
-              )}
-              {end && (
-                <p className="mt-1 text-[12px] text-a-muted" data-testid="month-end">
-                  By the month’s end, about <span className="text-a-text tabular-nums">{formatMoney(end.cents, w.currency)}</span>
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </section>
-
-      <section aria-label="Accounts">
-        <div className="mb-2 flex items-center justify-between">
+    <div className="space-y-4">
+      {/* The month is the axis: a sentence and figures, the month day by day,
+          then what's ahead, where the money goes and the latest entries. */}
+      <div className="grid gap-x-8 gap-y-8 xl:grid-cols-12">
+        {main && (
+          <>
+            <MoneyHead accounts={accounts} txns={txns} rules={rules} currency={main.currency} worth={worth} month={month} capture={<CaptureBox hero />}>
+              <div className="xl:col-span-12 [&>*]:m-0">
+                <DuePanel api={api} />
+              </div>
+            </MoneyHead>
+            <MonthAxis accounts={accounts} txns={txns} rules={rules} currency={main.currency} month={month} />
+            <ComingUp rules={rules} accounts={accounts} currency={main.currency} onOpen={() => onTab("recurring")} />
+            <WhereItGoes categories={api.data.categories} budgets={api.data.budgets} txns={txns} accounts={accounts} currency={main.currency} month={month} onOpen={() => onTab("budget")} />
+            <Ledger txns={txns} categories={api.data.categories} accounts={accounts} onOpen={() => onTab("transactions")} />
+          </>
+        )}
+      <section aria-label="Accounts" className="min-w-0 xl:col-span-12">
+        <div className="mb-3 flex items-center justify-between">
           <h2 className="a-h2">Accounts</h2>
           <Button variant="secondary" size="sm" icon={<Plus className="size-3.5" />} onClick={() => setAdding((a) => !a)}>
             Add account
           </Button>
         </div>
         {adding && (
-          <div className="mb-3 rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
+          <div className="mb-3 a-card p-4 shadow-a">
             <AccountForm
               initial={blankAccount(api.mainCurrency)}
               submitLabel="Add account"
@@ -336,7 +325,7 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
             />
           </div>
         )}
-        <ul className="divide-y divide-a-line overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a">
+        <ul className="divide-y divide-a-line/70 overflow-hidden a-card">
           {accounts.map((a) =>
             editing?.id === a.id ? (
               <li key={a.id} className="space-y-3 p-4">
@@ -382,7 +371,7 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
                 />
               </li>
             ) : (
-              <li key={a.id} className="flex items-center gap-3 px-4 py-3" data-account={a.name}>
+              <li key={a.id} className="flex items-center gap-3 px-5 py-3.5" data-account={a.name}>
                 <Wallet className="size-4 shrink-0 text-a-faint" />
                 <button type="button" onClick={() => onOpenAccount(a.id)} className="min-w-0 flex-1 text-left">
                   <span className="block truncate text-[14px] font-medium">{a.name}</span>
@@ -391,7 +380,7 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
                     {a.institution && ` · ${a.institution}`}
                   </span>
                 </button>
-                <span className={cx("text-[14px] font-medium tabular-nums", (bal.get(a.id) ?? 0) < 0 && "text-a-bad")} data-balance>
+                <span className={cx("text-[15px] font-semibold tabular-nums", (bal.get(a.id) ?? 0) < 0 && "text-a-bad")} data-balance>
                   {formatMoney(bal.get(a.id) ?? 0, a.currency)}
                 </span>
                 <Button variant="ghost" size="sm" onClick={() => setEditing(a)}>
@@ -402,6 +391,7 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
           )}
         </ul>
       </section>
+      </div>
 
       {api.data.categories.length === 0 ? (
         <section className="rounded-xl border border-dashed border-a-line-strong p-4 text-[13px]">
@@ -568,7 +558,7 @@ function TransactionsTab({ api, accountFilter, setAccountFilter }: { api: MoneyA
             {txns.length ? "Try another filter." : "Add one above, or import your bank’s CSV export."}
           </EmptyState>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a">
+          <div className="overflow-hidden a-card shadow-a">
             {days.map((day) => (
               <section key={day} aria-label={dayLabel(day)}>
                 <h3 className="border-b border-a-line bg-a-sunken/70 px-4 py-1 text-[11.5px] font-medium text-a-muted">{dayLabel(day)}</h3>
@@ -683,7 +673,7 @@ function AddTransaction({ api, memory, payees, defaultAccount }: { api: MoneyApi
   return (
     <form
       aria-label="Add a transaction"
-      className="space-y-3 rounded-xl border border-a-line bg-a-panel p-4 shadow-a"
+      className="space-y-3 a-card p-4 shadow-a"
       onSubmit={async (e) => {
         e.preventDefault();
         const raw = parseMoney(d.amount);
@@ -830,7 +820,7 @@ function EditTransaction({ txn, api, onClose, onSaved, onDelete }: { txn: Txn; a
   const transfer = Boolean(txn.transfer_id);
 
   return (
-    <aside aria-label="Edit transaction" className="a-pop rounded-xl border border-a-line bg-a-panel shadow-a xl:sticky xl:top-16">
+    <aside aria-label="Edit transaction" className="a-pop a-card shadow-a xl:sticky xl:top-16">
       <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
         <p className="text-[14px] font-semibold">{transfer ? "Transfer" : "Transaction"}</p>
         <IconButton label="Close" onClick={onClose}>

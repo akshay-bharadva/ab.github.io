@@ -57,7 +57,7 @@ export function useSaveCapture(after?: () => void) {
   };
 }
 
-export function CaptureBox({ autoFocus = false, onSaved, onEmptyEscape }: { autoFocus?: boolean; onSaved?: () => void; onEmptyEscape?: () => void } = {}) {
+export function CaptureBox({ autoFocus = false, onSaved, onEmptyEscape, hero = false }: { autoFocus?: boolean; onSaved?: () => void; onEmptyEscape?: () => void; hero?: boolean } = {}) {
   const [ctx, setCtx] = useState<CaptureContext | null>(null);
   const [text, setText] = useState("");
   const [pick, setPick] = useState(0);
@@ -114,9 +114,9 @@ export function CaptureBox({ autoFocus = false, onSaved, onEmptyEscape }: { auto
   };
 
   return (
-    <section aria-label="Clear your head" data-testid="capture" className="mb-4 rounded-xl border border-a-line bg-a-panel shadow-a focus-within:border-a-line-strong">
+    <section aria-label="Clear your head" data-testid="capture" className={cx("a-card focus-within:border-a-line-strong", hero ? "rounded-2xl" : "mb-4")}>
       <form
-        className="flex items-center gap-2 px-3"
+        className={cx("flex items-center gap-2", hero ? "px-5" : "px-3")}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -150,7 +150,7 @@ export function CaptureBox({ autoFocus = false, onSaved, onEmptyEscape }: { auto
           }}
           placeholder={`Clear your head… try “${EXAMPLES[example]}”`}
           aria-describedby="capture-preview"
-          className="h-12 min-w-0 flex-1 bg-transparent text-[14.5px] outline-none placeholder:text-a-faint"
+          className={cx("min-w-0 flex-1 bg-transparent outline-none placeholder:text-a-faint", hero ? "h-14 text-[16px]" : "h-12 text-[14.5px]")}
         />
         {text.trim() ? (
           <button type="submit" disabled={!chosen || busy} className={cx(buttonClass("primary", "sm"), "shrink-0")}>

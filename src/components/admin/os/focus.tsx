@@ -199,16 +199,16 @@ export function FocusScreen() {
         <Skeleton className="h-72 rounded-xl" />
       ) : (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <section aria-label="Timer" className="rounded-xl border border-a-line bg-a-panel p-6 shadow-a" data-state={running ? "running" : breakUntil ? "break" : finished ? "finished" : "idle"}>
+          <section aria-label="Timer" className="a-card grid gap-3 p-3 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" data-state={running ? "running" : breakUntil ? "break" : finished ? "finished" : "idle"}>
+            <Dial
+              label={running ? taskTitle(running.task_id) : breakUntil ? "Break" : "Ready when you are"}
+              time={running ? clock(remaining(running, now)) : breakUntil ? clock(breakLeft) : `${minutes}:00`}
+              progress={running ? Math.min(1, focusedMin(running, now) / running.planned_min) : 0}
+              live={Boolean(running)}
+            />
+            <div className="flex min-w-0 flex-col justify-center p-3 md:p-5">
             {running ? (
               <div className="flex flex-col items-center gap-4 text-center">
-                <p className="text-[13px] text-a-muted">{taskTitle(running.task_id)}</p>
-                <p className="text-[64px] leading-none font-semibold tracking-[-0.03em] tabular-nums" role="timer" aria-live="off" data-testid="clock">
-                  {clock(remaining(running, now))}
-                </p>
-                <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-a-sunken" aria-hidden>
-                  <div className="h-full rounded-full bg-a-accent transition-[width] duration-1000 ease-linear" style={{ width: `${Math.min(100, (focusedMin(running, now) / running.planned_min) * 100)}%` }} />
-                </div>
                 <p className="text-[12.5px] text-a-muted">
                   Started {hhmm(running.started_at)} · ends {hhmm(new Date(plannedEnd(running)).toISOString())}
                 </p>
@@ -232,9 +232,6 @@ export function FocusScreen() {
             ) : breakUntil ? (
               <div className="flex flex-col items-center gap-4 text-center">
                 <Coffee className="size-6 text-a-faint" />
-                <p className="text-[48px] leading-none font-semibold tabular-nums" role="timer">
-                  {clock(breakLeft)}
-                </p>
                 <p className="text-[13px] text-a-muted">Stand up, look away from the screen, drink some water.</p>
                 <Button variant="secondary" onClick={() => setBreakUntil(null)}>
                   Skip the break
@@ -298,9 +295,9 @@ export function FocusScreen() {
                       role="radio"
                       aria-checked={minutes === p.minutes}
                       onClick={() => setMinutes(p.minutes)}
-                      className="rounded-lg border border-a-line px-3 py-2.5 text-left hover:bg-a-hover aria-checked:border-a-accent aria-checked:bg-a-accent-soft"
+                      className="rounded-2xl border border-a-line px-3 py-3 text-left hover:bg-a-hover aria-checked:border-a-text aria-checked:bg-a-panel"
                     >
-                      <span className="block text-[18px] font-semibold tabular-nums">{p.minutes} min</span>
+                      <span className="a-serif block text-[26px] leading-none tabular-nums">{p.minutes} min</span>
                       <span className="block text-[12px] text-a-muted">{p.label}</span>
                     </button>
                   ))}
@@ -315,10 +312,11 @@ export function FocusScreen() {
                 </div>
               </div>
             )}
+            </div>
           </section>
 
           <aside className="space-y-4">
-            <section aria-label="Today" className="flex items-center gap-4 rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
+            <section aria-label="Today" className="flex items-center gap-4 a-card p-4 shadow-a">
               <ProgressRing done={todayMin} total={goal} size={52} label={`${todayMin} of ${goal} minutes today`} text={`${Math.min(100, Math.round((todayMin / goal) * 100))}%`} />
               <div className="min-w-0 flex-1">
                 <p className="text-[13.5px] font-semibold" data-testid="focus-today">
@@ -336,7 +334,7 @@ export function FocusScreen() {
                 </label>
               </div>
             </section>
-            <section aria-label="This week" className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
+            <section aria-label="This week" className="a-card p-4 shadow-a">
               <div className="flex items-baseline justify-between">
                 <h2 className="a-title">Minutes of focus, last 7 days</h2>
                 <span className="flex items-center gap-1 text-[12px] text-a-muted" title="Days in a row with a session">
@@ -381,7 +379,7 @@ export function FocusScreen() {
               )}
             </section>
 
-            <section aria-label="Recent sessions" className="rounded-xl border border-a-line bg-a-panel shadow-a">
+            <section aria-label="Recent sessions" className="a-card shadow-a">
               <h2 className="border-b border-a-line px-4 py-2.5 a-title">Recent sessions</h2>
               {ended.length === 0 ? (
                 <p className="flex items-center gap-2 px-4 py-6 text-[13px] text-a-muted">
@@ -436,5 +434,27 @@ function RecentSession({ s, title, onDelete }: { s: FocusSession; title: string;
         </IconButton>
       )}
     </li>
+  );
+}
+
+/** The timer: the time in large serif numerals inside a ring that fills as the session runs. */
+function Dial({ label, time, progress, live }: { label: string; time: string; progress: number; live: boolean }) {
+  const r = 120;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="flex min-h-80 flex-col items-center justify-center rounded-[calc(var(--a-radius)-6px)] bg-a-sunken p-6">
+      <div className="relative size-64">
+        <svg viewBox="0 0 280 280" className="size-full -rotate-90" aria-hidden>
+          <circle cx="140" cy="140" r={r} fill="none" stroke="var(--a-line)" strokeWidth="6" />
+          <circle cx="140" cy="140" r={r} fill="none" stroke="var(--a-accent)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${progress * c} ${c}`} className="transition-[stroke-dasharray] duration-1000 ease-linear" />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <p className="line-clamp-2 max-w-40 text-[12.5px] font-medium text-a-muted">{label}</p>
+          <p className="a-serif mt-1 text-[68px] leading-none tabular-nums" role="timer" aria-live="off" data-testid={live ? "clock" : undefined}>
+            {time}
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }

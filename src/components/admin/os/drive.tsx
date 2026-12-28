@@ -197,7 +197,7 @@ export function DriveScreen() {
           </div>
 
           {jobs.length > 0 && (
-            <ul className="space-y-1 rounded-xl border border-a-line bg-a-panel p-2 text-[12.5px]" data-testid="jobs" aria-live="polite">
+            <ul className="space-y-1 a-card p-2 text-[12.5px]" data-testid="jobs" aria-live="polite">
               {jobs.map((j) => (
                 <li key={j.key} className="flex items-center gap-2 px-1">
                   {j.state === "failed" ? <X className="size-3.5 text-a-bad" /> : <Loader2 className={cx("size-3.5 text-a-muted", j.state === "uploading" && "animate-spin")} />}
@@ -222,7 +222,7 @@ export function DriveScreen() {
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3" data-testid="drive-items">
               {visibleFolders.map((f) => (
-                <li key={f.id} data-folder={f.name} className="group relative rounded-xl border border-a-line bg-a-panel hover:border-a-line-strong">
+                <li key={f.id} data-folder={f.name} className="group relative a-card hover:border-a-line-strong">
                   <button type="button" onClick={() => setHere(f.id)} className="flex w-full flex-col items-center gap-2 p-4 text-center" aria-label={`Open folder ${f.name}`}>
                     <FolderIcon className="size-10 text-a-accent" aria-hidden />
                     {renaming !== f.id && <span className="w-full truncate text-[12.5px] font-medium">{f.name}</span>}
@@ -266,7 +266,7 @@ export function DriveScreen() {
                       type="button"
                       onClick={() => setOpenId(f.id)}
                       aria-pressed={openId === f.id}
-                      className="flex w-full flex-col overflow-hidden rounded-xl border border-a-line bg-a-panel text-left hover:border-a-line-strong aria-pressed:border-a-accent"
+                      className="flex w-full flex-col overflow-hidden a-card text-left hover:border-a-line-strong aria-pressed:border-a-accent"
                     >
                       <span className="grid aspect-[4/3] w-full place-items-center bg-a-sunken">
                         {f.status !== "ready" ? (
@@ -385,7 +385,7 @@ function Preview({ file, folders, onClose, onSaved, onRemoved, onError }: { file
   const moveTargets = folders.filter((f) => f.id !== file.folder_id).map((f) => ({ id: f.id, label: folderPath(folders, f.id).map((x) => x.name).join(" / ") })).sort((a, b) => a.label.localeCompare(b.label));
 
   return (
-    <aside aria-label={`${file.name} details`} className="a-pop rounded-xl border border-a-line bg-a-panel shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto" data-testid="preview">
+    <aside aria-label={`${file.name} details`} className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto" data-testid="preview">
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[13.5px] font-semibold">{file.name}</p>
         <IconButton label="Close preview" onClick={onClose}>

@@ -287,10 +287,11 @@ export function InventoryScreen() {
                 <div className="space-y-4" data-testid="items">
                   {groups.map((g) => (
                     <section key={g.key}>
-                      <h2 className="mb-1.5 flex items-center gap-1.5 a-label">
+                      {/* A place's own name, so not set in small caps. */}
+                      <h2 className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-a-muted">
                         <Box className="size-3.5" /> {g.label}
                       </h2>
-                      <ul className="divide-y divide-a-line rounded-xl border border-a-line bg-a-panel">
+                      <ul className="divide-y divide-a-line a-card">
                         {g.list.map((i) => (
                           <Fragment key={i.id}>
                             <li className="flex items-center gap-3 px-3 py-2" data-item={i.name}>

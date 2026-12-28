@@ -86,7 +86,7 @@ export function MessagesScreen() {
       <PageTitle description="From your site’s contact form. Only you can read these.">Messages</PageTitle>
       <Notice tone="bad">{error}</Notice>
 
-      <div className="grid min-h-[60vh] overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a md:grid-cols-[360px_1fr]">
+      <div className="grid min-h-[60vh] overflow-hidden a-card shadow-a md:grid-cols-[360px_1fr]">
         {/* List */}
         <div className={cx("flex min-w-0 flex-col border-a-line md:border-r", open && "hidden md:flex")}>
           <div role="group" aria-label="Folders" className="flex gap-0.5 border-b border-a-line p-2 text-[12.5px]">

@@ -112,7 +112,7 @@ function Boards() {
           {[...boards]
             .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
             .map((b) => (
-              <li key={b.id} data-board={b.title} className="group relative rounded-xl border border-a-line bg-a-panel hover:border-a-line-strong">
+              <li key={b.id} data-board={b.title} className="group relative a-card hover:border-a-line-strong">
                 <Link href={`/admin/whiteboard/?id=${b.id}`} className="block px-4 py-3.5">
                   <span className="block truncate text-[14px] font-medium">{b.title}</span>
                   <span className="block text-[12px] text-a-muted">Edited {formatDay(dayKey(new Date(b.updated_at)), today)}</span>

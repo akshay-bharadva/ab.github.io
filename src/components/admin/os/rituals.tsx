@@ -33,6 +33,9 @@ function writeJson(key: string, value: unknown) {
   } catch {}
 }
 
+/** The wrap-up and day-end times the person set (or the defaults). */
+export const readRitualTimes = (): RitualTimes => readJson(TIMES_KEY, DEFAULT_TIMES);
+
 type Loaded = { tasks: Task[]; events: CalEvent[]; exceptions: EventException[] };
 
 async function load(): Promise<Loaded | null> {

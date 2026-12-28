@@ -631,7 +631,7 @@ function Settings({ urge, today, onSaved, onRemoved, onError }: { urge: Urge; to
     }
   };
   return (
-    <details className="rounded-xl border border-a-line bg-a-panel px-4 py-3 text-[13px]">
+    <details className="a-card px-4 py-3 text-[13px]">
       <summary className="cursor-pointer text-a-muted">Settings for {urge.name}</summary>
       <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_11rem_10rem]">
         <Field id="s-name" label="Name">

@@ -89,7 +89,7 @@ function Maps() {
           {[...maps]
             .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
             .map((m) => (
-              <li key={m.id} data-map={m.title} className="group relative rounded-xl border border-a-line bg-a-panel hover:border-a-line-strong">
+              <li key={m.id} data-map={m.title} className="group relative a-card hover:border-a-line-strong">
                 <Link href={`/admin/mindmaps/?id=${m.id}`} className="block px-4 py-3.5">
                   <span className="block truncate text-[14px] font-medium">{m.title}</span>
                   <span className="block text-[12px] text-a-muted">Edited {formatDay(dayKey(new Date(m.updated_at)), today)}</span>

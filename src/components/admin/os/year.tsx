@@ -80,16 +80,16 @@ export function YearCard({ version = 0 }: { version?: number }) {
       : `${grid.activeDays} of ${grid.daysSoFar} days with something done · best run ${grid.bestRun} day${grid.bestRun === 1 ? "" : "s"}`;
 
   return (
-    <section aria-label="Your year" data-testid="year" className="mb-4 rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
+    <section aria-label="Your year" data-testid="year" className="mb-4 a-card p-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <CalendarRange className="size-4 text-a-muted" aria-hidden />
         <h2 className="a-h2">Your {year}</h2>
         <span className="text-[12.5px] text-a-muted" data-testid="year-summary">
           {summary}
         </span>
-        <div role="radiogroup" aria-label="Colour days by" className="ml-auto flex rounded-md border border-a-line p-0.5 text-[12px]">
+        <div role="radiogroup" aria-label="Colour days by" className="ml-auto flex rounded-full bg-a-sunken p-1 text-[12.5px]">
           {(["mood", "done"] as const).map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => pick(m)} className={cx("rounded px-2 py-0.5 pointer-coarse:px-3 pointer-coarse:py-1.5", mode === m ? "bg-a-hover font-medium text-a-text" : "text-a-muted hover:text-a-text")}>
+            <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => pick(m)} className={cx("rounded-full px-3 py-1 pointer-coarse:px-3 pointer-coarse:py-1.5", mode === m ? "bg-a-panel font-medium text-a-text shadow-a" : "text-a-muted hover:text-a-text")}>
               {m === "mood" ? "Mood" : "Done"}
             </button>
           ))}

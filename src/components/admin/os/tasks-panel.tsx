@@ -46,7 +46,7 @@ export function TaskPanel({ task, all, projects, sections, deps, onPatch, onTogg
   const candidates = deps ? canBlock(task.id, deps, all).sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || a.title.localeCompare(b.title)) : [];
 
   return (
-    <aside aria-label="Task details" className="a-pop rounded-xl border border-a-line bg-a-panel shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
+    <aside aria-label="Task details" className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
       <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
         {parent ? (
           <button type="button" onClick={() => onOpen(parent.id)} className="inline-flex min-w-0 items-center gap-1 text-[12px] text-a-muted hover:text-a-text">

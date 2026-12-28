@@ -171,7 +171,7 @@ export function RemindersScreen() {
             {reminders.map((r) => {
               const next = now ? nextFire(r, now) : null;
               return (
-                <li key={r.id} className={cx("flex items-start gap-3 rounded-xl border border-a-line bg-a-panel p-3", !r.enabled && "opacity-60")} data-testid="reminder">
+                <li key={r.id} className={cx("flex items-start gap-3 a-card p-3", !r.enabled && "opacity-60")} data-testid="reminder">
                   <button
                     type="button"
                     role="switch"
@@ -338,7 +338,7 @@ function AddReminder({ onAdd }: { onAdd: (row: Partial<Reminder>) => Promise<Rem
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl border border-a-line bg-a-panel p-3" aria-label="New reminder">
+    <form onSubmit={submit} className="space-y-3 a-card p-3" aria-label="New reminder">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="r-title" label="Remind me to">
           <Input id="r-title" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="Drink water" />

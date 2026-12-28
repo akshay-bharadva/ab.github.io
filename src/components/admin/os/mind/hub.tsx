@@ -74,7 +74,7 @@ function MindHub() {
       <OsProblem error={error ?? loadError} />
       {day && <Waiting day={day} />}
       {low && (
-        <div className="a-pop flex items-start gap-3 rounded-xl border border-a-line bg-a-panel p-4" data-testid="low-note">
+        <div className="a-pop flex items-start gap-3 a-card p-4" data-testid="low-note">
           <div className="min-w-0 flex-1 text-[13px]">
             <p className="font-medium">It looks like the last couple of weeks have been heavy.</p>
             <p className="mt-0.5 text-a-muted">
@@ -127,7 +127,7 @@ function MindHub() {
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {group.list.map((t) => (
               <li key={t.href}>
-                <Link href={t.href} className="flex h-full gap-3 rounded-xl border border-a-line bg-a-panel p-4 transition-colors hover:border-a-line-strong hover:bg-a-hover">
+                <Link href={t.href} className="flex h-full gap-3 a-card p-4 transition-colors hover:border-a-line-strong hover:bg-a-hover">
                   <t.icon className="mt-0.5 size-5 shrink-0 text-a-accent" aria-hidden />
                   <span>
                     <span className="block text-[13.5px] font-medium">{t.title}</span>

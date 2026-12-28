@@ -161,7 +161,7 @@ function Untangle() {
               const x = cleanUntangle(e.data as Partial<UntangleData>);
               const isOpen = open === e.id;
               return (
-                <li key={e.id} className="rounded-xl border border-a-line bg-a-panel">
+                <li key={e.id} className="a-card">
                   <div className="flex items-center gap-2 px-3 py-2">
                     <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : e.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                       <ChevronDown className={cx("size-4 shrink-0 text-a-faint transition-transform", !isOpen && "-rotate-90")} aria-hidden />

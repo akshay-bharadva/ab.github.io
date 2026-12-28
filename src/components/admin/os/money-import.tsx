@@ -64,7 +64,7 @@ export function ImportTab({ api, onDone }: { api: MoneyApi; onDone: (accountId: 
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
+      <div className="a-card p-4 shadow-a">
         <h2 className="a-title">Import a bank statement</h2>
         <p className="mt-0.5 mb-3 text-[13px] text-a-muted">Export CSV from your bank’s website, then choose it here. It’s read in this browser; only the rows you import are saved. Rows already in the account are skipped, so importing the same file twice is safe.</p>
         <div className="flex flex-wrap items-end gap-3">
@@ -111,7 +111,7 @@ export function ImportTab({ api, onDone }: { api: MoneyApi; onDone: (accountId: 
       </div>
 
       {table.length > 0 && map && (
-        <div className="space-y-3 rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
+        <div className="space-y-3 a-card p-4 shadow-a">
           <h3 className="text-[13.5px] font-semibold">Columns</h3>
           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {columnSelect("date", "Date")}
@@ -191,7 +191,7 @@ export function ImportTab({ api, onDone }: { api: MoneyApi; onDone: (accountId: 
               Import {ready.length} transaction{ready.length === 1 ? "" : "s"}
             </Button>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-a-line bg-a-panel shadow-a">
+          <div className="overflow-x-auto a-card shadow-a">
             <table className="w-full text-[12.5px]">
               <thead className="border-b border-a-line text-left text-a-muted">
                 <tr>

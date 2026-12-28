@@ -185,7 +185,7 @@ function SitePreview({ source }: { source: string }) {
 
 function BodyEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="rounded-xl border border-a-line bg-a-panel px-5 py-4 shadow-a">
+    <div className="a-card px-5 py-4 shadow-a">
       <PageEditor
         kind="post"
         label="Body"
@@ -477,7 +477,7 @@ export function ContentEditor({ kind }: { kind: Kind }) {
           <BodyEditor value={form.body} onChange={(v) => set("body", v)} />
         </div>
 
-        <aside className="overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto">
+        <aside className="overflow-hidden a-card shadow-a lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto">
           <Section title="Publishing">
             <Field
               id="f-slug"

@@ -43,6 +43,7 @@ describe("weekReview", () => {
       ["Read", 2, 3],
       ["Gym", 1, 3],
     ]);
+    expect(r.habits![0].byDay).toEqual([true, true, false, false, false, false, false]);
     // A finished week counts all seven days.
     expect(weekReview({ habits: { habits: [daily], logs } }, MON, TODAY).habits![0].goal).toBe(7);
   });
@@ -143,7 +144,7 @@ describe("labels and the reflection note", () => {
 describe("the week in a sentence", () => {
   const base = { monday: "2026-12-07", sunday: "2026-12-13", days: [] };
   const tasks = (n: number) => ({ done: Array.from({ length: n }, (_, i) => ({ id: `t${i}` }) as Task), added: 0, carried: [] });
-  const habit = (done: number, goal: number) => ({ habit: { id: `h${done}${goal}` } as Habit, done, goal });
+  const habit = (done: number, goal: number) => ({ habit: { id: `h${done}${goal}` } as Habit, done, goal, byDay: [] });
 
   it("picks the best bits and compares tasks with the week before", () => {
     const week = { ...base, tasks: tasks(12), habits: [habit(7, 7), habit(3, 3), habit(1, 7), habit(0, 3)], focus: { minutes: 300, perDay: [], sessions: 4 } } as WeekReview;

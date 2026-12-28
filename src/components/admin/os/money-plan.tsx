@@ -162,7 +162,7 @@ function RuleForm({ api, initial, onDone }: { api: MoneyApi; initial: Draft; onD
   return (
     <form
       aria-label={d.id ? "Edit recurring" : "Add recurring"}
-      className="space-y-3 rounded-xl border border-a-line bg-a-panel p-4 shadow-a"
+      className="space-y-3 a-card p-4 shadow-a"
       onSubmit={async (e) => {
         e.preventDefault();
         const raw = parseMoney(d.amount);
@@ -352,7 +352,7 @@ export function RecurringTab({ api }: { api: MoneyApi }) {
           </EmptyState>
         )
       ) : (
-        <ul className="divide-y divide-a-line overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a" data-testid="recurring-list">
+        <ul className="divide-y divide-a-line overflow-hidden a-card shadow-a" data-testid="recurring-list">
           {sorted.map((r) => {
             const account = accounts.get(r.account_id);
             const c = cents(r.amount);
@@ -421,7 +421,7 @@ export function RecurringTab({ api }: { api: MoneyApi }) {
 
 function Panel({ title, children, testid, aside }: { title: string; children: React.ReactNode; testid: string; aside?: React.ReactNode }) {
   return (
-    <section aria-label={title} className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a" data-testid={testid}>
+    <section aria-label={title} className="a-card p-4 shadow-a" data-testid={testid}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="a-title">{title}</h2>
         {aside}

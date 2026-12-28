@@ -409,11 +409,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const collapsed = useCollapsed();
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-12 items-center gap-2.5 px-4">
-        <span className="flex size-6 items-center justify-center rounded-md bg-a-text text-[11px] font-bold text-a-bg">
+      <div className="flex h-16 items-center gap-3 px-5">
+        <span className="flex size-9 items-center justify-center rounded-full bg-a-text text-[13px] font-bold text-a-bg">
           A
         </span>
-        <span className="text-[13.5px] font-semibold">Admin</span>
+        <span className="a-serif text-[22px] leading-none">Admin</span>
       </div>
       <nav
         aria-label="Admin"
@@ -431,7 +431,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 aria-expanded={open}
                 aria-controls={id}
                 onClick={() => toggleGroup(g.group)}
-                className="group flex w-full items-center gap-1 rounded px-2 pb-1 text-left text-[11px] font-medium tracking-wide text-a-faint uppercase hover:text-a-muted pointer-coarse:py-1.5"
+                className="group flex w-full items-center gap-1 rounded px-3 pb-1.5 text-left text-[10.5px] font-semibold tracking-[0.12em] text-a-faint uppercase hover:text-a-muted pointer-coarse:py-1.5"
               >
                 <span className="flex-1">{g.group}</span>
                 <ChevronRight
@@ -451,7 +451,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                         href={n.href}
                         onClick={onNavigate}
                         aria-current={active ? "page" : undefined}
-                        className="flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] pointer-coarse:h-10 text-a-muted transition-colors hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-hover aria-[current=page]:font-medium aria-[current=page]:text-a-text"
+                        className="flex h-9 items-center gap-3 rounded-full px-3 text-[13.5px] pointer-coarse:h-10 text-a-muted transition-colors hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-accent-soft aria-[current=page]:font-medium aria-[current=page]:text-a-accent"
                       >
                         <n.icon className="size-4 shrink-0" />
                         <span className="flex-1">{n.label}</span>
@@ -664,7 +664,7 @@ function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label="Command menu"
-        className="a-pop w-full max-w-lg overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a-lg"
+        className="a-pop w-full max-w-lg overflow-hidden a-card shadow-a-lg"
       >
         <div className="flex items-center gap-2 border-b border-a-line px-3">
           <Search className="size-4 text-a-faint" aria-hidden />
@@ -782,8 +782,11 @@ export function Shell({
 
   return (
     <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-a-line bg-a-sunken lg:block">
-        <Sidebar />
+      {/* A floating panel, inset from the screen edge like the cards. */}
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 p-3 pr-0 lg:block">
+        <div className="a-card h-full overflow-hidden">
+          <Sidebar />
+        </div>
       </aside>
       {drawer && (
         <div
@@ -791,7 +794,7 @@ export function Shell({
           onClick={() => setDrawer(false)}
         >
           <aside
-            className="a-pop h-full w-64 border-r border-a-line bg-a-sunken"
+            className="a-pop h-full w-64 rounded-r-[var(--a-radius)] bg-a-panel shadow-a-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="absolute top-2 left-56">
@@ -805,7 +808,7 @@ export function Shell({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-a-line bg-a-bg/85 px-3 backdrop-blur sm:px-5">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 px-3 backdrop-blur-md sm:px-[var(--a-gutter)] [background:color-mix(in_oklch,var(--a-bg)_70%,transparent)]">
           <IconButton
             label="Open menu"
             className="lg:hidden"
@@ -844,10 +847,10 @@ export function Shell({
           <button
             type="button"
             onClick={() => setPalette(true)}
-            className="hidden h-8 items-center gap-2 rounded-md border border-a-line bg-a-panel px-2.5 text-[13px] text-a-faint transition-colors hover:text-a-muted sm:flex"
+            className="hidden h-9 w-64 items-center gap-2 rounded-full border border-a-card-line bg-a-panel px-3.5 text-[13px] text-a-faint shadow-a transition-colors hover:text-a-muted sm:flex"
           >
             <Search className="size-3.5" /> Search
-            <span className="ml-4 flex gap-0.5">
+            <span className="ml-auto flex gap-0.5">
               <Kbd>Ctrl</Kbd>
               <Kbd>K</Kbd>
             </span>

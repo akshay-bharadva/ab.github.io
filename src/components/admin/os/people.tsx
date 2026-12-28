@@ -143,7 +143,7 @@ export function PeopleScreen() {
                           type="button"
                           onClick={() => setOpenId(p.id)}
                           aria-pressed={openId === p.id}
-                          className="flex w-full items-center gap-3 rounded-xl border border-a-line bg-a-panel px-3 py-2.5 text-left hover:border-a-line-strong aria-pressed:border-a-accent"
+                          className="flex w-full items-center gap-3 a-card px-3 py-2.5 text-left hover:border-a-line-strong aria-pressed:border-a-accent"
                         >
                           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-a-accent-soft text-[13px] font-semibold text-a-accent" aria-hidden>
                             {initials(p.name)}
@@ -236,7 +236,7 @@ function PersonPanel({ person: p, log, folp, today, onClose, onSaved, onRemoved,
   };
 
   return (
-    <aside aria-label={`${p.name}`} className="a-pop rounded-xl border border-a-line bg-a-panel shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto" data-testid="person-panel">
+    <aside aria-label={`${p.name}`} className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto" data-testid="person-panel">
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[14px] font-semibold">{p.name}</p>
         <IconButton label="Close" onClick={onClose}>
