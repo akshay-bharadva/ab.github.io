@@ -42,6 +42,7 @@ export const EXPORT_TABLES: ExportTable[] = [
   { schema: "os", name: "treat_logs", label: "Treats had", group: "Mind", key: "id" },
   { schema: "os", name: "life_values", label: "Values", group: "Mind", key: "id" },
   { schema: "os", name: "identities", label: "Who you want to be", group: "Mind", key: "id" },
+  { schema: "os", name: "life_ratings", label: "Life wheel ratings", group: "Mind", key: "id" },
   { schema: "os", name: "memories", label: "Memories", group: "Mind", key: "id" },
   { schema: "os", name: "future_letters", label: "Letters to future you (including sealed ones)", group: "Mind", key: "id" },
   { schema: "os", name: "looking_forward", label: "Looking forward to", group: "Mind", key: "id" },

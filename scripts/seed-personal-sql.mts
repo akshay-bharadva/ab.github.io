@@ -19,7 +19,7 @@ export const ORDER = [
   "subjects", "topics",
   "sources",
   "reminders",
-  "life_values", "identities", "support_contacts", "self_talk", "good_things", "treats", "boundaries", "urges", "urge_plans",
+  "life_values", "identities", "life_ratings", "support_contacts", "self_talk", "good_things", "treats", "boundaries", "urges", "urge_plans",
   "people", "memories", "looking_forward", "future_letters",
   "places", "items",
   "feeds", "try_list",
@@ -35,7 +35,10 @@ const CONFLICT: Record<string, string[]> = {
   feeds: ["url"],
   categories: ["name", "kind"],
   budgets: ["category_id", "month"],
+  life_ratings: ["day", "area"],
 };
+/** The schema each table first appears in, past the base the seed needs. */
+const SINCE: Record<string, number> = { life_ratings: 25 };
 /** Column defaults the lookups above rely on. */
 const DEFAULTS: Record<string, Record<string, Value>> = { categories: { kind: "expense" } };
 /** Columns that only make sense at creation: never overwritten on a re-run. */
@@ -72,7 +75,8 @@ function literal(v: Value, keys: Map<string, string>): string {
   return quote(JSON.stringify(v));
 }
 
-export function toSql(seed: Seed, minSchema = 24): string {
+export function toSql(seed: Seed, base = 24): string {
+  const minSchema = Math.max(base, ...Object.entries(seed).filter(([, rows]) => rows?.length).map(([t]) => SINCE[t] ?? base));
   const unknown = Object.keys(seed).filter((t) => !(ORDER as readonly string[]).includes(t));
   if (unknown.length) throw new Error(`Unknown table(s): ${unknown.join(", ")}. Seedable: ${ORDER.join(", ")}.`);
 

@@ -22,6 +22,7 @@ import type { Feed, FeedItem, TryItem } from "./feeds";
 import type { PushDevice, Reminder } from "./reminders";
 import type { Urge, UrgeLog, UrgePlan } from "./urges";
 import type { GoodThing, Identity, LifeValue, SelfTalk, Treat, TreatLog } from "./self";
+import type { LifeRating } from "./wheel";
 
 export type Color = "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "violet" | "pink";
 export const COLORS: Color[] = ["gray", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"];
@@ -70,7 +71,7 @@ export type Note = {
   archived_at: string | null;
 };
 
-type Tables = { projects: Project; tasks: Task; task_sections: TaskSection; task_views: TaskView; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; recurring: Recurring; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder; memories: Memory; looking_forward: LookingForward; future_letters: FutureLetter; people: Person; interactions: Interaction; boundaries: Boundary; boundary_logs: BoundaryLog; urges: Urge; urge_plans: UrgePlan; urge_logs: UrgeLog; boards: Board; mindmaps: MindMap; places: Place; items: Item; feeds: Feed; feed_items: FeedItem; try_list: TryItem };
+type Tables = { projects: Project; tasks: Task; task_sections: TaskSection; task_views: TaskView; notes: Note; habits: Habit; calendars: Calendar; events: CalEvent; event_exceptions: EventException; accounts: Account; categories: Category; transactions: Txn; recurring: Recurring; budgets: Budget; focus_sessions: FocusSession; sources: Source; highlights: Highlight; subjects: Subject; topics: Topic; reviews: Review; study_sessions: StudySession; reminders: Reminder; push_subscriptions: PushDevice; checkins: Checkin; mind_entries: MindEntry; worries: Worry; support_contacts: SupportContact; self_talk: SelfTalk; good_things: GoodThing; treats: Treat; treat_logs: TreatLog; life_values: LifeValue; identities: Identity; files: DriveFile; folders: Folder; memories: Memory; looking_forward: LookingForward; future_letters: FutureLetter; people: Person; interactions: Interaction; boundaries: Boundary; boundary_logs: BoundaryLog; urges: Urge; urge_plans: UrgePlan; urge_logs: UrgeLog; boards: Board; mindmaps: MindMap; places: Place; items: Item; feeds: Feed; feed_items: FeedItem; try_list: TryItem; life_ratings: LifeRating };
 type Name = keyof Tables;
 
 /** Thrown when the database can't serve PersonalOS yet; `fix` says what to do. */
@@ -108,7 +109,7 @@ export async function listAll<N extends Name>(name: N): Promise<Tables[N][]> {
 }
 
 /** Every row of a table that has no archive state (events, skips). */
-export async function listRows<N extends "task_sections" | "task_views" | "events" | "event_exceptions" | "transactions" | "recurring" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts" | "self_talk" | "good_things" | "treat_logs" | "files" | "folders" | "memories" | "looking_forward" | "interactions" | "boundary_logs" | "urge_plans" | "urge_logs" | "places" | "feeds" | "feed_items" | "try_list">(name: N): Promise<Tables[N][]> {
+export async function listRows<N extends "task_sections" | "task_views" | "events" | "event_exceptions" | "transactions" | "recurring" | "budgets" | "focus_sessions" | "highlights" | "reviews" | "study_sessions" | "reminders" | "push_subscriptions" | "checkins" | "mind_entries" | "worries" | "support_contacts" | "self_talk" | "good_things" | "treat_logs" | "files" | "folders" | "memories" | "looking_forward" | "interactions" | "boundary_logs" | "urge_plans" | "urge_logs" | "places" | "feeds" | "feed_items" | "try_list" | "life_ratings">(name: N): Promise<Tables[N][]> {
   const db = await os();
   return every(() => db.from(name).select("*", { count: "exact" }).order("id"));
 }
@@ -172,6 +173,13 @@ export async function setHabitLog(habitId: string, day: string, value: number): 
   const { data, error } = await db.from("habit_logs").upsert({ habit_id: habitId, day, value } as never, { onConflict: "habit_id,day" }).select("*");
   raise(error);
   return data![0] as HabitLog;
+}
+
+/** A day's life-wheel ratings in one request; rating an area again that day replaces it. */
+export async function saveLifeRatings(rows: { day: string; area: string; score: number }[]): Promise<LifeRating[]> {
+  const { data, error } = await (await os()).from("life_ratings").upsert(rows as never, { onConflict: "day,area" }).select("*");
+  raise(error);
+  return (data ?? []) as LifeRating[];
 }
 
 /** Several rows in one request: one statement, so all or none are saved (transfers, imports). */

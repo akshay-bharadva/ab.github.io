@@ -117,4 +117,30 @@ export async function growSuite(ctx) {
   await click("Low");
   await click("Update");
   ctx.check("grow: on a low day, the Mind page brings back your kind words", Boolean(await b.waitFor(`document.querySelector('[data-testid=hold-on]')?.innerText.includes("doesn't define you")`)));
+
+  // ── The life wheel ──
+  const today = iso(now);
+  const monthAgo = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30));
+  await api("life_ratings", { method: "POST", body: JSON.stringify([{ day: monthAgo, area: "Health", score: 5 }, { day: monthAgo, area: "Money", score: 6 }]) });
+  await open("mind/wheel/");
+  ctx.check("wheel: a page to rate the areas of your life", (await b.eval(`document.querySelectorAll('main [data-area] [role=radiogroup]').length`)) === 8);
+  for (const label of ["Health: 7", "Money: 3", "Fun: 3", "Work: 8"]) await click(label);
+  await click("Save ratings");
+  await b.waitFor(`document.querySelector('[data-testid=wheel]')?.getAttribute('aria-label').includes('Health 7')`, 8000).catch(() => {});
+  const rated = await api(`life_ratings?day=eq.${today}&select=area,score`);
+  ctx.check("wheel: ratings are saved for today", rated.length === 4 && rated.some((r) => r.area === "Money" && r.score === 3), JSON.stringify(rated));
+  ctx.check("wheel: the wheel draws them", (await b.eval(`document.querySelector('[data-testid=wheel]').getAttribute('aria-label')`)).includes("Work 8"));
+  const start = await b.eval(`document.querySelector('[data-testid=wheel-start]')?.innerText ?? ''`);
+  ctx.check("wheel: it points at the lowest areas", start.includes("Money") && start.includes("Fun") && !start.includes("Work is lowest"), start);
+  ctx.check("wheel: …and what moved since last time", (await b.eval(`document.querySelector('[data-testid=wheel-moved]')?.innerText ?? ''`)).includes("Money 6 → 3"));
+  ctx.check("wheel: past ratings line up over time", (await b.eval(`document.querySelector('[data-testid=wheel-history]')?.innerText ?? ''`)).includes("Average"));
+  await click("Make Money a goal this week");
+  ctx.check("wheel: the lowest area can become this week's goal", Boolean(await b.waitFor(`document.querySelector('[data-testid=wheel-start]')?.innerText.includes('Added')`, 8000).catch(() => false)) && (await api("notes?select=body_md")).some((n) => n.body_md.includes("One small step for money")));
+  await click("Money: 4");
+  await click("Update ratings");
+  await sleep(700);
+  const again = await api(`life_ratings?day=eq.${today}&select=area,score`);
+  ctx.check("wheel: rating again the same day replaces it", again.length === 4 && again.find((r) => r.area === "Money")?.score === 4, JSON.stringify(again));
+  await open("review/");
+  ctx.check("wheel: the Weekly review shows it at a glance", Boolean(await b.waitFor(`document.querySelector('[data-testid=review-wheel]')?.innerText.includes('Lowest: Fun (3)')`, 10000).catch(() => false)));
 }

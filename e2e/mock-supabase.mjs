@@ -96,6 +96,7 @@ const db = {
   "os.categories": [],
   "os.transactions": [],
   "os.recurring": [],
+  "os.life_ratings": [],
   "os.budgets": [],
   "os.focus_sessions": [],
   "os.sources": [],
@@ -153,6 +154,7 @@ const OS_DEFAULTS = {
   "os.accounts": () => ({ type: "checking", institution: "", opening_balance: 0, sort_order: 0, archived_at: null }),
   "os.categories": () => ({ kind: "expense", color: "gray", sort_order: 0, archived_at: null }),
   "os.transactions": () => ({ payee: "", category_id: null, note: "", transfer_id: null, recurring_id: null }),
+  "os.life_ratings": () => ({ note: "" }),
   "os.recurring": () => ({ category_id: null, note: "", cadence: "monthly", every: 1, end_on: null, paused: false }),
   "os.budgets": () => ({}),
   "os.sources": () => ({ kind: "book", author: "", url: null, status: "want", rating: null, started_on: null, finished_on: null, tags: [], notes_md: "", archived_at: null }),
@@ -198,7 +200,7 @@ const OS_DEFAULTS = {
 
 // ── PostgREST-ish table access with the same rules as the migrations ──
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PUBLIC_READ = { "os.site_views": () => false, "os.feeds": () => false, "os.feed_items": () => false, "os.try_list": () => false, "os.places": () => false, "os.items": () => false, "os.boards": () => false, "os.mindmaps": () => false, "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.recurring": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.task_sections": () => false, "os.task_deps": () => false, "os.task_views": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
+const PUBLIC_READ = { "os.site_views": () => false, "os.feeds": () => false, "os.feed_items": () => false, "os.try_list": () => false, "os.places": () => false, "os.items": () => false, "os.boards": () => false, "os.mindmaps": () => false, "os.urges": () => false, "os.urge_plans": () => false, "os.urge_logs": () => false, "os.people": () => false, "os.interactions": () => false, "os.boundaries": () => false, "os.boundary_logs": () => false, "os.memories": () => false, "os.future_letters": () => false, "os.looking_forward": () => false, "os.folders": () => false, "os.files": () => false, "os.self_talk": () => false, "os.good_things": () => false, "os.treats": () => false, "os.treat_logs": () => false, "os.life_values": () => false, "os.identities": () => false, "os.checkins": () => false, "os.mind_entries": () => false, "os.worries": () => false, "os.support_contacts": () => false, "os.reminders": () => false, "os.push_subscriptions": () => false, "os.subjects": () => false, "os.topics": () => false, "os.reviews": () => false, "os.study_sessions": () => false, "os.sources": () => false, "os.highlights": () => false, "os.focus_sessions": () => false, "os.accounts": () => false, "os.categories": () => false, "os.transactions": () => false, "os.recurring": () => false, "os.life_ratings": () => false, "os.budgets": () => false, "os.calendars": () => false, "os.events": () => false, "os.event_exceptions": () => false, "os.habits": () => false, "os.habit_logs": () => false, "os.projects": () => false, "os.tasks": () => false, "os.task_sections": () => false, "os.task_deps": () => false, "os.task_views": () => false, "os.notes": () => false, posts: (r) => r.status === "published", projects: (r) => r.status === "published", site_documents: () => true, messages: () => false };
 const isOwnerReq = (req) => {
   const s = bearer(req);
   return Boolean(s && auth.ownerConfigured && s.sub === ACCOUNTS["owner@example.com"].id && s.aal === "aal2");
@@ -297,6 +299,10 @@ function checkRow(table, row, existingId) {
     if (!row.title || (row.url && !/^https?:\/\/\S+$/.test(row.url)) || (row.rating !== null && row.rating !== undefined && !(row.rating >= 1 && row.rating <= 5)))
       return { code: "23514", message: "violates check constraint" };
     if (row.started_on && row.finished_on && row.finished_on < row.started_on) return { code: "23514", message: "violates check constraint source_dates" };
+  }
+  if (table === "os.life_ratings") {
+    if (!row.area || row.area.length > 40 || !(row.score >= 1 && row.score <= 10) || (row.note ?? "").length > 500) return { code: "23514", message: "violates check constraint" };
+    if (db["os.life_ratings"].some((x) => x.day === row.day && x.area === row.area && x.id !== existingId)) return { code: "23505", message: "duplicate key value violates unique constraint" };
   }
   if (table === "os.topics" && (!row.title || !(Number(row.ease) >= 1.3 && Number(row.ease) <= 5))) return { code: "23514", message: "violates check constraint" };
   if (table === "os.reviews" && !(row.grade >= 0 && row.grade <= 3)) return { code: "23514", message: "violates check constraint" };

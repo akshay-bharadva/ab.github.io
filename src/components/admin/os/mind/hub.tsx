@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Check, Compass, Gift, Hourglass, Images, Leaf, Mail, MessageCircleHeart, Puzzle, Shield, Sparkles, Sun, Users, Waves, Wind, X } from "lucide-react";
+import { Bell, ChartPie, Check, Compass, Gift, Hourglass, Images, Leaf, Mail, MessageCircleHeart, Puzzle, Shield, Sparkles, Sun, Users, Waves, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { insertRow, listLetters, OsSetupError, saveCheckin } from "@/lib/os/db";
@@ -31,6 +31,7 @@ const GROW = [
   { href: "/admin/mind/good/", icon: Sun, title: "Good things", text: "Three good things a day, your wins, and kind words people said." },
   { href: "/admin/mind/treats/", icon: Gift, title: "Treats", text: "A menu of little kindnesses, by time, cost and energy." },
   { href: "/admin/mind/values/", icon: Compass, title: "Best version", text: "Your values, and who you are when you live by them." },
+  { href: "/admin/mind/wheel/", icon: ChartPie, title: "Life wheel", text: "Rate the areas of your life now and then; see what moved and where to start." },
   { href: "/admin/mind/memories/", icon: Images, title: "Memories", text: "Moments worth keeping, with photos, “On this day”, and things to look forward to." },
   { href: "/admin/mind/boundaries/", icon: Shield, title: "Boundaries", text: "What you will and won’t do, words to say it, and practice when one is tested." },
   { href: "/admin/mind/letters/", icon: Mail, title: "Letters to future you", text: "Write now, sealed until the day you choose." },

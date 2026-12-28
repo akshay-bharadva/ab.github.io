@@ -11,6 +11,13 @@ describe("seedId", () => {
 });
 
 describe("toSql", () => {
+  it("asks for the schema its tables need", () => {
+    expect(toSql({ projects: [{ key: "p", name: "P" }] })).toContain("need schema 24");
+    const sql = toSql({ life_ratings: [{ key: "h", day: "2026-12-27", area: "Health", score: 6 }] });
+    expect(sql).toContain("need schema 25");
+    expect(sql).toContain("on conflict (day, area) do update");
+  });
+
   it("upserts by id, resolves references and keeps parents first", () => {
     const sql = toSql({
       tasks: [{ key: "t", title: "It's done", project_id: ref("projects", "p"), tags: ["a", 'b"c'] }],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "./db";
-import { findGoals, formatGoals, goalsNote, nextWeek, parseGoals, setGoalDone } from "./week-goals";
+import { appendGoal, findGoals, formatGoals, goalsNote, nextWeek, parseGoals, setGoalDone } from "./week-goals";
 
 const note = (over: Partial<Note>): Note => ({ id: "n", title: "", body_md: "", folder: "", tags: [], pinned: false, journal_date: null, created_at: "", updated_at: "", archived_at: null, ...over });
 
@@ -32,5 +32,10 @@ describe("week goals", () => {
 
   it("plans for the week after the reviewed one", () => {
     expect(nextWeek("2026-12-21")).toBe("2026-12-28");
+  });
+
+  it("adds one goal to the end of the checklist", () => {
+    expect(appendGoal("- [ ] A\n", "B")).toBe("- [ ] A\n- [ ] B");
+    expect(appendGoal("", "One small step\nfor money")).toBe("- [ ] One small step for money");
   });
 });

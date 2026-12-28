@@ -50,3 +50,10 @@ export const goalsNote = (monday: string, goals: Goal[]) => ({ title: goalsTitle
 
 /** The week a review on `monday`'s week plans for: the one after it. */
 export const nextWeek = (monday: string) => addDaysIso(monday, 7);
+
+/** A body with one more goal at the end of its checklist (for "make it a goal"). */
+export function appendGoal(body: string, text: string): string {
+  const line = `- [ ] ${text.replace(/\s*\n\s*/g, " ").trim()}`;
+  const trimmed = body.replace(/\s+$/, "");
+  return trimmed ? `${trimmed}\n${line}` : line;
+}

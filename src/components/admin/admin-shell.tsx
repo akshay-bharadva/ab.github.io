@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, BellRing, Sparkles, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, Wind, X } from "lucide-react";
+import { BarChart3, ChartPie, BellRing, Sparkles, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -159,7 +159,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
         href: "/admin/mind/",
         label: "Check-in & tools",
         icon: HeartPulse,
-        match: (p) => p.startsWith("/admin/mind/") && !["worry", "ground", "kind", "good", "treats", "values", "memories", "letters", "boundaries", "urges", "insights"].some((x) => p.startsWith(`/admin/mind/${x}/`)),
+        match: (p) => p.startsWith("/admin/mind/") && !["worry", "ground", "kind", "good", "treats", "values", "wheel", "memories", "letters", "boundaries", "urges", "insights"].some((x) => p.startsWith(`/admin/mind/${x}/`)),
       },
       {
         href: "/admin/mind/worry/",
@@ -202,6 +202,12 @@ const NAV: { group: string; items: NavItem[] }[] = [
         label: "Best version",
         icon: Compass,
         match: (p) => p.startsWith("/admin/mind/values/"),
+      },
+      {
+        href: "/admin/mind/wheel/",
+        label: "Life wheel",
+        icon: ChartPie,
+        match: (p) => p.startsWith("/admin/mind/wheel/"),
       },
       {
         href: "/admin/mind/memories/",

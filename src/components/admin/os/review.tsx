@@ -12,6 +12,7 @@ import {
   NotebookPen,
   Timer,
   Wallet,
+  ChartPie,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -47,6 +48,7 @@ import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
 import { COLOR_CLASS, OsProblem } from "./shared";
 import { ReviewFocus } from "./week-goals";
+import { daysSince, lowest, snapshots, type LifeRating } from "@/lib/os/wheel";
 
 // History needed to review recent weeks; older weeks show what's still within it.
 const HISTORY_DAYS = 120;
@@ -113,6 +115,7 @@ export function ReviewScreen() {
   const [input, setInput] = useState<WeekInput | null>(null);
   const [notes, setNotes] = useState<Note[] | undefined>(undefined);
   const [error, setError] = useState<unknown>(null);
+  const [ratings, setRatings] = useState<LifeRating[] | undefined>(undefined);
 
   useEffect(() => {
     if (screen !== "ready") return;
@@ -132,6 +135,7 @@ export function ReviewScreen() {
       optional(listRows("worries")),
       optional(listAll("identities")),
       optional(listAll("life_values")),
+      optional(listRows("life_ratings")),
     ]).then(
       ([
         tasks,
@@ -149,7 +153,9 @@ export function ReviewScreen() {
         worries,
         identities,
         values,
+        ratings,
       ]) => {
+        setRatings(ratings);
         setInput({
           tasks,
           habits: habits && logs ? { habits, logs } : undefined,
@@ -427,6 +433,7 @@ export function ReviewScreen() {
                 </p>
               </Card>
             )}
+            {ratings && <WheelCard ratings={ratings} today={today} />}
           </div>
 
           {notes !== undefined && (
@@ -855,3 +862,58 @@ const isoOf = (ts: string) => {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+
+/** The life wheel at a glance: the latest average and lowest area, and a nudge when it's been a month. */
+function WheelCard({
+  ratings,
+  today,
+}: {
+  ratings: LifeRating[];
+  today: string;
+}) {
+  const latest = snapshots(ratings)[0];
+  const ago = latest ? daysSince(latest.day, today) : null;
+  const low = lowest(latest);
+  return (
+    <Card
+      icon={ChartPie}
+      title="Life wheel"
+      href="/admin/mind/wheel/"
+      testid="review-wheel"
+    >
+      {latest ? (
+        <>
+          <Big
+            note={`average, ${ago === 0 ? "rated today" : `${ago} day${ago === 1 ? "" : "s"} ago`}`}
+          >
+            {latest.average}
+          </Big>
+          {low.length > 0 && (
+            <p className="mt-1 text-[13px] text-a-muted">
+              Lowest: {low.map((l) => `${l.area} (${l.score})`).join(", ")}
+            </p>
+          )}
+          {ago !== null && ago >= 28 && (
+            <Link
+              href="/admin/mind/wheel/"
+              className="mt-2 inline-block text-[13px] text-a-accent hover:underline"
+            >
+              It’s been a while. Rate it again
+            </Link>
+          )}
+        </>
+      ) : (
+        <p className="text-[13px] text-a-muted">
+          Not rated yet.{" "}
+          <Link
+            href="/admin/mind/wheel/"
+            className="text-a-accent hover:underline"
+          >
+            Rate the areas of your life
+          </Link>{" "}
+          to see where a small step would help most.
+        </p>
+      )}
+    </Card>
+  );
+}
