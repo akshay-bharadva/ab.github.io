@@ -137,7 +137,7 @@ function Pass() {
       </Card>
 
       <section aria-labelledby="pass-h">
-        <h2 id="pass-h" className="mb-2 text-[15px] font-semibold">
+        <h2 id="pass-h" className="mb-2 a-h2">
           Thoughts you’ve let pass
         </h2>
         {entries === null ? (

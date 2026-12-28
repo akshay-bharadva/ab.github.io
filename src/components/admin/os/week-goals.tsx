@@ -170,7 +170,7 @@ export function ReviewFocus({ monday, notes, onSaved, onError }: { monday: strin
 
   return (
     <section aria-label="Week goals" data-testid="review-week-focus" className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
-      <h2 className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-a-muted">
+      <h2 className="mb-2 flex items-center gap-1.5 a-label">
         <Target className="size-3.5" aria-hidden /> This week’s goals
         {theseGoals.length > 0 && (
           <span className="ml-auto font-normal tabular-nums">
@@ -180,7 +180,7 @@ export function ReviewFocus({ monday, notes, onSaved, onError }: { monday: strin
       </h2>
       {these && theseGoals.length ? <GoalTicks note={these} onSaved={onSaved} onError={onError} /> : <p className="text-[13px] text-a-muted">No goals were set for this week.</p>}
 
-      <h2 className="mt-4 mb-2 flex items-center gap-1.5 text-[13px] font-medium text-a-muted">
+      <h2 className="mt-4 mb-2 flex items-center gap-1.5 a-label">
         <Target className="size-3.5" aria-hidden /> Next week’s goals
         {upcoming && !editing && (
           <button type="button" onClick={() => setEditing(true)} className="ml-auto font-normal hover:text-a-text">

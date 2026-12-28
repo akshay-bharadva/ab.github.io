@@ -148,7 +148,7 @@ function Untangle() {
       </Card>
 
       <section aria-labelledby="u-h">
-        <h2 id="u-h" className="mb-2 text-[15px] font-semibold">
+        <h2 id="u-h" className="mb-2 a-h2">
           Untangled before
         </h2>
         {entries === null ? (

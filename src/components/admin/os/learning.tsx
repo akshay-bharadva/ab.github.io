@@ -156,7 +156,7 @@ export function LearningScreen() {
 
         <div className="min-w-0 space-y-4">
           <header>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em]">
+            <h1 className="a-h1">
               {subjectId ? subjectOf(subjectId)?.name : "Learning"}
             </h1>
             {data && (

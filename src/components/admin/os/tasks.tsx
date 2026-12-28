@@ -317,7 +317,7 @@ export function TasksScreen() {
                   onError={setError}
                 />
               ) : (
-                <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{title}</h1>
+                <h1 className="a-h1">{title}</h1>
               )}
               {tasks && where.kind !== "project" && <DayTally tasks={tasks} today={today} />}
               <p className="hidden text-[12px] text-a-faint sm:block pointer-coarse:hidden">
@@ -776,7 +776,7 @@ function ProjectHeader({ project, onSaved, onDeleted, onError }: { project: Proj
         onChange={(e) => setName(e.target.value)}
         onBlur={() => (name.trim() && name.trim() !== project.name ? save({ name: name.trim() }) : setName(project.name))}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className="min-w-0 flex-1 rounded-md bg-transparent px-1 text-[22px] font-semibold tracking-[-0.02em] outline-none hover:bg-a-hover focus:bg-a-hover"
+        className="a-h1 min-w-0 flex-1 rounded-md bg-transparent px-1 outline-none hover:bg-a-hover focus:bg-a-hover"
       />
       <Select aria-label="Project colour" value={project.color} onChange={(e) => save({ color: e.target.value as Color })} className="w-28">
         {COLORS.map((c) => (

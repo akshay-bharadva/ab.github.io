@@ -4,12 +4,27 @@ import type { Home, Now, Site } from "@/lib/content/schemas";
 import type { PostSummary, ProjectSummary } from "@/lib/content/types";
 import { useLive } from "@/components/live-site";
 import Link from "next/link";
-import { Container } from "@/components/site-chrome";
 import { ThemeShowcase } from "@/components/theme";
-import { AvailabilityPill, Emphasis, PostList, ProjectCard, SectionHeading } from "@/components/ui";
+import {
+  AvailabilityPill,
+  Emphasis,
+  PostList,
+  ProjectRow,
+  Rail,
+} from "@/components/ui";
 import { formatDate } from "@/lib/site-url";
 
-export function HomeView({ built }: { built: { site: Site; home: Home; projects: ProjectSummary[]; posts: PostSummary[]; now: Now } }) {
+export function HomeView({
+  built,
+}: {
+  built: {
+    site: Site;
+    home: Home;
+    projects: ProjectSummary[];
+    posts: PostSummary[];
+    now: Now;
+  };
+}) {
   const site = useLive("site", built.site);
   const home = useLive("home", built.home);
   const projects = useLive("projects", built.projects);
@@ -22,112 +37,175 @@ export function HomeView({ built }: { built: { site: Site; home: Home; projects:
   const writing = posts.slice(0, home.writingCount);
   const latest = now.updates[0];
 
+  const cta =
+    "inline-flex h-12 items-center rounded-[var(--radius-sm)] px-6 font-medium transition";
+
   return (
-    <Container>
-      {/* Hero: who, what, proof and one action, all in the first viewport. */}
-      <section className="pb-16 pt-16 sm:pb-24 sm:pt-28">
-        {/* Two parallax layers: the headline drifts slower than the page. */}
-        <div className="parallax-slow">
-          <AvailabilityPill availability={site.availability} />
-          {home.hero.eyebrow && <p className="eyebrow mt-8">{home.hero.eyebrow}</p>}
-          <h1 className="mt-3 max-w-[18ch] text-step-4 leading-[1.05]" data-scramble>
+    <>
+      {/* Hero: who, what and one action fill the first screen. The headline is
+          the biggest thing on the site; everything else steps down from it. */}
+      <section className="bleed" aria-labelledby="hero-title">
+        <div className="flex min-h-[min(calc(100svh-4rem),58rem)] flex-col justify-between gap-14 pb-12 pt-10 sm:pb-16 sm:pt-14">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <AvailabilityPill availability={site.availability} />
+            {home.hero.eyebrow && (
+              <p className="eyebrow">{home.hero.eyebrow}</p>
+            )}
+          </div>
+
+          <h1
+            id="hero-title"
+            className="parallax-slow type-display max-w-[15ch]"
+            data-scramble
+          >
             <Emphasis text={home.hero.headline} />
           </h1>
-        </div>
-        <p className="parallax-fast mt-6 max-w-[58ch] text-step-1 leading-snug text-muted">{home.hero.sub}</p>
-        <div className="mt-9 flex flex-wrap items-center gap-3">
-          <Link
-            href={home.hero.primaryCta.href}
-            className="inline-flex h-11 items-center rounded-[var(--radius-sm)] bg-text px-5 font-medium text-bg transition-opacity hover:opacity-85"
-          >
-            {home.hero.primaryCta.label}
-          </Link>
-          {home.hero.secondaryCta && (
-            <Link
-              href={home.hero.secondaryCta.href}
-              className="inline-flex h-11 items-center rounded-[var(--radius-sm)] border border-border px-5 font-medium backdrop-blur transition-colors hover:bg-surface-2"
-            >
-              {home.hero.secondaryCta.label}
-            </Link>
-          )}
-        </div>
 
-        {home.proof.length > 0 && (
-          <dl className="reveal mt-16 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-border pt-8 sm:grid-cols-4">
+          <div className="cols items-end gap-y-8">
+            <p className="parallax-fast type-lead col-span-12 max-w-[46ch] md:col-span-7 lg:col-span-6">
+              {home.hero.sub}
+            </p>
+            <div className="col-span-12 flex flex-wrap gap-3 md:col-span-5 md:justify-end lg:col-span-4 lg:col-start-9">
+              <Link
+                href={home.hero.primaryCta.href}
+                className={`${cta} bg-text text-bg hover:opacity-85`}
+              >
+                {home.hero.primaryCta.label}{" "}
+                <span aria-hidden className="ml-2">
+                  →
+                </span>
+              </Link>
+              {home.hero.secondaryCta && (
+                <Link
+                  href={home.hero.secondaryCta.href}
+                  className={`${cta} border border-border backdrop-blur hover:bg-surface-2`}
+                >
+                  {home.hero.secondaryCta.label}
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Proof: a full-width strip of big numbers, one cell per fact. */}
+      {home.proof.length > 0 && (
+        <section
+          className="bleed border-y border-border bg-surface/60"
+          aria-label="At a glance"
+        >
+          <dl className="grid divide-y divide-border sm:auto-cols-fr sm:grid-flow-col sm:divide-x sm:divide-y-0">
             {home.proof.map((p) => (
-              <div key={p.label}>
-                <dt className="sr-only">{p.label}</dt>
-                <dd className="tabular font-mono text-step-2 font-semibold tracking-tight">{p.value}</dd>
-                <dd className="mt-1 text-step--1 text-muted">{p.label}</dd>
+              <div
+                key={p.label}
+                className="reveal flex flex-col-reverse justify-end gap-3 py-8 sm:px-[var(--gap)] sm:py-12 sm:first:pl-0 sm:last:pr-0"
+              >
+                <dt className="type-small max-w-[26ch] text-muted">
+                  {p.label}
+                </dt>
+                <dd className="type-figure">{p.value}</dd>
               </div>
             ))}
           </dl>
-        )}
-      </section>
-
-      {featured.length > 0 && (
-        <section className="py-12" aria-labelledby="featured-work">
-          <div id="featured-work">
-            <SectionHeading title="Selected work" href="/work" linkLabel="All work" />
-          </div>
-          <div className="grid gap-5">
-            {featured.map((p) => (
-              <ProjectCard key={p.slug} project={p} large />
-            ))}
-          </div>
         </section>
       )}
 
-      <div className="grid gap-16 py-12 lg:grid-cols-[1fr_20rem]">
-        {writing.length > 0 && (
-          <section aria-labelledby="writing">
-            <div id="writing">
-              <SectionHeading title="Writing" href="/blog" linkLabel="All posts" />
+      <div className="container-page">
+        {featured.length > 0 && (
+          <Rail
+            index="01"
+            label="Selected work"
+            href="/work"
+            linkLabel="All work"
+            className="border-t-0"
+          >
+            <div>
+              {featured.map((p, i) => (
+                <ProjectRow key={p.slug} project={p} index={i} />
+              ))}
             </div>
-            <PostList posts={writing} />
-          </section>
-        )}
-
-        {latest && (
-          <section aria-labelledby="now">
-            <div id="now">
-              <SectionHeading title="Now" href="/now" linkLabel="More" />
-            </div>
-            <div className="card reveal p-6">
-              <p className="text-muted">{now.intro}</p>
-              <p className="mt-5 border-t border-border pt-4 text-step--1">
-                <span className="text-muted">
-                  <time dateTime={latest.date}>{formatDate(latest.date)}</time> ·{" "}
-                </span>
-                {latest.body}
-              </p>
-            </div>
-          </section>
+          </Rail>
         )}
       </div>
 
-      {home.themeShowcase && (
-        <section className="py-12" aria-labelledby="pick-a-look">
-          <div id="pick-a-look">
-            <SectionHeading title="Pick a look" />
-          </div>
-          <p className="-mt-3 mb-6 max-w-[60ch] text-muted">
-            Same content, four designs. Your choice is saved in this browser; change it any time from the palette icon in the header.
-          </p>
-          <ThemeShowcase />
-        </section>
+      {(writing.length > 0 || latest) && (
+        <div className="bleed border-y border-border bg-surface/60">
+          {writing.length > 0 && (
+            <Rail
+              index="02"
+              label="Writing"
+              href="/blog"
+              linkLabel="All posts"
+              className="border-t-0"
+            >
+              <PostList posts={writing} />
+            </Rail>
+          )}
+          {latest && (
+            <Rail
+              index="03"
+              label="Now"
+              href="/now"
+              linkLabel="More"
+              className={writing.length > 0 ? "" : "border-t-0"}
+            >
+              <div className="cols-9 gap-y-6">
+                <p className="type-h3 col-span-9 xl:col-span-5">{now.intro}</p>
+                <p className="col-span-9 border-l-2 border-accent pl-5 text-muted xl:col-span-3 xl:col-start-7">
+                  <time className="eyebrow mb-2 block" dateTime={latest.date}>
+                    {formatDate(latest.date)}
+                  </time>
+                  {latest.body}
+                </p>
+              </div>
+            </Rail>
+          )}
+        </div>
       )}
 
-      <section className="card reveal my-16 px-6 py-12 text-center sm:px-12">
-        <h2 className="text-step-2">Have something in mind?</h2>
-        <p className="mx-auto mt-3 max-w-[48ch] text-muted">{site.bio.short}</p>
-        <Link
-          href="/contact"
-          className="mt-7 inline-flex h-11 items-center rounded-[var(--radius-sm)] bg-accent px-5 font-medium text-accent-fg transition-opacity hover:opacity-90"
-        >
-          Get in touch
-        </Link>
+      {home.themeShowcase && (
+        <div className="container-page">
+          <Rail
+            index="04"
+            label="Pick a look"
+            title="Same content, four designs."
+            className="border-t-0"
+          >
+            <p className="-mt-6 mb-8 max-w-[60ch] text-muted">
+              Your choice is saved in this browser. Change it any time from the
+              palette icon in the header.
+            </p>
+            <ThemeShowcase />
+          </Rail>
+        </div>
+      )}
+
+      {/* The one inverted band on the page: the closing call to action. */}
+      <section
+        className="flush-end bleed bg-inverse text-inverse-fg"
+        aria-labelledby="cta-title"
+      >
+        <div className="band cols items-end gap-y-10">
+          <h2
+            id="cta-title"
+            className="type-h1 col-span-12 max-w-[14ch] lg:col-span-8"
+          >
+            Have something in mind?
+          </h2>
+          <div className="col-span-12 lg:col-span-4">
+            <p className="max-w-[44ch] text-inverse-muted">{site.bio.short}</p>
+            <Link
+              href="/contact"
+              className={`${cta} mt-7 bg-accent text-accent-fg hover:opacity-90`}
+            >
+              Get in touch{" "}
+              <span aria-hidden className="ml-2">
+                →
+              </span>
+            </Link>
+          </div>
+        </div>
       </section>
-    </Container>
+    </>
   );
 }

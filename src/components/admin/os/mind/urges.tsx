@@ -132,11 +132,11 @@ function Urges() {
                   <span className="text-[12.5px] text-a-muted">{free.current === 1 ? "day" : "days"} in a row</span>
                 </p>
                 <p>
-                  <span className="block text-[22px] leading-none font-semibold tabular-nums">{free.thisYear}</span>
+                  <span className="a-figure block">{free.thisYear}</span>
                   <span className="text-[12.5px] text-a-muted">free this year</span>
                 </p>
                 <p>
-                  <span className="block text-[22px] leading-none font-semibold tabular-nums">{free.longest}</span>
+                  <span className="a-figure block">{free.longest}</span>
                   <span className="text-[12.5px] text-a-muted">longest run</span>
                 </p>
               </div>

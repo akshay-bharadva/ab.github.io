@@ -70,7 +70,7 @@ export function PeopleScreen() {
         <div className="min-w-0 space-y-4">
           <header className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="text-[22px] font-semibold tracking-[-0.02em]">People</h1>
+              <h1 className="a-h1">People</h1>
               <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">The people who matter: when you last talked, birthdays, and where your energy goes. Private, like everything here.</p>
             </div>
             <div className="relative w-64 max-w-full">

@@ -92,7 +92,7 @@ export function DuePanel({ api }: { api: MoneyApi }) {
   return (
     <section aria-label="Recurring payments due" className="rounded-xl border border-a-line border-l-[3px] border-l-a-accent bg-a-panel p-4 shadow-a" data-testid="due">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-[14px] font-semibold">
+        <h2 className="flex items-center gap-1.5 a-title">
           <CalendarClock className="size-4 text-a-accent" /> {total === 1 ? "1 recurring payment is due" : `${total} recurring payments are due`}
         </h2>
         {total > 1 && (
@@ -423,7 +423,7 @@ function Panel({ title, children, testid, aside }: { title: string; children: Re
   return (
     <section aria-label={title} className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a" data-testid={testid}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[14px] font-semibold">{title}</h2>
+        <h2 className="a-title">{title}</h2>
         {aside}
       </div>
       {children}

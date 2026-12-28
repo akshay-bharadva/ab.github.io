@@ -3,7 +3,7 @@
 import type { PostSummary } from "@/lib/content/types";
 import { useLive } from "@/components/live-site";
 import { Container } from "@/components/site-chrome";
-import { PageHeader, PostList } from "@/components/ui";
+import { PageHeader, PostList, Rail } from "@/components/ui";
 
 export function BlogView({ built }: { built: { posts: PostSummary[] } }) {
   const posts = useLive("posts", built.posts);
@@ -17,20 +17,21 @@ export function BlogView({ built }: { built: { posts: PostSummary[] } }) {
 
   return (
     <Container>
-      <PageHeader eyebrow="Writing" title="Notes on building software" lead="Engineering, design and the occasional book." />
+      <PageHeader
+        eyebrow="Writing"
+        title="Notes on building software"
+        lead="Engineering, design and the occasional book."
+      />
       {posts.length === 0 ? (
-        <p className="text-muted">Nothing published yet.</p>
+        <Rail label="Posts">
+          <p className="text-muted">Nothing published yet.</p>
+        </Rail>
       ) : (
-        <div className="space-y-12">
-          {[...byYear].map(([year, list]) => (
-            <section key={year} aria-labelledby={`y-${year}`}>
-              <h2 id={`y-${year}`} className="tabular mb-4 text-step-0 text-muted">
-                {year}
-              </h2>
-              <PostList posts={list} />
-            </section>
-          ))}
-        </div>
+        [...byYear].map(([year, list]) => (
+          <Rail key={year} label={year}>
+            <PostList posts={list} />
+          </Rail>
+        ))
       )}
     </Container>
   );

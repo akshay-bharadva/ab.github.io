@@ -80,7 +80,7 @@ function Fomo() {
       </Card>
 
       <section aria-labelledby="fo-h">
-        <h2 id="fo-h" className="mb-2 text-[15px] font-semibold">
+        <h2 id="fo-h" className="mb-2 a-h2">
           Joy of missing out
         </h2>
         {entries === null ? (

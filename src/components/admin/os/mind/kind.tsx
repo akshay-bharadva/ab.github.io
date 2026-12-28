@@ -81,7 +81,7 @@ function Kind() {
       </Card>
 
       <section aria-labelledby="k-h">
-        <h2 id="k-h" className="mb-1 text-[15px] font-semibold">
+        <h2 id="k-h" className="mb-1 a-h2">
           Your kind words
         </h2>
         <p className="mb-2 text-[12.5px] text-a-muted">Pinned ones come back to you on hard days, on the Mind page.</p>

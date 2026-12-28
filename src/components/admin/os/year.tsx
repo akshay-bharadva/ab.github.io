@@ -83,7 +83,7 @@ export function YearCard({ version = 0 }: { version?: number }) {
     <section aria-label="Your year" data-testid="year" className="mb-4 rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <CalendarRange className="size-4 text-a-muted" aria-hidden />
-        <h2 className="text-[15px] font-semibold">Your {year}</h2>
+        <h2 className="a-h2">Your {year}</h2>
         <span className="text-[12.5px] text-a-muted" data-testid="year-summary">
           {summary}
         </span>

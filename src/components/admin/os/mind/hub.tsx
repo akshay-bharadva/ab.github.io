@@ -121,7 +121,7 @@ function MindHub() {
 
       {SECTIONS.map((group) => (
         <section key={group.id} aria-labelledby={group.id}>
-          <h2 id={group.id} className="mb-2 text-[15px] font-semibold">
+          <h2 id={group.id} className="mb-2 a-h2">
             {group.title}
           </h2>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

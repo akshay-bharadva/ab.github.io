@@ -106,7 +106,7 @@ export function LibraryScreen() {
                 </span>
               )}
               <div>
-                <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Library</h1>
+                <h1 className="a-h1">Library</h1>
                 <p className="mt-0.5 text-[13px] text-a-muted" data-testid="year-stats">
                   Finished in {year}: {stats.total}
                   {stats.byKind.length > 0 && ` (${stats.byKind.map((k) => `${k.count} ${KINDS.find((x) => x.value === k.kind)!.label.toLowerCase()}${k.count === 1 ? "" : "s"}`).join(", ")})`}

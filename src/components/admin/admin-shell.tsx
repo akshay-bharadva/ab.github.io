@@ -856,11 +856,10 @@ export function Shell({
         </header>
         <main
           id="main"
-          className={cx(
-            // Below lg, room for the bottom bar (and the home indicator on phones).
-            "mx-auto w-full flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:py-8",
-            wide ? "max-w-[1400px]" : "max-w-[1100px]",
-          )}
+          data-wide={wide ? "" : undefined}
+          // Width and page margins come from .a-main (globals.css). Below lg,
+          // room for the bottom bar (and the home indicator on phones).
+          className="a-main flex-1 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:py-8"
         >
           {children}
         </main>
@@ -938,16 +937,14 @@ export function PageTitle({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">
-          {children}
-        </h1>
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="a-h1">{children}</h1>
         {description && (
-          <p className="mt-1 text-[13.5px] text-a-muted">{description}</p>
+          <p className="mt-1.5 max-w-2xl text-[13.5px] text-a-muted">{description}</p>
         )}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
-    </div>
+    </header>
   );
 }

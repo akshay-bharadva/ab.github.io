@@ -72,7 +72,7 @@ function Card({
       aria-label={title}
       data-testid={testid}
     >
-      <h2 className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-a-muted">
+      <h2 className="mb-2 flex items-center gap-1.5 a-label">
         <Icon className="size-3.5" aria-hidden />
         <Link href={href} className="hover:text-a-text">
           {title}
@@ -190,9 +190,7 @@ export function ReviewScreen() {
     <Shell title="Weekly review" crumbs={[{ label: "Plan" }]} wide>
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">
-            Weekly review
-          </h1>
+          <h1 className="a-h1">Weekly review</h1>
           <p className="mt-0.5 text-[13px] text-a-muted">
             Look back at the week, then decide what matters next.
           </p>
@@ -689,7 +687,7 @@ function Reflection({
       aria-label="Reflection"
       className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a"
     >
-      <h2 className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-a-muted">
+      <h2 className="mb-2 flex items-center gap-1.5 a-label">
         <NotebookPen className="size-3.5" aria-hidden /> Reflection
         {existing && (
           <span className="ml-auto text-[11.5px] font-normal text-a-faint">

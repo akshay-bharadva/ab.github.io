@@ -3,7 +3,7 @@
 import type { About, Site } from "@/lib/content/schemas";
 import { useLive } from "@/components/live-site";
 import { Container } from "@/components/site-chrome";
-import { PageHeader, Tag } from "@/components/ui";
+import { PageHeader, Rail, Tag } from "@/components/ui";
 import { formatDate, formatRange } from "@/lib/site-url";
 
 const LEVELS = [
@@ -24,34 +24,32 @@ export function AboutView({ built }: { built: { site: Site; about: About } }) {
         lead={site.bio.short}
       />
 
-      <section className="max-w-[var(--measure)] space-y-5 pb-16 text-step-0">
-        {site.bio.long.split(/\n{2,}/).map((p, i) => (
-          <p key={i}>{p}</p>
-        ))}
-      </section>
+      <Rail index="01" label="Profile">
+        <div className="max-w-[var(--measure)] space-y-5">
+          {site.bio.long.split(/\n{2,}/).map((p, i) => (
+            <p key={i} className={i === 0 ? "type-h3" : undefined}>
+              {p}
+            </p>
+          ))}
+        </div>
+      </Rail>
 
       {about.experience.length > 0 && (
-        <section
-          aria-labelledby="experience"
-          className="border-t border-border py-14"
-        >
-          <h2 id="experience" className="mb-10 text-step-2">
-            Experience
-          </h2>
-          <ol className="space-y-12">
+        <Rail index="02" label="Experience">
+          <ol className="divide-y divide-border">
             {about.experience.map((job) => {
               const first = job.roles[job.roles.length - 1];
               const latest = job.roles[0];
               return (
                 <li
                   key={job.company}
-                  className="grid gap-4 md:grid-cols-[12rem_1fr] md:gap-10"
+                  className="cols-9 gap-y-3 py-10 first:pt-0 last:pb-0"
                 >
-                  <p className="tabular text-step--1 text-muted md:pt-1">
+                  <p className="tabular type-small col-span-9 text-muted md:col-span-2 md:pt-1.5">
                     {formatRange(first.start, latest.end)}
                   </p>
-                  <div>
-                    <h3 className="text-step-1">
+                  <div className="col-span-9 md:col-span-7">
+                    <h3 className="type-h3 font-semibold">
                       {job.companyUrl ? (
                         <a
                           className="link"
@@ -75,7 +73,7 @@ export function AboutView({ built }: { built: { site: Site; about: About } }) {
                             {r.title}
                           </span>
                           {job.roles.length > 1 && (
-                            <span className="tabular text-step--1">
+                            <span className="tabular type-small">
                               {formatRange(r.start, r.end)}
                             </span>
                           )}
@@ -83,17 +81,19 @@ export function AboutView({ built }: { built: { site: Site; about: About } }) {
                       ))}
                     </ul>
                     {job.summary && (
-                      <p className="mt-3 text-muted">{job.summary}</p>
+                      <p className="mt-3 max-w-[var(--measure)] text-muted">
+                        {job.summary}
+                      </p>
                     )}
                     {job.highlights.length > 0 && (
-                      <ul className="mt-4 list-disc space-y-1.5 pl-5 marker:text-muted">
+                      <ul className="mt-4 max-w-[var(--measure)] list-disc space-y-1.5 pl-5 marker:text-muted">
                         {job.highlights.map((h) => (
                           <li key={h}>{h}</li>
                         ))}
                       </ul>
                     )}
                     {job.stack.length > 0 && (
-                      <div className="mt-4 flex flex-wrap gap-2">
+                      <div className="mt-5 flex flex-wrap gap-2">
                         {job.stack.map((s) => (
                           <Tag key={s}>{s}</Tag>
                         ))}
@@ -104,20 +104,14 @@ export function AboutView({ built }: { built: { site: Site; about: About } }) {
               );
             })}
           </ol>
-        </section>
+        </Rail>
       )}
 
-      <section
-        aria-labelledby="skills"
-        className="border-t border-border py-14"
-      >
-        <h2 id="skills" className="mb-10 text-step-2">
-          Skills
-        </h2>
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
+      <Rail index="03" label="Skills">
+        <div className="grid gap-x-[var(--gap)] gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
           {about.skills.map((group) => (
-            <div key={group.name}>
-              <h3 className="mb-4 text-step-0">{group.name}</h3>
+            <div key={group.name} className="border-t border-border pt-5">
+              <h3 className="type-h3 mb-4 font-semibold">{group.name}</h3>
               <dl className="space-y-3">
                 {LEVELS.map(({ key, label }) => {
                   const names = group.skills
@@ -126,7 +120,7 @@ export function AboutView({ built }: { built: { site: Site; about: About } }) {
                   if (names.length === 0) return null;
                   return (
                     <div key={key}>
-                      <dt className="text-step--1 text-muted">{label}</dt>
+                      <dt className="eyebrow">{label}</dt>
                       <dd className="mt-1">{names.join(", ")}</dd>
                     </div>
                   );
@@ -135,27 +129,21 @@ export function AboutView({ built }: { built: { site: Site; about: About } }) {
             </div>
           ))}
         </div>
-      </section>
+      </Rail>
 
       {about.education.length > 0 && (
-        <section
-          aria-labelledby="education"
-          className="border-t border-border py-14"
-        >
-          <h2 id="education" className="mb-8 text-step-2">
-            Education
-          </h2>
-          <ul className="space-y-6">
+        <Rail index="04" label="Education">
+          <ul className="divide-y divide-border">
             {about.education.map((e) => (
               <li
                 key={e.institution + e.start}
-                className="grid gap-1 md:grid-cols-[12rem_1fr] md:gap-10"
+                className="cols-9 gap-y-1 py-5 first:pt-0 last:pb-0"
               >
-                <p className="tabular text-step--1 text-muted">
+                <p className="tabular type-small col-span-9 text-muted md:col-span-2 md:pt-0.5">
                   {formatDate(e.start)} –{" "}
                   {e.end ? formatDate(e.end) : "Present"}
                 </p>
-                <p>
+                <p className="col-span-9 md:col-span-7">
                   <span className="font-medium">
                     {e.degree}
                     {e.field ? `, ${e.field}` : ""}
@@ -165,24 +153,16 @@ export function AboutView({ built }: { built: { site: Site; about: About } }) {
               </li>
             ))}
           </ul>
-        </section>
+        </Rail>
       )}
 
       {about.testimonials.length > 0 && (
-        <section
-          aria-labelledby="kind-words"
-          className="border-t border-border py-14"
-        >
-          <h2 id="kind-words" className="mb-8 text-step-2">
-            Kind words
-          </h2>
-          <div className="grid gap-8 md:grid-cols-2">
+        <Rail index="05" label="Kind words">
+          <div className="grid gap-[var(--gap)] md:grid-cols-2">
             {about.testimonials.map((t) => (
               <figure key={t.author} className="card reveal p-7" data-tilt>
-                <blockquote className="text-step-1 leading-snug">
-                  “{t.quote}”
-                </blockquote>
-                <figcaption className="mt-5 text-step--1 text-muted">
+                <blockquote className="type-h3">“{t.quote}”</blockquote>
+                <figcaption className="type-small mt-5 text-muted">
                   <span className="font-medium text-text">{t.author}</span> ·{" "}
                   {t.authorTitle}
                   {t.relation && <span className="block">{t.relation}</span>}
@@ -190,7 +170,7 @@ export function AboutView({ built }: { built: { site: Site; about: About } }) {
               </figure>
             ))}
           </div>
-        </section>
+        </Rail>
       )}
     </Container>
   );

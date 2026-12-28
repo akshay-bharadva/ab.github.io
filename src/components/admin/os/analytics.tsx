@@ -72,7 +72,7 @@ export function SiteAnalyticsScreen() {
     <Shell title="Site analytics" crumbs={[{ label: "Site" }]}>
       <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Site analytics</h1>
+          <h1 className="a-h1">Site analytics</h1>
           <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">
             Page views on your public site. No cookies, no IP addresses, nothing about who visited: just how many times each page was seen, and which site sent people.
           </p>
@@ -150,7 +150,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   return (
     <div className="rounded-xl border border-a-line bg-a-panel px-4 py-3 shadow-a">
       <p className="text-[12px] text-a-muted">{label}</p>
-      <p className="mt-0.5 text-[22px] font-semibold tracking-[-0.02em] tabular-nums">{value}</p>
+      <p className="mt-0.5 a-figure">{value}</p>
       {note && <p className="text-[12px] text-a-muted">{note}</p>}
     </div>
   );

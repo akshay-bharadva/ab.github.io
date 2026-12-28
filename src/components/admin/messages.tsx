@@ -213,7 +213,7 @@ export function MessagesScreen() {
               <div className="flex-1 overflow-y-auto px-6 py-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{open.name}</h2>
+                    <h2 className="a-h2">{open.name}</h2>
                     <a href={`mailto:${open.email}`} className="text-[13px] text-a-muted hover:text-a-text">
                       {open.email}
                     </a>

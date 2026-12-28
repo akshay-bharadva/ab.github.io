@@ -74,7 +74,7 @@ export async function documentsSuite(ctx) {
   await press("Save");
   await has("Saved. Visitors see it now");
   await publicPage("/uses/");
-  ctx.check("pages: a reordered list shows in the new order", Boolean(await b.waitFor(`document.querySelector('main section h2')?.textContent === ${JSON.stringify(second)}`, 10000)), second);
+  ctx.check("pages: a reordered list shows in the new order", Boolean(await b.waitFor(`document.querySelector('main section h2')?.textContent.endsWith(${JSON.stringify(second)})`, 10000)), second);
 
   // ── Conflict: someone else saved since this tab loaded ──
   await open("/admin/pages/now/");

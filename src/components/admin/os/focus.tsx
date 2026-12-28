@@ -190,7 +190,7 @@ export function FocusScreen() {
   return (
     <Shell title="Focus" crumbs={[{ label: "Plan" }]} wide>
       <header className="mb-4">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Focus</h1>
+        <h1 className="a-h1">Focus</h1>
         <p className="mt-0.5 text-[13px] text-a-muted">One thing at a time, on a timer. It keeps running if you close the tab.</p>
       </header>
       <OsProblem error={error} />
@@ -338,13 +338,13 @@ export function FocusScreen() {
             </section>
             <section aria-label="This week" className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
               <div className="flex items-baseline justify-between">
-                <h2 className="text-[13.5px] font-semibold">Minutes of focus, last 7 days</h2>
+                <h2 className="a-title">Minutes of focus, last 7 days</h2>
                 <span className="flex items-center gap-1 text-[12px] text-a-muted" title="Days in a row with a session">
                   <Flame className={cx("size-3.5", dayStreak(ended, today) > 0 && "text-orange-500")} />
                   {dayStreak(ended, today)} day{dayStreak(ended, today) === 1 ? "" : "s"}
                 </span>
               </div>
-              <p className="mt-1 text-[22px] font-semibold tabular-nums" data-testid="week-total">
+              <p className="a-figure mt-1" data-testid="week-total">
                 {duration(weekTotal)}
               </p>
               <ol className="mt-3 flex h-28 items-end gap-[2px] border-b border-a-line" aria-label="Minutes per day">
@@ -382,7 +382,7 @@ export function FocusScreen() {
             </section>
 
             <section aria-label="Recent sessions" className="rounded-xl border border-a-line bg-a-panel shadow-a">
-              <h2 className="border-b border-a-line px-4 py-2.5 text-[13.5px] font-semibold">Recent sessions</h2>
+              <h2 className="border-b border-a-line px-4 py-2.5 a-title">Recent sessions</h2>
               {ended.length === 0 ? (
                 <p className="flex items-center gap-2 px-4 py-6 text-[13px] text-a-muted">
                   <Timer className="size-4" /> Your finished sessions show here.

@@ -101,7 +101,7 @@ function Frame({ icon: Icon, title, aside, children, testid }: { icon: typeof Mo
     <section aria-label={title} data-testid={testid} className="a-fade mb-4 rounded-xl border border-a-accent/30 bg-a-panel p-4 shadow-a">
       <div className="mb-2 flex items-center gap-2">
         <Icon className="size-4 text-a-accent" aria-hidden />
-        <h2 className="text-[15px] font-semibold">{title}</h2>
+        <h2 className="a-h2">{title}</h2>
         <span className="ml-auto flex items-center gap-1">{aside}</span>
       </div>
       {children}

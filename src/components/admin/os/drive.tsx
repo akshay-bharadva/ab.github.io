@@ -127,7 +127,7 @@ export function DriveScreen() {
         <div className="min-w-0 space-y-4">
           <header className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Drive</h1>
+              <h1 className="a-h1">Drive</h1>
               <div className="mt-1 flex items-center gap-2 text-[12px] text-a-muted" data-testid="usage">
                 <span className="h-1.5 w-32 overflow-hidden rounded-full bg-a-sunken" aria-hidden>
                   <span className={cx("block h-full rounded-full", share > 0.9 ? "bg-a-bad" : share > 0.75 ? "bg-a-warn" : "bg-a-accent")} style={{ width: `${Math.min(100, Math.max(share * 100, used ? 1 : 0))}%` }} />

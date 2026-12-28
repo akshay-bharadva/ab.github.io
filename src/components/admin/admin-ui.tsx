@@ -158,15 +158,15 @@ export function Card({ title, description, actions, children, className, padded 
   return (
     <section className={cx("rounded-xl border border-a-line bg-a-panel shadow-a", className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-4 border-b border-a-line px-4 py-3">
+        <header className="flex items-start justify-between gap-4 border-b border-a-line px-5 py-3.5">
           <div>
-            {title && <h2 className="text-[13.5px] font-semibold">{title}</h2>}
+            {title && <h2 className="a-title">{title}</h2>}
             {description && <p className="mt-0.5 text-[12.5px] text-a-muted">{description}</p>}
           </div>
           {actions}
         </header>
       )}
-      <div className={padded ? "p-4" : undefined}>{children}</div>
+      <div className={padded ? "p-5" : undefined}>{children}</div>
     </section>
   );
 }

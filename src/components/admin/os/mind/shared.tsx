@@ -43,7 +43,7 @@ export function MindPage({ title, description, hub, children }: { title: string;
     <Shell title={title} crumbs={hub ? [{ label: "Mind" }] : [{ label: "Mind", href: "/admin/mind/" }]}>
       <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{title}</h1>
+          <h1 className="a-h1">{title}</h1>
           <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">{description}</p>
         </div>
         <Button variant="secondary" size="sm" icon={<LifeBuoy className="size-3.5" />} aria-expanded={help} onClick={() => setHelp((h) => !h)}>
@@ -89,7 +89,7 @@ function HelpPanel({ onClose }: { onClose: () => void }) {
     <section role="region" aria-label="Need help now?" className="a-pop mb-5 rounded-xl border border-a-accent/40 bg-a-accent-soft/40 p-4" data-testid="help-panel">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold">You don’t have to handle this alone</h2>
+          <h2 className="a-h2">You don’t have to handle this alone</h2>
           <p className="mt-1 max-w-2xl text-[13px] text-a-text">
             If you’re in danger or might act on thoughts of hurting yourself, call your local emergency number now. Otherwise, reach out to someone below, or to a free, confidential helpline.
           </p>

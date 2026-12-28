@@ -24,7 +24,7 @@ export function DocForm({ sections, ...ctx }: FormCtx & { sections: Section[] })
         {sections.map((s) => (
           <section key={s.title} id={`s-${s.title.toLowerCase().replace(/\W+/g, "-")}`} className="scroll-mt-20 rounded-xl border border-a-line bg-a-panel shadow-a">
             <header className="border-b border-a-line px-5 py-3">
-              <h2 className="text-[14px] font-semibold">{s.title}</h2>
+              <h2 className="a-title">{s.title}</h2>
               {s.description && <p className="mt-0.5 text-[12.5px] text-a-muted">{s.description}</p>}
             </header>
             <div className="p-5">

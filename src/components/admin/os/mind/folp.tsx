@@ -168,7 +168,7 @@ function Folp() {
       </Card>
 
       <section aria-labelledby="f-h">
-        <h2 id="f-h" className="mb-1 text-[15px] font-semibold">
+        <h2 id="f-h" className="mb-1 a-h2">
           Looking back
         </h2>
         {stats.checked > 0 && (

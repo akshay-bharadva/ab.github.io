@@ -3,7 +3,7 @@
 import type { ProjectSummary } from "@/lib/content/types";
 import { useLive } from "@/components/live-site";
 import { Container } from "@/components/site-chrome";
-import { PageHeader, ProjectCard } from "@/components/ui";
+import { PageHeader, ProjectCard, ProjectRow, Rail } from "@/components/ui";
 
 export function WorkView({ built }: { built: { projects: ProjectSummary[] } }) {
   const projects = useLive("projects", built.projects);
@@ -19,29 +19,26 @@ export function WorkView({ built }: { built: { projects: ProjectSummary[] } }) {
       />
 
       {caseStudies.length > 0 && (
-        <section aria-labelledby="case-studies" className="pb-14">
-          <h2 id="case-studies" className="sr-only">
-            Case studies
-          </h2>
-          <div className="grid gap-5">
-            {caseStudies.map((p) => (
-              <ProjectCard key={p.slug} project={p} large />
+        <Rail index="01" label="Case studies">
+          <div>
+            {caseStudies.map((p, i) => (
+              <ProjectRow key={p.slug} project={p} index={i} />
             ))}
           </div>
-        </section>
+        </Rail>
       )}
 
       {other.length > 0 && (
-        <section aria-labelledby="projects" className="pb-8">
-          <h2 id="projects" className="mb-6 text-step-1">
-            Projects & open source
-          </h2>
-          <div className="grid gap-5 sm:grid-cols-2">
+        <Rail
+          index={caseStudies.length > 0 ? "02" : "01"}
+          label="Projects & open source"
+        >
+          <div className="grid gap-[var(--gap)] sm:grid-cols-2">
             {other.map((p) => (
               <ProjectCard key={p.slug} project={p} />
             ))}
           </div>
-        </section>
+        </Rail>
       )}
     </Container>
   );

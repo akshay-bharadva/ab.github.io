@@ -113,7 +113,7 @@ export function MoneyScreen() {
     <Shell title="Money" crumbs={[{ label: "Life" }]} wide>
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Money</h1>
+          <h1 className="a-h1">Money</h1>
           <p className="mt-0.5 text-[13px] text-a-muted">Accounts, spending and budgets. Amounts are stored exactly, never rounded.</p>
         </div>
         {api && api.data.accounts.length > 0 && (
@@ -243,7 +243,7 @@ function FirstAccount({ api }: { api: MoneyApi }) {
   return (
     <div className="mx-auto max-w-xl rounded-xl border border-a-line bg-a-panel p-6 shadow-a">
       <Landmark className="mb-2 size-5 text-a-faint" />
-      <h2 className="text-[16px] font-semibold">Start with an account</h2>
+      <h2 className="a-h2">Start with an account</h2>
       <p className="mt-1 mb-4 text-[13px] text-a-muted">A bank account, a card or your wallet. Then add transactions by hand or import your bank’s CSV export.</p>
       <AccountForm
         initial={blankAccount(api.mainCurrency)}
@@ -313,7 +313,7 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
 
       <section aria-label="Accounts">
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-[14px] font-semibold">Accounts</h2>
+          <h2 className="a-h2">Accounts</h2>
           <Button variant="secondary" size="sm" icon={<Plus className="size-3.5" />} onClick={() => setAdding((a) => !a)}>
             Add account
           </Button>

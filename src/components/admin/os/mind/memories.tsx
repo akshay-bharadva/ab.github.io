@@ -105,7 +105,7 @@ function Memories() {
           <div className="space-y-5" data-testid="timeline">
             {byMonth(all).map(([month, list]) => (
               <section key={month} aria-label={month}>
-                <h2 className="mb-2 text-[12px] font-semibold tracking-wide text-a-muted uppercase">{month}</h2>
+                <h2 className="mb-2 a-label">{month}</h2>
                 <ul className="space-y-3">
                   {list.map((m) => (
                     <MemoryCard

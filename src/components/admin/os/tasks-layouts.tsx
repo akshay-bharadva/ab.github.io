@@ -669,7 +669,7 @@ export function TimelineLayout(p: LayoutProps) {
       </div>
       {tl.undated.length > 0 && (
         <section aria-label="Without dates" className="rounded-xl border border-a-line bg-a-panel p-3 shadow-a">
-          <h2 className="mb-1.5 text-[12.5px] font-semibold">
+          <h2 className="mb-1.5 a-label">
             Without dates <span className="font-normal text-a-faint">{tl.undated.length}</span>
           </h2>
           <p className="mb-2 text-[12px] text-a-muted">Give one a start or due date to put it on the timeline.</p>

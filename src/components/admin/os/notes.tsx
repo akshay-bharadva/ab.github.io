@@ -359,7 +359,7 @@ function NoteEditor({
         </div>
 
         <section aria-label="Backlinks" className="mt-10 border-t border-a-line pt-4">
-          <h2 className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-a-muted">
+          <h2 className="mb-2 flex items-center gap-1.5 a-label">
             <Link2 className="size-3.5" /> Linked from {links.length ? `(${links.length})` : ""}
           </h2>
           {links.length === 0 ? (
@@ -424,7 +424,7 @@ function JournalHome({ notes, onWrite, onOpen }: { notes: Note[] | null; onWrite
       </section>
       {back.length > 0 && (
         <section aria-labelledby="look-back-h" className="space-y-2">
-          <h2 id="look-back-h" className="text-[12px] font-medium text-a-muted">
+          <h2 id="look-back-h" className="a-label">
             Looking back
           </h2>
           <ul className="space-y-1.5" data-testid="journal-lookback">

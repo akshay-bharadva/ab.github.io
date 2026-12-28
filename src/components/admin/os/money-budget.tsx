@@ -47,7 +47,7 @@ export function BudgetTab({ api }: { api: MoneyApi }) {
         <IconButton label="Previous month" onClick={() => setMonth((m) => addMonths(m, -1))}>
           <ChevronLeft className="size-4" />
         </IconButton>
-        <h2 className="min-w-40 text-center text-[16px] font-semibold" aria-live="polite">
+        <h2 className="min-w-40 text-center a-h2" aria-live="polite">
           {monthName(month)}
         </h2>
         <IconButton label="Next month" onClick={() => setMonth((m) => addMonths(m, 1))}>

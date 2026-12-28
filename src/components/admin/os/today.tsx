@@ -100,7 +100,7 @@ export function TodayPanel({ version = 0 }: { version?: number }) {
   return (
     <section aria-label="Today" className="mb-4 rounded-xl border border-a-line bg-a-panel p-4 shadow-a" data-testid="today">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold">
+        <h2 className="a-h2">
           Your plan
         </h2>
         <span className="flex items-center gap-3">

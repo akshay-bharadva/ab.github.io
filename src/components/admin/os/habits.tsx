@@ -94,7 +94,7 @@ export function HabitsScreen() {
             <div className="flex items-center gap-3">
               {habits && habits.length > 0 && <ProgressRing done={doneToday} total={habits.length} />}
               <div>
-              <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Habits</h1>
+              <h1 className="a-h1">Habits</h1>
               <p className="mt-0.5 text-[13px] text-a-muted" aria-live="polite">
                 {dayLabel(today, "long")}
                 {habits && habits.length > 0 && (doneToday === habits.length ? " · All done for today" : ` · ${doneToday} of ${habits.length} done`)}

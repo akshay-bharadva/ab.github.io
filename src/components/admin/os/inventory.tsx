@@ -145,7 +145,7 @@ export function InventoryScreen() {
   return (
     <Shell title="Inventory" crumbs={[{ label: "Life" }]}>
       <header className="mb-5">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Inventory</h1>
+        <h1 className="a-h1">Inventory</h1>
         <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">What you own and where it is. Set a minimum to get a shopping list, keep receipts and warranty dates, and remember what you lent and to whom.</p>
       </header>
       <OsProblem error={error} />
@@ -287,7 +287,7 @@ export function InventoryScreen() {
                 <div className="space-y-4" data-testid="items">
                   {groups.map((g) => (
                     <section key={g.key}>
-                      <h2 className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-a-muted">
+                      <h2 className="mb-1.5 flex items-center gap-1.5 a-label">
                         <Box className="size-3.5" /> {g.label}
                       </h2>
                       <ul className="divide-y divide-a-line rounded-xl border border-a-line bg-a-panel">

@@ -68,7 +68,7 @@ function Maps() {
   return (
     <Shell title="Mind maps" crumbs={[{ label: "Grow" }]}>
       <header className="mb-5">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Mind maps</h1>
+        <h1 className="a-h1">Mind maps</h1>
         <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">Branch out from one idea. Tab adds a child, Enter a sibling; drag a node onto another to move its branch. Any idea can become a task or a note.</p>
       </header>
       <OsProblem error={error} />

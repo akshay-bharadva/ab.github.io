@@ -265,18 +265,31 @@ export function TodayScreen() {
 
   return (
     <Shell title="Today">
-      <PageTitle description={new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}>{greeting()}</PageTitle>
-      <CaptureBox />
-      <DayRitual />
-      <TodayPanel version={version} />
-      <WeekFocus version={version} />
-      <DailyHome version={version} />
-      <YearCard version={version} />
+      {/* The band: the date, the greeting at the largest size in the admin,
+          and capture, the one thing to do first. */}
+      <header data-testid="today-hero">
+        <p className="a-label">{new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}</p>
+        <h1 className="a-display mt-2">{greeting()}</h1>
+        <div className="mt-6 max-w-3xl [&>*]:mb-0">
+          <CaptureBox />
+        </div>
+      </header>
+      {/* The morning plan or evening wrap-up beside this week's goals; either
+          takes the full width when the other has nothing to show. */}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] [&>*]:m-0 [&>:only-child]:col-span-full">
+        <DayRitual />
+        <WeekFocus version={version} />
+      </div>
+      <div className="mt-4 flex flex-col gap-4 [&>*]:m-0">
+        <TodayPanel version={version} />
+        <DailyHome version={version} />
+        <YearCard version={version} />
+      </div>
 
       <Link
         href="/admin/site/"
         data-testid="site-glance"
-        className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-a-line bg-a-panel px-4 py-2.5 text-[13px] shadow-a transition-colors hover:bg-a-hover"
+        className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-a-line bg-a-panel px-4 py-2.5 text-[13px] shadow-a transition-colors hover:bg-a-hover"
       >
         <span className="font-medium">Site</span>
         {!site ? (

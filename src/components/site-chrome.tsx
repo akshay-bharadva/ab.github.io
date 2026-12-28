@@ -4,15 +4,26 @@ import { NavLinks } from "./nav-links";
 import { ThemePanel } from "./theme";
 import { SocialIcon } from "./social-icon";
 
-export function Container({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`mx-auto w-full max-w-5xl px-5 sm:px-8 ${className}`}>{children}</div>;
+/** The page column: the same width and grid lines as every full-bleed band. */
+export function Container({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return <div className={`container-page ${className}`}>{children}</div>;
 }
 
 export function SiteHeader({ site }: { site: Site }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-bg/75 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-bg/80 backdrop-blur-md">
       <Container className="flex h-16 items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label={`${site.name}, home`}>
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 font-semibold tracking-tight"
+          aria-label={`${site.name}, home`}
+        >
           <span className="grid size-8 place-items-center rounded-[var(--radius-sm)] bg-text font-mono text-[0.7rem] font-bold text-bg">
             {site.shortName}
           </span>
@@ -45,46 +56,97 @@ export function SiteHeader({ site }: { site: Site }) {
 
 export function SiteFooter({ site }: { site: Site }) {
   const year = new Date().getFullYear();
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  const pages = [
+    ...site.nav,
+    ...site.footerNav.filter((l) => !l.href.endsWith(".xml")),
+  ];
+  const feeds = site.footerNav.filter((l) => l.href.endsWith(".xml"));
   return (
-    <footer className="mt-24 border-t border-border">
-      <Container className="flex flex-col gap-6 py-10 text-step--1 text-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          © {year} {site.name}. Built static, hosted free.
-        </p>
-        <nav aria-label="Footer">
-          <ul className="flex flex-wrap gap-x-5 gap-y-2">
-            {[...site.footerNav].map((l) =>
-              l.href.endsWith(".xml") ? (
+    <footer className="bleed mt-[var(--band-y)] border-t border-border bg-surface/60">
+      <div className="cols gap-y-10 py-14 sm:py-20">
+        <div className="col-span-12 md:col-span-5">
+          <p className="type-h3 font-semibold tracking-tight">{site.name}</p>
+          <p className="mt-3 max-w-[44ch] text-step--1 text-muted">
+            {site.bio.short}
+          </p>
+        </div>
+        <nav
+          aria-label="Footer"
+          className="col-span-12 grid grid-cols-2 gap-[var(--gap)] text-step--1 sm:grid-cols-3 md:col-span-6 md:col-start-7"
+        >
+          <div>
+            <p className="eyebrow mb-4">Pages</p>
+            <ul className="space-y-2.5">
+              {pages.map((l) => (
                 <li key={l.href}>
-                  {/* Plain <a>: feeds are files, not app routes. */}
-                  <a className="hover:text-text" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${l.href}`}>
-                    {l.label}
-                  </a>
-                </li>
-              ) : (
-                <li key={l.href}>
-                  <Link className="hover:text-text" href={l.href}>
+                  <Link
+                    className="text-muted transition-colors hover:text-text"
+                    href={l.href}
+                  >
                     {l.label}
                   </Link>
                 </li>
-              ),
-            )}
-            {site.socials.map((s) => (
-              <li key={s.url}>
-                <a className="hover:text-text" href={s.url} target="_blank" rel="noopener noreferrer">
-                  {s.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+              ))}
+            </ul>
+          </div>
+          {site.socials.length > 0 && (
+            <div>
+              <p className="eyebrow mb-4">Elsewhere</p>
+              <ul className="space-y-2.5">
+                {site.socials.map((s) => (
+                  <li key={s.url}>
+                    <a
+                      className="text-muted transition-colors hover:text-text"
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {s.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {feeds.length > 0 && (
+            <div>
+              <p className="eyebrow mb-4">Follow</p>
+              <ul className="space-y-2.5">
+                {feeds.map((l) => (
+                  <li key={l.href}>
+                    {/* Plain <a>: feeds are files, not app routes. */}
+                    <a
+                      className="text-muted transition-colors hover:text-text"
+                      href={`${base}${l.href}`}
+                    >
+                      {l.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </nav>
-      </Container>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border py-6 text-step--1 text-muted">
+        <p>
+          © {year} {site.name}
+        </p>
+        <p>Built static, hosted free.</p>
+      </div>
     </footer>
   );
 }
 
 /** Skip link, header, main landmark and footer: everything around a public page. */
-export function SiteChrome({ site, children }: { site: Site; children: React.ReactNode }) {
+export function SiteChrome({
+  site,
+  children,
+}: {
+  site: Site;
+  children: React.ReactNode;
+}) {
   return (
     <>
       <a

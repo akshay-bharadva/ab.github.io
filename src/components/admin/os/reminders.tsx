@@ -103,7 +103,7 @@ export function RemindersScreen() {
   return (
     <Shell title="Reminders" crumbs={[{ label: "Settings" }]}>
       <header className="mb-4">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Reminders</h1>
+        <h1 className="a-h1">Reminders</h1>
         <p className="mt-0.5 text-[13px] text-a-muted">Gentle nudges, sent as notifications to the devices you choose, even when the admin is closed.</p>
       </header>
       <OsProblem error={error} />
@@ -149,7 +149,7 @@ export function RemindersScreen() {
       </Card>
 
       <section aria-labelledby="reminders-h" className="space-y-3">
-        <h2 id="reminders-h" className="text-[15px] font-semibold">
+        <h2 id="reminders-h" className="a-h2">
           Your reminders
         </h2>
         <AddReminder onAdd={add} />

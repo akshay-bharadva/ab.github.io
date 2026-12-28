@@ -65,7 +65,7 @@ export function ImportTab({ api, onDone }: { api: MoneyApi; onDone: (accountId: 
   return (
     <div className="space-y-5">
       <div className="rounded-xl border border-a-line bg-a-panel p-4 shadow-a">
-        <h2 className="text-[14px] font-semibold">Import a bank statement</h2>
+        <h2 className="a-title">Import a bank statement</h2>
         <p className="mt-0.5 mb-3 text-[13px] text-a-muted">Export CSV from your bank’s website, then choose it here. It’s read in this browser; only the rows you import are saved. Rows already in the account are skipped, so importing the same file twice is safe.</p>
         <div className="flex flex-wrap items-end gap-3">
           <Field id="import-account" label="Into account">

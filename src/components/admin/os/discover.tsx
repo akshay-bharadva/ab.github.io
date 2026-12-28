@@ -28,7 +28,7 @@ export function DiscoverScreen() {
   return (
     <Shell title="Discover" crumbs={[{ label: "Grow" }]}>
       <header className="mb-4">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Discover</h1>
+        <h1 className="a-h1">Discover</h1>
         <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">What you follow, and what you’d like to try. Read without an algorithm or ads; keep what’s worth keeping.</p>
       </header>
       <nav className="mb-5 flex gap-1 border-b border-a-line" aria-label="Discover sections">
@@ -218,7 +218,7 @@ function Feeds() {
 
         <section className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto truncate text-[15px] font-semibold">{title}</h2>
+            <h2 className="mr-auto truncate a-h2">{title}</h2>
             {view.kind !== "saved" && (
               <>
                 <Select aria-label="Show" value={unreadOnly ? "unread" : "all"} onChange={(e) => setUnreadOnly(e.target.value === "unread")} className="w-auto">
@@ -464,7 +464,7 @@ function TryList() {
 
           {done.length > 0 && (
             <section>
-              <h2 className="mb-1.5 text-[12px] font-medium text-a-muted">Tried ({done.length})</h2>
+              <h2 className="mb-1.5 a-label">Tried ({done.length})</h2>
               <ul className="divide-y divide-a-line rounded-xl border border-a-line bg-a-panel" data-testid="try-done">
                 {done.map((t) => (
                   <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5" data-try={t.title}>
