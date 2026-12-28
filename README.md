@@ -81,17 +81,29 @@ Four themes share the same content: **Minimal**, **Field Notes**, **Cyber** and 
 
 `/admin/` is for you only: email + password, then a 6-digit code from an authenticator app.
 
-1. Run all three migrations (the third adds the admin functions).
+1. Run every migration in `supabase/migrations/`, in order. When you update the site later, run the new ones too: Site overview shows the database's schema version, and a screen whose tables are missing says so.
+   For PersonalOS, also open Settings → Data API → Exposed schemas in Supabase, add `os`, and save.
 2. Sign in at `/admin/login/`. The first time, you'll scan a QR code to set up your authenticator.
 3. Go to **Security** and add a second authenticator (a password manager or another phone). Supabase has no recovery codes in this setup, so the second one is how you get back in if you lose the first.
 
-In the admin you can:
+The admin is two things behind one sign-in: the site's CMS, and PersonalOS, a private planner. It works on a phone (bottom bar, add to Home Screen) and with a keyboard (Ctrl/⌘ K searches everything, C captures).
 
-- **Posts and Work:** write in Markdown with a live preview, save drafts, publish, unpublish, archive and delete. Published changes are visible on the site immediately (no rebuild); the static pages catch up on the next deploy, or straight away if you set up the rebuild trigger. Ctrl/⌘ S saves. If the same item was saved from another tab since you opened it, the save is refused rather than overwriting it.
+**Site**
+
+- **Site overview:** what's published, unread messages and the site's health: security check, keep-alive, backups, schema.
+- **Pages, Posts and Work:** a block editor (type `/` for blocks) that saves Markdown, drafts, publish, unpublish, archive and delete. Published changes are visible on the site immediately (no rebuild); the static pages catch up on the next deploy, or straight away if you set up the rebuild trigger. Ctrl/⌘ S saves. If the same item was saved from another tab since you opened it, the save is refused rather than overwriting it.
 - **Messages:** what people send through the contact form (live mode shows a form instead of only email links). Open to mark read, reply by email, archive, mark spam, delete. The form rate-limits to 3 messages an hour per address and silently drops bots.
-- **Overview** and **Security** as described above.
+- **Analytics:** anonymous page views (below).
 
-Images aren't uploaded through the admin yet: put them in `public/media/` and reference `/media/name.png`.
+**Plan:** **Today** (the day on one timeline: plan in the morning, wrap up at night, a capture box that understands "call bank tmrw 2pm"), **Tasks** (list, table, board and timeline views over one set of tasks; projects, sections, subtasks, blocked-by, saved views, your own fields, and rules that do small chores, each one undoable), **Calendar**, **Focus** (a timer tied to a task), **Habits** and the **Weekly review**.
+
+**Life:** **Notes** with a daily journal and `[[links]]`, **Money** (accounts in any currency, budgets, recurring payments, statement import), **People**, **Inventory**, **Drive** (private files, 1 GB free), **Reminders** (push notifications, see `docs/REMINDERS.md`).
+
+**Grow:** **Library**, **Learning** (spaced review), **Discover** (a feed reader and a list of things to try), **Whiteboard**, **Mind maps**, and **Mind**: a daily check-in and small, evidence-based tools for hard moments and for growing, with a help card you set up yourself. It's support, not therapy.
+
+**Settings:** **Security**, **Reminders** and **Export**, which downloads everything as JSON or CSV, built in your browser.
+
+Images for posts and pages go in `public/media/`, referenced as `/media/name.png`. Drive is for private files and isn't served on the site.
 
 The database, not the page, decides access: owner data needs the account in `app.owner` **and** an MFA-verified session. The session is kept per browser tab (it never touches `localStorage`, which other `<you>.github.io` sites share) and ends after 30 minutes idle or when you close the tab.
 
@@ -118,10 +130,13 @@ content/                 your content (the static source and the fallback)
 src/lib/content/         schemas, ContentRepository, local + Supabase adapters, fallback, health probe
 src/lib/appearance.ts    themes and visitor preferences
 src/components/          header/footer, appearance panel, effects, cards, TOC, prose
+src/components/admin/    the admin: shell, shared UI (admin-ui.tsx), editor, PersonalOS screens (os/)
+src/lib/os/              PersonalOS logic: task query and rules, money, schedules, parsing (unit-tested)
 src/app/                 routes: /, /work, /work/[slug], /blog, /blog/[slug], /about, /now, /uses, /contact, rss.xml, sitemap.xml
-supabase/migrations/     database schema, RLS, health, keep-alive, rebuild trigger
+supabase/migrations/     database schema, RLS, health, keep-alive, rebuild trigger, PersonalOS (os schema)
 supabase/tests/          SQL tests run by `npm run test:db`
 supabase/functions/      Edge Function that sends reminders (setup: docs/REMINDERS.md)
-scripts/                 DB test runner, Supabase seed
+scripts/                 DB test runner, Supabase seed, personal seed → SQL
+e2e/                     end-to-end checks against a mock Supabase (`node e2e/run.mjs`)
 docs/ARCHITECTURE.md     the full plan
 ```
