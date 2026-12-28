@@ -25,7 +25,7 @@ import {
 } from "@/lib/os/money";
 import type { Recurring } from "@/lib/os/money-plan";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, SectionHead, Select, Skeleton } from "../admin-ui";
+import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, PageHead, SectionHead, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -118,28 +118,30 @@ export function MoneyScreen() {
 
   return (
     <Shell title="Money" crumbs={[{ label: "Life" }]} wide>
-      <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="a-h1">Money</h1>
-          <p className="mt-0.5 text-[13px] text-a-muted">Accounts, spending and budgets. Amounts are stored exactly, never rounded.</p>
-        </div>
-        {api && api.data.accounts.length > 0 && (
-          <div role="tablist" aria-label="Money" className="flex max-w-full overflow-x-auto rounded-full border border-a-line bg-a-panel p-1">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                type="button"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className="shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium text-a-muted hover:text-a-text aria-selected:bg-a-sunken aria-selected:text-a-text"
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </header>
+      <PageHead
+        title="Money"
+        lede="Accounts, spending and budgets. Amounts are stored exactly, never rounded."
+        actions={
+          <>
+          {api && api.data.accounts.length > 0 && (
+            <div role="tablist" aria-label="Money" className="flex max-w-full overflow-x-auto rounded-full border border-a-line bg-a-panel p-1">
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={tab === t.id}
+                  onClick={() => setTab(t.id)}
+                  className="shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium text-a-muted hover:text-a-text aria-selected:bg-a-sunken aria-selected:text-a-text"
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+          </>
+        }
+      />
       <OsProblem error={error} />
 
       {!api ? (

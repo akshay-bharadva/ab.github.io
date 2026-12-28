@@ -201,7 +201,7 @@ function BoundaryItem({ boundary: b, logs, onSaved, onRemoved, onError }: { boun
   return (
     <li className="rounded-lg border border-a-line px-3 py-2.5" data-boundary={b.title}>
       <div className="flex items-start gap-2.5">
-        <Shield className="mt-0.5 size-4 shrink-0 text-a-accent" aria-hidden />
+        <Shield className="mt-0.5 size-4 shrink-0 text-a-muted" aria-hidden />
         <div className="min-w-0 flex-1">
           <button type="button" className="text-left text-[13.5px] font-medium hover:underline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             {b.title}

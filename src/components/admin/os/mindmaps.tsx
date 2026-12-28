@@ -169,7 +169,7 @@ const Idea = memo(function Idea({ id, data, selected }: NodeProps<Node<IdeaData>
     <div
       className={cx(
         "rounded-xl border px-3 py-2 text-[13px] leading-snug shadow-sm",
-        root ? "border-a-accent bg-a-accent font-semibold text-white" : "border-a-line bg-a-panel text-a-text",
+        root ? "border-a-text bg-a-text font-semibold text-a-bg" : "border-a-line bg-a-panel text-a-text",
         selected && !root && "border-a-accent ring-2 ring-a-accent/40",
         selected && root && "ring-2 ring-a-accent/40 ring-offset-2 ring-offset-a-bg",
         target && "ring-2 ring-a-ok ring-offset-2 ring-offset-a-bg",

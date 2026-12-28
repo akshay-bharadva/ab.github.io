@@ -137,7 +137,7 @@ export function NotesScreen() {
                     className="block w-full px-3 py-2.5 text-left hover:bg-a-hover aria-[current=true]:bg-a-accent-soft"
                   >
                     <span className="flex items-center gap-1.5 text-[13px] font-medium">
-                      {n.pinned && <Pin className="size-3 shrink-0 text-a-accent" aria-label="Pinned" />}
+                      {n.pinned && <Pin className="size-3 shrink-0 text-a-faint" aria-label="Pinned" />}
                       <span className="truncate">{n.title || "Untitled"}</span>
                     </span>
                     <span className="mt-0.5 block truncate text-[12px] text-a-muted">{snippet(n.body_md) || "No text yet"}</span>
@@ -304,7 +304,7 @@ function NoteEditor({
             </Notice>
           </div>
         )}
-        {note.journal_date && <p className="mb-1 text-[12px] font-medium text-a-accent">Journal</p>}
+        {note.journal_date && <p className="mb-1 text-[12px] font-medium text-a-muted">Journal</p>}
         <label htmlFor="note-title" className="sr-only">
           Title
         </label>
@@ -409,7 +409,7 @@ function JournalHome({ notes, onWrite, onOpen }: { notes: Note[] | null; onWrite
   return (
     <div className="mx-auto flex h-full max-w-lg flex-col justify-center gap-6 px-6 py-10" data-testid="journal-home">
       <section className="space-y-3">
-        <p className="flex items-center gap-1.5 text-[12px] font-medium text-a-accent">
+        <p className="flex items-center gap-1.5 text-[12px] font-medium text-a-muted">
           <CalendarHeart className="size-3.5" /> Journal
         </p>
         <p className="text-[20px] leading-snug font-semibold tracking-[-0.01em]" data-testid="journal-prompt">
@@ -431,7 +431,7 @@ function JournalHome({ notes, onWrite, onOpen }: { notes: Note[] | null; onWrite
             {back.map(({ label, note }) => (
               <li key={note.id}>
                 <button type="button" onClick={() => onOpen(note.id)} className="block w-full rounded-lg border border-a-line bg-a-panel px-3 py-2 text-left hover:bg-a-hover">
-                  <span className="block text-[12px] font-medium text-a-accent">{label}</span>
+                  <span className="block text-[12px] font-medium text-a-muted">{label}</span>
                   <span className="mt-0.5 line-clamp-2 block text-[13px] text-a-muted">{snippet(note.body_md)}</span>
                 </button>
               </li>

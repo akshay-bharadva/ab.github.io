@@ -11,7 +11,7 @@ import { DOCS, docConfig } from "@/lib/admin/doc-specs";
 import { timeAgo } from "@/lib/admin/time";
 import { basePath } from "@/lib/site-url";
 import { PageTitle, Shell } from "./admin-shell";
-import { Badge, Button, buttonClass, Card, cx, Loading, Notice, Skeleton } from "./admin-ui";
+import { Badge, Button, buttonClass, Card, cx, Loading, Notice, PageHead, Skeleton } from "./admin-ui";
 import { DocForm } from "./doc-form";
 import { GateNotice } from "./screens";
 import { useToast } from "./toast";
@@ -227,15 +227,17 @@ export function DocumentEditor({ docKey, fileValue, fileProjects }: { docKey: st
           </ul>
         </nav>
         <div className="max-w-3xl min-w-0 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="a-h1">{config.title}</h1>
-              <p className="mt-1 text-[13px] text-a-muted">{config.description}</p>
-            </div>
-            <a href={`${basePath}${config.publicPath}`} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>
-              View on site <ExternalLink className="size-3.5" />
-            </a>
-          </div>
+          <PageHead
+            title={config.title}
+            lede={config.description}
+            actions={
+              <>
+              <a href={`${basePath}${config.publicPath}`} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>
+                View on site <ExternalLink className="size-3.5" />
+              </a>
+              </>
+            }
+          />
 
           {loadedAt ? (
             <p className="flex items-center gap-2 text-[12.5px] text-a-muted">

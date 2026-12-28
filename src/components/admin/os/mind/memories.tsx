@@ -65,7 +65,7 @@ function Memories() {
             <ul className="space-y-3" data-testid="on-this-day">
               {past.map((m) => (
                 <li key={m.id} className="a-pop rounded-lg bg-a-accent-soft/40 px-3 py-2.5">
-                  <p className="text-[11.5px] font-semibold tracking-wide text-a-accent uppercase">{yearsAgo(m.yearsAgo)}</p>
+                  <p className="text-[11.5px] font-semibold tracking-wide text-a-muted uppercase">{yearsAgo(m.yearsAgo)}</p>
                   <p className="text-[14px] font-medium">{m.title}</p>
                   {m.body && <p className="mt-0.5 line-clamp-3 text-[13px] whitespace-pre-wrap text-a-muted">{m.body}</p>}
                   <Photos ids={m.photo_ids} urls={photoUrls} small />

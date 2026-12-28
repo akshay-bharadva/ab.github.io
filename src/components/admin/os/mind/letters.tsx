@@ -65,7 +65,7 @@ function Letters() {
         <OsProblem error={error} />
         {ready.map((l) => (
           <section key={l.id} className="a-pop rounded-xl border border-a-accent/50 bg-a-accent-soft/50 p-4" data-testid="ready-letter">
-            <p className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-a-accent uppercase">
+            <p className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-a-muted uppercase">
               <Mail className="size-3.5" aria-hidden /> A letter is ready
             </p>
             <p className="mt-1 text-[15px] font-semibold">{l.subject}</p>

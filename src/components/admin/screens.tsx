@@ -33,7 +33,7 @@ function AuthLayout({ icon, title, intro, step, children, footer }: { icon?: Rea
               </li>
             </ol>
           )}
-          <h1 className="text-[20px] font-semibold tracking-[-0.02em]">{title}</h1>
+          <h1 className="a-h1">{title}</h1>
           {intro && <div className="mt-1.5 text-[13.5px] text-a-muted">{intro}</div>}
         </div>
         {children && <div className="a-card p-5 shadow-a">{children}</div>}

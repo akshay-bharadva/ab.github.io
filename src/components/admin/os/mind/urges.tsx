@@ -279,7 +279,7 @@ function Scale({ label, value, onChange }: { label: string; value: number | null
           aria-label={String(n)}
           aria-pressed={value === n}
           onClick={() => onChange(n)}
-          className={cx("grid size-9 place-items-center rounded-lg border text-[13px] tabular-nums pointer-coarse:size-11", value === n ? "border-a-accent bg-a-accent text-white" : "border-a-line hover:bg-a-hover")}
+          className={cx("grid size-9 place-items-center rounded-lg border text-[13px] tabular-nums pointer-coarse:size-11", value === n ? "border-a-text bg-a-text text-a-bg" : "border-a-line hover:bg-a-hover")}
         >
           {n}
         </button>
@@ -518,7 +518,7 @@ function EmergencyCard({ urge, plans, contacts, onSaved, onError }: { urge: Urge
               const href = contactHref(c.detail);
               return (
                 <li key={c.id} className="flex items-center gap-2">
-                  <Phone className="size-3.5 text-a-accent" aria-hidden />
+                  <Phone className="size-3.5 text-a-muted" aria-hidden />
                   {href ? (
                     <a href={href} className="text-a-accent underline underline-offset-2">
                       {c.name}

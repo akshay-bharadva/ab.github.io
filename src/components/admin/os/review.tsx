@@ -42,7 +42,14 @@ import {
   type WeekReview,
 } from "@/lib/os/weekly";
 import { Shell } from "../admin-shell";
-import { Button, cx, IconButton, Skeleton, Textarea } from "../admin-ui";
+import {
+  Button,
+  cx,
+  IconButton,
+  PageHead,
+  Skeleton,
+  Textarea,
+} from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -190,44 +197,48 @@ export function ReviewScreen() {
 
   return (
     <Shell title="Weekly review" crumbs={[{ label: "Plan" }]} wide>
-      <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="a-h1">Weekly review</h1>
-          <p className="mt-0.5 text-[13px] text-a-muted">
-            Look back at the week, then decide what matters next.
-          </p>
-        </div>
-        <div className="flex items-center gap-1" role="group" aria-label="Week">
-          <IconButton
-            label="Previous week"
-            onClick={() => setMonday((m) => addDaysIso(m, -7))}
-          >
-            <ChevronLeft className="size-4" />
-          </IconButton>
-          <span
-            className="min-w-44 text-center text-[13.5px] font-medium tabular-nums"
-            data-testid="week-label"
-          >
-            {weekLabel(monday)}
-          </span>
-          <IconButton
-            label="Next week"
-            onClick={() => setMonday((m) => addDaysIso(m, 7))}
-            disabled={thisWeek}
-          >
-            <ChevronRight className="size-4" />
-          </IconButton>
-          {!thisWeek && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setMonday(weekStart(today))}
+      <PageHead
+        title="Weekly review"
+        lede="Look back at the week, then decide what matters next."
+        actions={
+          <>
+            <div
+              className="flex items-center gap-1"
+              role="group"
+              aria-label="Week"
             >
-              This week
-            </Button>
-          )}
-        </div>
-      </header>
+              <IconButton
+                label="Previous week"
+                onClick={() => setMonday((m) => addDaysIso(m, -7))}
+              >
+                <ChevronLeft className="size-4" />
+              </IconButton>
+              <span
+                className="min-w-44 text-center text-[13.5px] font-medium tabular-nums"
+                data-testid="week-label"
+              >
+                {weekLabel(monday)}
+              </span>
+              <IconButton
+                label="Next week"
+                onClick={() => setMonday((m) => addDaysIso(m, 7))}
+                disabled={thisWeek}
+              >
+                <ChevronRight className="size-4" />
+              </IconButton>
+              {!thisWeek && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setMonday(weekStart(today))}
+                >
+                  This week
+                </Button>
+              )}
+            </div>
+          </>
+        }
+      />
       <OsProblem error={error} />
       {week && prev && (
         <p

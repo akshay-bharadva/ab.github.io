@@ -9,7 +9,7 @@ import { useRuleNotice } from "./rule-notice";
 import { BREAK_MIN, byTask, clock, dayStreak, duration, focusedMin, GOALS, lastSevenDays, overdueEnd, plannedEnd, PRESETS, remaining, sessionWrap, type FocusSession } from "@/lib/os/focus";
 import { isOpen } from "@/lib/os/tasks";
 import { Shell } from "../admin-shell";
-import { Button, cx, Field, IconButton, Input, Select, Skeleton } from "../admin-ui";
+import { Button, cx, Field, IconButton, Input, PageHead, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -192,10 +192,10 @@ export function FocusScreen() {
 
   return (
     <Shell title="Focus" crumbs={[{ label: "Plan" }]} wide>
-      <header className="mb-4">
-        <h1 className="a-h1">Focus</h1>
-        <p className="mt-0.5 text-[13px] text-a-muted">One thing at a time, on a timer. It keeps running if you close the tab.</p>
-      </header>
+      <PageHead
+        title="Focus"
+        lede="One thing at a time, on a timer. It keeps running if you close the tab."
+      />
       <OsProblem error={error} />
 
       {!sessions ? (

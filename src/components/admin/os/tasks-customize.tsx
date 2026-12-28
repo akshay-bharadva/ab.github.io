@@ -10,7 +10,7 @@ import { deleteRow, insertRow, listAll, listRows, updateRow, type FieldKind, typ
 import { applyQuery, fieldValue, parseQuery, STATUS_LABEL } from "@/lib/os/task-query";
 import { ACTION_LABEL, describeRule, relativeDay, RULE_IDEAS, TRIGGER_LABEL } from "@/lib/os/task-rules";
 import { Shell } from "../admin-shell";
-import { Button, cx, IconButton, Input, Select, Skeleton } from "../admin-ui";
+import { Button, cx, IconButton, Input, PageHead, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -60,10 +60,10 @@ export function TasksCustomizeScreen() {
 
   return (
     <Shell title="Fields & rules" crumbs={[{ label: "Plan" }, { label: "Tasks", href: "/admin/tasks/" }]} wide>
-      <header className="mb-6">
-        <h1 className="a-h1">Fields &amp; rules</h1>
-        <p className="mt-1 max-w-2xl text-[13.5px] text-a-muted">Give tasks the details your work needs, then let rules do the small chores: set a date, add a tag, line up the follow-up.</p>
-      </header>
+      <PageHead
+        title="Fields & rules"
+        lede="Give tasks the details your work needs, then let rules do the small chores: set a date, add a tag, line up the follow-up."
+      />
       <OsProblem error={error} />
       {fields === null || rules === null ? (
         !error && <Skeleton className="h-80" />

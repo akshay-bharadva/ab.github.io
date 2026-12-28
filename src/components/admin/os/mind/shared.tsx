@@ -104,7 +104,7 @@ function HelpPanel({ onClose }: { onClose: () => void }) {
           const href = contactHref(c.detail);
           return (
             <li key={c.id} className="flex items-center gap-3 rounded-lg border border-a-line bg-a-panel px-3 py-2">
-              <Phone className="size-4 shrink-0 text-a-accent" aria-hidden />
+              <Phone className="size-4 shrink-0 text-a-muted" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-medium">{c.name}</p>
                 <p className="truncate text-[12px] text-a-muted">
@@ -135,7 +135,7 @@ function HelpPanel({ onClose }: { onClose: () => void }) {
           );
         })}
         <li className="flex items-center gap-3 rounded-lg border border-a-line bg-a-panel px-3 py-2">
-          <ExternalLink className="size-4 shrink-0 text-a-accent" aria-hidden />
+          <ExternalLink className="size-4 shrink-0 text-a-muted" aria-hidden />
           <div className="min-w-0 flex-1">
             <a href={HELPLINE_DIRECTORY} target="_blank" rel="noopener noreferrer" className="text-[13px] font-medium text-a-accent underline underline-offset-2">
               Find a helpline in your country
@@ -144,7 +144,7 @@ function HelpPanel({ onClose }: { onClose: () => void }) {
           </div>
         </li>
         <li className="flex items-center gap-3 rounded-lg border border-a-line bg-a-panel px-3 py-2">
-          <Wind className="size-4 shrink-0 text-a-accent" aria-hidden />
+          <Wind className="size-4 shrink-0 text-a-muted" aria-hidden />
           <div className="min-w-0 flex-1">
             <Link href="/admin/mind/ground/" className="text-[13px] font-medium text-a-accent underline underline-offset-2">
               Breathe with a pacer
