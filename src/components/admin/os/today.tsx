@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { nextUp, type Occurrence } from "@/lib/os/calendar";
 import { addDaysIso, dueLabel, todayIso } from "@/lib/os/dates";
 import { buildAxis, clockOf, freeGaps, minuteOf, pct, shortDuration, toMinutes, type Axis, type Mark, type Span } from "@/lib/os/day-axis";
-import { listAll, listHabitLogs, listRows, OsSetupError, setHabitLog, updateRow, type Task } from "@/lib/os/db";
+import { listAll, listHabitLogs, listRows, OsSetupError, setHabitLog, type Task } from "@/lib/os/db";
+import { changeTask } from "@/lib/os/task-automation";
+import { useRuleNotice } from "./rule-notice";
 import { duration } from "@/lib/os/focus";
 import { daysOf, isDone, type Habit, type HabitLog } from "@/lib/os/habits";
 import { allDoneCheer } from "@/lib/os/cheer";
@@ -68,6 +70,7 @@ export function TodayBoard({ version = 0, greeting, capture, aside, children }: 
   const [times, setTimes] = useState<RitualTimes>(DEFAULT_TIMES);
   const [error, setError] = useState<unknown>(null);
   const cheer = useCheer();
+  const notice = useRuleNotice();
   const now = useNow();
 
   useEffect(() => {
@@ -90,7 +93,8 @@ export function TodayBoard({ version = 0, greeting, capture, aside, children }: 
     if (plan?.tasks && plan.tasks.total === 1) cheer({ title: "Today’s list is clear", body: "Everything due is done. Nice." });
     setInput((i) => i && { ...i, tasks: i.tasks?.map((t) => (t.id === task.id ? { ...t, status: "done", completed_at: new Date().toISOString() } : t)) });
     try {
-      await updateRow("tasks", task.id, { status: "done" });
+      const { ran } = await changeTask(task, { status: "done" });
+      notice(ran);
     } catch (e) {
       setInput((i) => i && { ...i, tasks: i.tasks?.map((t) => (t.id === task.id ? task : t)) });
       setError(e);

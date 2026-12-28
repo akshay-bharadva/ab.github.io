@@ -11,6 +11,7 @@ import { addDaysIso, dueLabel, todayIso } from "@/lib/os/dates";
 import { addTaskDep, COLORS, deleteRow, insertRow, listAll, listRows, listTaskDeps, OsSetupError, removeTaskDep, updateRow, type Color, type Project, type Task, type TaskDep, type TaskField, type TaskGroupBy, type TaskRule, type TaskSection, type TaskSortBy, type TaskView } from "@/lib/os/db";
 import { parseQuickAdd } from "@/lib/os/quick-add";
 import { groupableFields, groupLabel, groupPatch, keyForDrop, mergeFields, PRESETS, PROJECT_SPEC, runView, SORT_LABEL, type Ctx, type Layout, type SortBy, type ViewSpec } from "@/lib/os/task-query";
+import { finishRun } from "@/lib/os/task-automation";
 import { runRules, type RuleResult } from "@/lib/os/task-rules";
 import { counts, dayTally, doneDays, findProject, isOpen } from "@/lib/os/tasks";
 import { Shell } from "../admin-shell";
@@ -20,6 +21,7 @@ import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
 import { ProgressRing } from "./cheer";
 import { BoardLayout, ListLayout, TableLayout, TimelineLayout, type Actions, type LayoutProps, type SectionOps } from "./tasks-layouts";
+import { useRuleNotice } from "./rule-notice";
 import { TaskPanel } from "./tasks-panel";
 import { COLOR_CLASS, OsProblem, PRIORITY } from "./shared";
 
@@ -122,17 +124,15 @@ export function TasksScreen() {
     [rules, projects, deps, tasks, fields],
   );
   // What a rule did beyond the task itself: tasks it added, its run count, a word about it.
+  const notice = useRuleNotice();
   const afterRules = useCallback(
-    async (r: RuleResult) => {
-      const made = await Promise.all(r.create.map((row) => insertRow("tasks", row)));
-      if (made.length) setTasks((ts) => [...made, ...(ts ?? [])]);
-      const at = new Date().toISOString();
-      const bumped = await Promise.all(r.fired.map((rule) => updateRow("task_rules", rule.id, { runs: rule.runs + 1, last_run_at: at }).catch(() => ({ ...rule, runs: rule.runs + 1, last_run_at: at }))));
-      setRules((rs) => rs?.map((x) => bumped.find((b) => b.id === x.id) ?? x) ?? null);
-      const names = r.fired.map((x) => `“${x.name}”`).join(", ");
-      toast({ tone: "info", title: r.fired.length > 1 ? `Rules ran: ${names}` : `Rule ran: ${names}`, body: made.length ? `Added ${made.map((t) => `“${t.title}”`).join(", ")}.` : undefined });
+    async (r: RuleResult, before: Task, saved: Task) => {
+      const ran = await finishRun(r, before, saved);
+      if (ran.made.length) setTasks((ts) => [...ran.made, ...(ts ?? [])]);
+      setRules((rs) => rs?.map((x) => ran.fired.find((b) => b.id === x.id) ?? x) ?? null);
+      notice(ran, (task, removed) => setTasks((ts) => ts?.filter((t) => !removed.includes(t.id)).map((t) => (t.id === task.id ? task : t)) ?? null));
     },
-    [toast],
+    [notice],
   );
 
   const patch = useCallback(
@@ -143,7 +143,7 @@ export function TasksScreen() {
       try {
         const saved = await updateRow("tasks", task.id, all);
         setTasks((ts) => ts?.map((t) => (t.id === task.id ? saved : t)) ?? null);
-        if (ran) await afterRules(ran);
+        if (ran) await afterRules(ran, { ...task, ...changes }, saved);
       } catch (e) {
         setTasks((ts) => ts?.map((t) => (t.id === task.id ? task : t)) ?? null);
         setError(e);
@@ -209,11 +209,11 @@ export function TasksScreen() {
       if (!row.due_on && where.kind === "preset" && where.id === "today") row.due_on = today;
       if (!row.due_on && where.kind === "preset" && where.id === "upcoming") row.due_on = addDaysIso(today, 1);
       row.project_id = p.project ? await ensureProject(p.project) : project0;
-      let created = await insertRow("tasks", row);
-      const ran = runAuto(null, created);
-      if (ran && Object.keys(ran.patch).length) created = await updateRow("tasks", created.id, ran.patch);
+      const fresh = await insertRow("tasks", row);
+      const ran = runAuto(null, fresh);
+      const created = ran && Object.keys(ran.patch).length ? await updateRow("tasks", fresh.id, ran.patch) : fresh;
       setTasks((ts) => [created, ...(ts ?? [])]);
-      if (ran) await afterRules(ran).catch(setError);
+      if (ran) await afterRules(ran, fresh, created).catch(setError);
       return created;
     },
     [where, today, ensureProject, project0, runAuto, afterRules],
@@ -458,8 +458,11 @@ export function TasksScreen() {
               onClose={() => setOpenId(null)}
               onAddSubtask={async (text) => {
                 try {
-                  const created = await insertRow("tasks", { title: text, parent_id: open.id, project_id: open.project_id });
+                  const fresh = await insertRow("tasks", { title: text, parent_id: open.id, project_id: open.project_id });
+                  const ran = runAuto(null, fresh);
+                  const created = ran && Object.keys(ran.patch).length ? await updateRow("tasks", fresh.id, ran.patch) : fresh;
                   setTasks((ts) => [...(ts ?? []), created]);
+                  if (ran) await afterRules(ran, fresh, created).catch(setError);
                   return true;
                 } catch (e) {
                   setError(e);

@@ -3,6 +3,8 @@
 import { Hourglass, MessageCircleHeart, NotebookPen, Trash2 } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { deleteRow, insertRow, updateRow } from "@/lib/os/db";
+import { addTask } from "@/lib/os/task-automation";
+import { useRuleNotice } from "../rule-notice";
 import { folpStats, needsFollowUp, type MindEntry, type Outcome } from "@/lib/os/mind";
 import { Button, Card, cx, Field, IconButton, Input, Skeleton, Textarea } from "../../admin-ui";
 import { useToast } from "../../toast";
@@ -38,6 +40,7 @@ const clock = {
 
 function Folp() {
   const { toast } = useToast();
+  const notice = useRuleNotice();
   const [entries, setEntries, loadError] = useRows("mind_entries", true);
   const [error, setError] = useState<unknown>(null);
   const [who, setWho] = useState("");
@@ -61,7 +64,7 @@ function Folp() {
     setBusy(true);
     try {
       const data: FolpData = { who: who.trim().slice(0, 80), facts: facts.trim().slice(0, 2000), kind: kind.trim().slice(0, 2000), action };
-      if (action === "reach-out") await insertRow("tasks", { title: `Reach out to ${data.who}`.slice(0, 200), priority: 2 });
+      if (action === "reach-out") notice((await addTask({ title: `Reach out to ${data.who}`.slice(0, 200), priority: 2 })).ran);
       if (action === "park") await insertRow("worries", { text: `${data.who}: ${fear.trim()}`.slice(0, 500) });
       const row = (await insertRow("mind_entries", { kind: "folp", thought: fear.trim(), before, after, data })) as MindEntry;
       setEntries((xs) => [row, ...(xs ?? [])]);

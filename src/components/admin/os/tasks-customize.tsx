@@ -5,6 +5,7 @@ import { CalendarDays, CheckSquare, Hash, ListChecks, Plus, Trash2, Type, Wand2,
 import { useEffect, useMemo, useState } from "react";
 import { timeAgo } from "@/lib/admin/time";
 import { todayIso } from "@/lib/os/dates";
+import { forgetRules } from "@/lib/os/task-automation";
 import { deleteRow, insertRow, listAll, listRows, updateRow, type FieldKind, type FieldValue, type Priority, type Project, type RuleAction, type RuleTrigger, type Task, type TaskField, type TaskRule, type TaskStatus } from "@/lib/os/db";
 import { applyQuery, fieldValue, parseQuery, STATUS_LABEL } from "@/lib/os/task-query";
 import { ACTION_LABEL, describeRule, relativeDay, RULE_IDEAS, TRIGGER_LABEL } from "@/lib/os/task-rules";
@@ -42,6 +43,8 @@ export function TasksCustomizeScreen() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState<unknown>(null);
+  // Other screens load rules once; after a change here they load them again.
+  useEffect(() => forgetRules(), [fields, rules]);
 
   useEffect(() => {
     if (screen !== "ready") return;

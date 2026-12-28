@@ -115,6 +115,24 @@ export async function taskRulesSuite(ctx) {
   await sleep(300);
   ctx.check("rules: a view can be grouped by a field", (await b.eval(`document.querySelector('[data-group="v:Review"]')?.innerText ?? ''`)).includes("Fix the login bug"));
 
+  // Rules run wherever a task is completed, and what they did can be undone.
+  await api("tasks", { method: "POST", body: JSON.stringify({ title: "Poster for Bloom", tags: ["client"], due_on: today }) });
+  await b.goto(`${ctx.base}/admin/`, 200);
+  await b.waitFor(`!!document.querySelector('[aria-label="Complete Poster for Bloom"]')`, 15000);
+  await click("Complete Poster for Bloom");
+  await sleep(1500);
+  ctx.check("rules: they run when a task is completed on Today too", (await task("Invoice Poster for Bloom"))?.due_on === in3);
+  await click("Undo rule");
+  await sleep(1000);
+  const poster = await task("Poster for Bloom");
+  ctx.check("rules: …and Undo rule takes back what the rule did", !(await task("Invoice Poster for Bloom")) && poster?.status === "done" && !poster?.fields?.[stage.id], JSON.stringify(poster?.fields));
+  if (poster) await api(`tasks?id=eq.${poster.id}`, { method: "DELETE" });
+  await open("tasks/");
+  await fill("#task-group", `field:${stage.id}`);
+  await b.eval(`[...document.querySelectorAll('[role=radiogroup][aria-label=Layout] [role=radio]')].find(x => x.textContent.trim() === 'Table').click()`);
+  await fill("#task-filter", "");
+  await sleep(300);
+
   // --shots=<dir>: the table with fields, and the page with fields and rules, for a visual check.
   const shotDir = process.argv.find((x) => x.startsWith("--shots="))?.slice(8);
   if (shotDir) {

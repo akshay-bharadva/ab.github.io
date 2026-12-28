@@ -8,6 +8,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createContext, memo, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ConflictError } from "@/lib/admin/content";
 import { deleteRow, getRow, insertRow, listTitles, updateRow } from "@/lib/os/db";
+import { addTask } from "@/lib/os/task-automation";
+import { useRuleNotice } from "./rule-notice";
 import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import { addChild, addSibling, childrenOf, descendantCounts, kidsIndex, layout, MAX_NODES, neighbour, nodeWidth, outline, remove, reparent, repair, rootOf, shift, update, visible, type MapNode, type MindMap, type Placed, type Side } from "@/lib/os/mindmap";
@@ -290,6 +292,7 @@ function flowNode(n: MapNode, x: number, y: number, data: Omit<IdeaData, "node">
 }
 
 function Editor({ id }: { id: string }) {
+  const notice = useRuleNotice();
   const dark = useSyncExternalStore(darkMode.subscribe, darkMode.get, () => false);
   const flow = useReactFlow<Node<IdeaData>>();
   const [map, setMap] = useState<MindMap | null>(null);
@@ -465,7 +468,8 @@ function Editor({ id }: { id: string }) {
     const node = nodes.find((n) => n.id === selected);
     if (!node?.text || node.task_id) return;
     try {
-      const t = (await insertRow("tasks", { title: node.text.slice(0, 300) })) as { id: string };
+      const { task: t, ran } = await addTask({ title: node.text.slice(0, 300) });
+      notice(ran);
       change(update(latest.current.nodes, node.id, { task_id: t.id }));
       setNote(`Added “${node.text}” to Tasks.`);
     } catch (e) {

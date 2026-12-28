@@ -4,6 +4,7 @@ import { appendJot } from "./daily";
 import { deleteRow, insertRow, listAll, listHabitLogs, OsSetupError, setHabitLog, updateRow } from "./db";
 import { journalTitle } from "./notes";
 import { isoDay } from "./quick-add";
+import { addTask, type Ran } from "./task-automation";
 
 const optional = <T>(p: Promise<T>): Promise<T | undefined> => p.catch((e) => (e instanceof OsSetupError ? undefined : Promise.reject(e)));
 
@@ -25,7 +26,8 @@ export async function loadCaptureContext(): Promise<CaptureContext> {
   return { projects, accounts, categories, habits, calendars, recentAccountId };
 }
 
-export type Saved = { title: string; href: string; undo: () => Promise<void> };
+/** `ran`: task rules that ran on a new task; undo takes back what they added too. */
+export type Saved = { title: string; href: string; undo: () => Promise<void>; ran?: Ran | null };
 
 const timestamp = (day: string, time: string, plusMin = 0) => {
   const [y, m, d] = day.split("-").map(Number);
@@ -37,8 +39,8 @@ export async function saveDraft(d: Draft, now: Date = new Date()): Promise<Saved
   const today = isoDay(now);
   switch (d.kind) {
     case "task": {
-      const row = await insertRow("tasks", { title: d.title, due_on: d.due_on, due_time: d.due_time, priority: d.priority, tags: d.tags, project_id: d.project_id });
-      return { title: "Task added", href: "/admin/tasks/", undo: () => deleteRow("tasks", row.id) };
+      const { task: row, ran } = await addTask({ title: d.title, due_on: d.due_on, due_time: d.due_time, priority: d.priority, tags: d.tags, project_id: d.project_id });
+      return { title: "Task added", href: "/admin/tasks/", ran, undo: async () => void (await Promise.all([row, ...(ran?.made ?? [])].map((t) => deleteRow("tasks", t.id)))) };
     }
     case "event": {
       let calendarId = d.calendar_id;

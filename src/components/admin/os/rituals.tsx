@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from "react";
 import { expand, type CalEvent, type EventException } from "@/lib/os/calendar";
 import { addDaysIso, dueLabel, todayIso } from "@/lib/os/dates";
 import { insertRow, listAll, listRows, OsSetupError, updateRow, type Task } from "@/lib/os/db";
+import { addTask } from "@/lib/os/task-automation";
+import { useRuleNotice } from "./rule-notice";
 import { duration } from "@/lib/os/focus";
 import { parseQuickAdd } from "@/lib/os/quick-add";
 import { DEFAULT_TIMES, estimateOf, fitLine, freeMinutes, moveTo, planCandidates, ritualPhase, wrapUp, type Move, type RitualTimes } from "@/lib/os/rituals";
@@ -260,6 +262,7 @@ function WrapCard({ data, day, times, onTimes, onDone, onError, error }: { data:
   const [first, setFirst] = useState("");
   const [busy, setBusy] = useState(false);
   const cheer = useCheer();
+  const notice = useRuleNotice();
   const still = left.filter((t) => !moved[t.id]);
 
   const move = async (tasks: Task[], m: Move) => {
@@ -280,7 +283,8 @@ function WrapCard({ data, day, times, onTimes, onDone, onError, error }: { data:
       await Promise.all(things.map((text) => insertRow("good_things", { kind: "good", day, text: text.slice(0, 1000) })));
       if (first.trim()) {
         const p = parseQuickAdd(first, new Date());
-        await insertRow("tasks", { title: p.title.slice(0, 200), due_on: p.due_on ?? addDaysIso(day, 1), due_time: p.due_time, priority: p.priority === 4 ? 2 : p.priority, tags: p.tags });
+        const { ran } = await addTask({ title: p.title.slice(0, 200), due_on: p.due_on ?? addDaysIso(day, 1), due_time: p.due_time, priority: p.priority === 4 ? 2 : p.priority, tags: p.tags });
+        notice(ran);
       }
       changed();
       cheer({ title: "Day wrapped", body: first.trim() ? "Tomorrow’s first thing is ready. Rest well." : "Rest well. Tomorrow is a fresh page." });

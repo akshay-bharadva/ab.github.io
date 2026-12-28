@@ -3,7 +3,9 @@
 import { Bell, Check, Feather, ListChecks, Play, Square } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { insertRow, listRows, OsSetupError, updateRow, type Task } from "@/lib/os/db";
+import { insertRow, listRows, OsSetupError, updateRow } from "@/lib/os/db";
+import { addTask } from "@/lib/os/task-automation";
+import { useRuleNotice } from "../rule-notice";
 import type { Worry, WorryStatus } from "@/lib/os/mind";
 import type { Reminder } from "@/lib/os/reminders";
 import { describeSchedule } from "@/lib/os/reminders";
@@ -25,6 +27,7 @@ export function WorryScreen() {
 
 function WorryTime() {
   const { toast } = useToast();
+  const notice = useRuleNotice();
   const [worries, setWorries, loadError] = useRows("worries", true);
   const [error, setError] = useState<unknown>(null);
   const [text, setText] = useState("");
@@ -51,7 +54,11 @@ function WorryTime() {
   const settle = async (w: Worry, status: Exclude<WorryStatus, "parked">) => {
     try {
       let task_id: string | null = null;
-      if (status === "kept") task_id = ((await insertRow("tasks", { title: w.text.slice(0, 200) })) as Task).id;
+      if (status === "kept") {
+        const { task, ran } = await addTask({ title: w.text.slice(0, 200) });
+        task_id = task.id;
+        notice(ran);
+      }
       const saved = (await updateRow("worries", w.id, { status, task_id, resolved_at: new Date().toISOString() })) as Worry;
       setWorries((xs) => xs?.map((x) => (x.id === saved.id ? saved : x)) ?? null);
       if (status === "kept") toast({ tone: "ok", title: "Added to Tasks", body: "Now it’s a step to take, not a loop to run." });

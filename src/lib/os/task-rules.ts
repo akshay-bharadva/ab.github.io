@@ -162,3 +162,9 @@ export const RULE_IDEAS: { name: string; trigger: RuleTrigger; trigger_value?: s
   { name: "Doing means today", trigger: "status", trigger_value: "doing", condition: "no:due", actions: [{ type: "set_due", value: "today" }] },
   { name: "Follow up after a week", trigger: "completed", condition: "#followup", actions: [{ type: "create_task", title: "Follow up: {title}", due: "+7d" }] },
 ];
+
+/** The note after rules ran: "Rule ran: “Invoice clients”", "Added “Invoice Acme”." */
+export function ruleNotice(fired: { name: string }[], made: { title: string }[]): { title: string; body?: string } {
+  const names = fired.map((x) => `“${x.name}”`).join(", ");
+  return { title: fired.length > 1 ? `Rules ran: ${names}` : `Rule ran: ${names}`, body: made.length ? `Added ${made.map((t) => `“${t.title}”`).join(", ")}.` : undefined };
+}

@@ -4,6 +4,8 @@ import { Check, Coffee, Flame, Play, Plus, Square, Timer, Trash2 } from "lucide-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isoDay, todayIso } from "@/lib/os/dates";
 import { deleteRow, insertRow, listAll, listRows, updateRow, type Task } from "@/lib/os/db";
+import { changeTask } from "@/lib/os/task-automation";
+import { useRuleNotice } from "./rule-notice";
 import { BREAK_MIN, byTask, clock, dayStreak, duration, focusedMin, GOALS, lastSevenDays, overdueEnd, plannedEnd, PRESETS, remaining, sessionWrap, type FocusSession } from "@/lib/os/focus";
 import { isOpen } from "@/lib/os/tasks";
 import { Shell } from "../admin-shell";
@@ -40,6 +42,7 @@ function chime() {
 export function FocusScreen() {
   const { screen, error: gateError } = useAdminGate(["ready"]);
   const { toast } = useToast();
+  const notice = useRuleNotice();
   const [sessions, setSessions] = useState<FocusSession[] | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState<unknown>(null);
@@ -262,8 +265,9 @@ export function FocusScreen() {
                           icon={<Check className="size-3.5" />}
                           onClick={async () => {
                             try {
-                              const saved = (await updateRow("tasks", doneTask.id, { status: "done" })) as Task;
-                              setTasks((ts) => ts.map((t) => (t.id === saved.id ? saved : t)));
+                              const { task: saved, ran } = await changeTask(doneTask, { status: "done" });
+                              setTasks((ts) => [...(ran?.made ?? []), ...ts.map((t) => (t.id === saved.id ? saved : t))]);
+                              notice(ran, (back, removed) => setTasks((ts) => ts.filter((t) => !removed.includes(t.id)).map((t) => (t.id === back.id ? back : t))));
                               setTaskId("");
                               toast({ tone: "ok", title: `Completed “${saved.title}”` });
                             } catch (e) {

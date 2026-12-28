@@ -3,6 +3,8 @@
 import { ArrowRightLeft, Box, Camera, ChevronDown, FileText, Minus, Package, Plus, Search, ShieldAlert, ShoppingCart, Trash2, Undo2 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { deleteRow, insertRow, listAll, listRows, OsSetupError, updateRow, type Project } from "@/lib/os/db";
+import { addTask } from "@/lib/os/task-automation";
+import { useRuleNotice } from "./rule-notice";
 import { fileUrl, fileUrls, prepare, topFolder, upload } from "@/lib/os/drive-store";
 import { amount, isLow, lentOut, MAX_DEPTH, matches, moveTargets, placePath, placeTree, shoppingList, valueByCurrency, warranties, warrantyLabel, type Item, type Place } from "@/lib/os/inventory";
 import { formatDay } from "@/lib/os/memories";
@@ -27,6 +29,7 @@ const optional = <T,>(p: Promise<T[]>) => p.catch((e) => (e instanceof OsSetupEr
 
 export function InventoryScreen() {
   const { screen, error: gateError } = useAdminGate(["ready"]);
+  const notice = useRuleNotice();
   const [places, setPlaces] = useState<Place[]>([]);
   const [items, setItems] = useState<Item[] | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
@@ -133,7 +136,8 @@ export function InventoryScreen() {
       for (const i of list) {
         if (i.buy_task_id) continue;
         const need = i.min_quantity !== null ? Math.max(1, Number(i.min_quantity) - Number(i.quantity) + 1) : 1;
-        const task = (await insertRow("tasks", { title: `Buy ${i.name}${need > 1 || i.unit ? ` (${amount({ quantity: need, unit: i.unit })})` : ""}`.slice(0, 300), project_id: shop.id, tags: ["shopping"] })) as { id: string };
+        const { task, ran } = await addTask({ title: `Buy ${i.name}${need > 1 || i.unit ? ` (${amount({ quantity: need, unit: i.unit })})` : ""}`.slice(0, 300), project_id: shop.id, tags: ["shopping"] });
+        notice(ran);
         await patch(i.id, { buy_task_id: task.id });
       }
     } catch (e) {

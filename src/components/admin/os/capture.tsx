@@ -10,6 +10,7 @@ import { isoDay } from "@/lib/os/quick-add";
 import { buttonClass, cx, Kbd } from "../admin-ui";
 import { useToast } from "../toast";
 import { OsProblem } from "./shared";
+import { useRuleNotice } from "./rule-notice";
 
 const EXAMPLES = ["$6 coffee", "gym fri 5:30pm", "worried about rent", "water", "call bank tmrw 2pm", "grateful for a quiet drive", "read 20 min", "note: idea for a post"];
 
@@ -19,6 +20,7 @@ export const CAPTURED = "os-captured";
 /** Saves a draft and shows a toast you can undo from. Shared with the command menu. */
 export function useSaveCapture(after?: () => void) {
   const { toast } = useToast();
+  const notice = useRuleNotice();
   const onSaved = () => {
     after?.();
     window.dispatchEvent(new Event(CAPTURED));
@@ -54,6 +56,7 @@ export function useSaveCapture(after?: () => void) {
         </span>
       ),
     });
+    notice(saved.ran ?? null, onSaved);
   };
 }
 
