@@ -8,7 +8,7 @@ import { letterState, onThisDay, type FutureLetter } from "@/lib/os/memories";
 import { dayKey, ENERGY, FEELINGS, lowStretch, MOODS, moodPixels, moodSummary, type Checkin } from "@/lib/os/mind";
 import { dayRun, streakCheer } from "@/lib/os/cheer";
 import { pick } from "@/lib/os/self";
-import { Button, Card, cx, Field, Input, Skeleton } from "../../admin-ui";
+import { Button, Card, cx, Field, Input, SectionHead, Skeleton } from "../../admin-ui";
 import { useToast } from "../../toast";
 import { useCheer } from "../cheer";
 import { OsProblem } from "../shared";
@@ -122,14 +122,14 @@ function MindHub() {
 
       {SECTIONS.map((group) => (
         <section key={group.id} aria-labelledby={group.id}>
-          <h2 id={group.id} className="mb-2 a-h2">
+          <SectionHead id={group.id} className="mb-3">
             {group.title}
-          </h2>
+          </SectionHead>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {group.list.map((t) => (
               <li key={t.href}>
                 <Link href={t.href} className="flex h-full gap-3 a-card p-4 transition-colors hover:border-a-line-strong hover:bg-a-hover">
-                  <t.icon className="mt-0.5 size-5 shrink-0 text-a-accent" aria-hidden />
+                  <t.icon className="mt-0.5 size-5 shrink-0 text-a-muted" aria-hidden />
                   <span>
                     <span className="block text-[13.5px] font-medium">{t.title}</span>
                     <span className="mt-0.5 block text-[12.5px] text-a-muted">{t.text}</span>
@@ -180,7 +180,7 @@ function CheckinForm({ initial, onSave }: { initial: Checkin | null; onSave: (ro
             role="radio"
             aria-checked={mood === m.value}
             onClick={() => setMood(m.value)}
-            className="flex flex-col items-center gap-1.5 rounded-xl border border-a-line px-1 py-2.5 text-[12px] font-medium text-a-muted hover:bg-a-hover aria-checked:border-a-accent aria-checked:bg-a-accent-soft aria-checked:text-a-text"
+            className="flex flex-col items-center gap-1.5 rounded-xl border border-a-line px-1 py-2.5 text-[12px] font-medium text-a-muted hover:bg-a-hover aria-checked:border-a-text aria-checked:bg-a-sunken aria-checked:text-a-text"
           >
             <span className={cx("size-4 rounded-full", MOOD_BG[m.value])} aria-hidden />
             {m.label}
@@ -200,7 +200,7 @@ function CheckinForm({ initial, onSave }: { initial: Checkin | null; onSave: (ro
               role="radio"
               aria-checked={energy === i + 1}
               onClick={() => setEnergy(energy === i + 1 ? null : i + 1)}
-              className="h-8 rounded-lg border border-a-line px-3 text-[12.5px] text-a-muted hover:bg-a-hover aria-checked:border-a-accent aria-checked:bg-a-accent-soft aria-checked:text-a-accent pointer-coarse:h-10"
+              className="h-8 rounded-lg border border-a-line px-3 text-[12.5px] text-a-muted hover:bg-a-hover aria-checked:border-a-text aria-checked:bg-a-text aria-checked:text-a-bg pointer-coarse:h-10"
             >
               {label}
             </button>
@@ -219,7 +219,7 @@ function CheckinForm({ initial, onSave }: { initial: Checkin | null; onSave: (ro
               type="button"
               aria-pressed={feelings.includes(f)}
               onClick={() => toggle(f)}
-              className="h-7 rounded-full border border-a-line px-2.5 text-[12px] text-a-muted hover:bg-a-hover aria-pressed:border-a-accent aria-pressed:bg-a-accent-soft aria-pressed:text-a-accent pointer-coarse:h-9"
+              className="h-7 rounded-full border border-a-line px-2.5 text-[12px] text-a-muted hover:bg-a-hover aria-pressed:border-a-text aria-pressed:bg-a-text aria-pressed:text-a-bg pointer-coarse:h-9"
             >
               {f}
             </button>

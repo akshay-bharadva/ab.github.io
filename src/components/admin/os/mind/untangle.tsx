@@ -102,7 +102,7 @@ function Untangle() {
                   aria-pressed={d.traps.includes(t.id)}
                   title={t.hint}
                   onClick={() => set({ traps: d.traps.includes(t.id) ? d.traps.filter((x) => x !== t.id) : [...d.traps, t.id] })}
-                  className="h-8 rounded-full border border-a-line px-3 text-[12.5px] text-a-muted hover:bg-a-hover aria-pressed:border-a-accent aria-pressed:bg-a-accent-soft aria-pressed:text-a-accent pointer-coarse:h-10"
+                  className="h-8 rounded-full border border-a-line px-3 text-[12.5px] text-a-muted hover:bg-a-hover aria-pressed:border-a-text aria-pressed:bg-a-text aria-pressed:text-a-bg pointer-coarse:h-10"
                 >
                   {t.label}
                 </button>

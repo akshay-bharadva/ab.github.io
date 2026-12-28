@@ -137,7 +137,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
                 aria-label={PRIORITY[p].label}
                 title={PRIORITY[p].label}
                 onClick={() => onPatch({ priority: p })}
-                className="flex h-8 flex-1 items-center justify-center rounded-md border border-a-line hover:bg-a-hover aria-checked:border-a-accent aria-checked:bg-a-accent-soft"
+                className="flex h-8 flex-1 items-center justify-center rounded-md border border-a-line hover:bg-a-hover aria-checked:border-a-text aria-checked:bg-a-sunken"
               >
                 <Flag className={cx("size-3.5", PRIORITY[p].text)} />
               </button>

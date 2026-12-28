@@ -11,7 +11,7 @@ import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import type { Person } from "@/lib/os/people";
 import { Shell } from "../admin-shell";
-import { Badge, Button, Card, cx, EmptyState, Field, IconButton, Input, Select, Skeleton, Textarea } from "../admin-ui";
+import { Badge, Button, Card, cx, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -148,10 +148,7 @@ export function InventoryScreen() {
   const loaded = items !== null;
   return (
     <Shell title="Inventory" crumbs={[{ label: "Life" }]}>
-      <header className="mb-5">
-        <h1 className="a-h1">Inventory</h1>
-        <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">What you own and where it is. Set a minimum to get a shopping list, keep receipts and warranty dates, and remember what you lent and to whom.</p>
-      </header>
+      <PageHead title="Inventory" lede="What you own and where it is. Set a minimum to get a shopping list, keep receipts and warranty dates, and remember what you lent and to whom." />
       <OsProblem error={error} />
 
       <form onSubmit={add} className="mb-5 flex flex-wrap gap-2" aria-label="Add an item">

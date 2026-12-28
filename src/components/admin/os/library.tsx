@@ -6,7 +6,7 @@ import { deleteRow, insertRow, listAll, listRows, updateRow } from "@/lib/os/db"
 import { todayIso } from "@/lib/os/dates";
 import { finishCheer, goalPace, hostOf, KINDS, matches, parseTags, safeUrl, shelf, STATUSES, YEAR_GOALS, yearStats, type Highlight, type Source, type SourceKind, type SourceStatus } from "@/lib/os/library";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, Select, Skeleton, Textarea } from "../admin-ui";
+import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, PageHead, Select, Skeleton, Tabs, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -97,41 +97,46 @@ export function LibraryScreen() {
     <Shell title="Library" crumbs={[{ label: "Grow" }]} wide>
       <div className={cx("grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_420px]")}>
         <div className="min-w-0 space-y-4">
-          <header className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex items-center gap-3">
+          <PageHead
+            className="mb-2"
+            title="Library"
+            lede="Books, articles, courses and talks: what you’re on, what’s next, and the lines worth keeping."
+            actions={
+              <div className="relative w-64 max-w-full">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" />
+                <Input id="library-search" aria-label="Search the library" placeholder="Search titles, authors, highlights" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
+              </div>
+            }
+          >
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 border-y border-a-line py-3">
               {goal > 0 && (
                 <span className="relative">
-                  <ProgressRing done={stats.total} total={goal} size={48} label={`${stats.total} of ${goal} finished this year`} text={String(stats.total)} />
+                  <ProgressRing done={stats.total} total={goal} size={40} label={`${stats.total} of ${goal} finished this year`} text={String(stats.total)} />
                   {celebrate > 0 && <Burst key={celebrate} className="text-a-ok" dots={10} />}
                 </span>
               )}
-              <div>
-                <h1 className="a-h1">Library</h1>
-                <p className="mt-0.5 text-[13px] text-a-muted" data-testid="year-stats">
-                  Finished in {year}: {stats.total}
-                  {stats.byKind.length > 0 && ` (${stats.byKind.map((k) => `${k.count} ${KINDS.find((x) => x.value === k.kind)!.label.toLowerCase()}${k.count === 1 ? "" : "s"}`).join(", ")})`}
-                </p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-a-muted">
-                  {goal > 0 && sources && <span data-testid="library-pace" data-tone={goalPace(stats.total, goal, today).tone}>{goalPace(stats.total, goal, today).line}</span>}
-                  <label className="inline-flex items-center gap-1 text-a-faint">
-                    Goal
-                    <select id="library-goal" aria-label="Yearly goal" className="rounded border border-a-line bg-transparent px-1 py-0.5 text-[12px] text-a-text" value={goal} onChange={(e) => setGoal(Number(e.target.value))}>
-                      <option value={0}>None</option>
-                      {YEAR_GOALS.map((g) => (
-                        <option key={g} value={g}>
-                          {g} a year
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </p>
-              </div>
+              <p className="text-[13px]" data-testid="year-stats">
+                Finished in {year}: {stats.total}
+                {stats.byKind.length > 0 && ` (${stats.byKind.map((k) => `${k.count} ${KINDS.find((x) => x.value === k.kind)!.label.toLowerCase()}${k.count === 1 ? "" : "s"}`).join(", ")})`}
+              </p>
+              {goal > 0 && sources && (
+                <span className="text-[12.5px] text-a-muted sm:border-l sm:border-a-line sm:pl-5" data-testid="library-pace" data-tone={goalPace(stats.total, goal, today).tone}>
+                  {goalPace(stats.total, goal, today).line}
+                </span>
+              )}
+              <label className="ml-auto inline-flex items-center gap-1.5 text-[12.5px] text-a-muted">
+                Yearly goal
+                <select id="library-goal" aria-label="Yearly goal" className="rounded-md border border-a-line bg-transparent px-1.5 py-0.5 text-[12.5px] text-a-text" value={goal} onChange={(e) => setGoal(Number(e.target.value))}>
+                  <option value={0}>None</option>
+                  {YEAR_GOALS.map((g) => (
+                    <option key={g} value={g}>
+                      {g} a year
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <div className="relative w-64 max-w-full">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" />
-              <Input id="library-search" aria-label="Search the library" placeholder="Search titles, authors, highlights" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
-            </div>
-          </header>
+          </PageHead>
           <OsProblem error={error} />
 
           <AddSource
@@ -148,20 +153,12 @@ export function LibraryScreen() {
             }}
           />
 
-          <div role="tablist" aria-label="Shelves" className="flex flex-wrap gap-1 border-b border-a-line">
-            {[...STATUSES.map((s) => ({ id: s.value as Tab, label: s.label, count: visible.filter((x) => x.status === s.value).length })), { id: "highlights" as Tab, label: "Highlights", count: feed.length }].map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                type="button"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className="-mb-px border-b-2 border-transparent px-3 py-2 text-[13px] font-medium text-a-muted aria-selected:border-a-accent aria-selected:text-a-text"
-              >
-                {t.label} <span className="ml-0.5 text-a-faint tabular-nums">{t.count}</span>
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Shelves"
+            value={tab}
+            onChange={setTab}
+            items={[...STATUSES.map((st) => ({ id: st.value as Tab, label: st.label, count: visible.filter((x) => x.status === st.value).length })), { id: "highlights" as Tab, label: "Highlights", count: feed.length }]}
+          />
 
           {!sources ? (
             <div className="space-y-2">
@@ -314,7 +311,7 @@ function AddSource({ onAdd }: { onAdd: (row: Partial<Source>) => Promise<boolean
   return (
     <form
       aria-label="Add to the library"
-      className="space-y-2 a-card p-3 shadow-a"
+      className="a-card flex flex-wrap items-center gap-2 p-2 shadow-a [&>div]:contents"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!title.trim()) return setProblem("Add a title.");

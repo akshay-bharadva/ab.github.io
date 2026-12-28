@@ -16,7 +16,7 @@ import { listItems, type ListRow } from "@/lib/admin/content";
 import { SCREEN_PATH } from "@/lib/admin/flow";
 import { DOCS } from "@/lib/admin/doc-specs";
 import { basePath } from "@/lib/site-url";
-import { cx, IconButton, Kbd } from "./admin-ui";
+import { cx, IconButton, Kbd, PageHead } from "./admin-ui";
 import { setAdminMode, useAdminMode, type AdminMode } from "./mode";
 import { describeDraft, parseCapture, type CaptureContext } from "@/lib/os/capture";
 import { loadCaptureContext } from "@/lib/os/capture-save";
@@ -936,24 +936,6 @@ function CaptureSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** Page heading inside the shell: title, optional description and actions. */
-export function PageTitle({
-  children,
-  description,
-  actions,
-}: {
-  children: React.ReactNode;
-  description?: React.ReactNode;
-  actions?: React.ReactNode;
-}) {
-  return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="a-h1">{children}</h1>
-        {description && (
-          <p className="mt-1.5 max-w-2xl text-[13.5px] text-a-muted">{description}</p>
-        )}
-      </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
-    </header>
-  );
+export function PageTitle({ children, description, actions }: { children: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode }) {
+  return <PageHead title={children} lede={description} actions={actions} />;
 }

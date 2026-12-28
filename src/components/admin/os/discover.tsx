@@ -7,7 +7,7 @@ import { ago, byNewest, pick, TRY_KINDS, type Feed, type FeedItem, type TryItem,
 import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import { Shell } from "../admin-shell";
-import { Badge, Button, Card, cx, EmptyState, Field, IconButton, Input, Select, Skeleton, Textarea } from "../admin-ui";
+import { Badge, Button, Card, cx, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -27,18 +27,15 @@ export function DiscoverScreen() {
   if (screen !== "ready") return <GateNotice screen={screen} error={error} />;
   return (
     <Shell title="Discover" crumbs={[{ label: "Grow" }]}>
-      <header className="mb-4">
-        <h1 className="a-h1">Discover</h1>
-        <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">What you follow, and what you’d like to try. Read without an algorithm or ads; keep what’s worth keeping.</p>
-      </header>
-      <nav className="mb-5 flex gap-1 border-b border-a-line" aria-label="Discover sections">
+      <PageHead title="Discover" lede="What you follow, and what you’d like to try. Read without an algorithm or ads; keep what’s worth keeping." />
+      <nav className="mb-6 flex w-fit gap-1 rounded-full border border-a-line bg-a-panel p-1" aria-label="Discover sections">
         {(
           [
             ["feeds", "Feeds", Rss],
             ["try", "Things to try", MapPin],
           ] as const
         ).map(([id, label, Icon]) => (
-          <a key={id} href={`#${id}`} aria-current={tab === id ? "page" : undefined} className={cx("-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[13px]", tab === id ? "border-a-accent font-medium text-a-text" : "border-transparent text-a-muted hover:text-a-text")}>
+          <a key={id} href={`#${id}`} aria-current={tab === id ? "page" : undefined} className={cx("flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium", tab === id ? "bg-a-sunken text-a-text" : "text-a-muted hover:text-a-text")}>
             <Icon className="size-3.5" /> {label}
           </a>
         ))}

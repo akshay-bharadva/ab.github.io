@@ -783,8 +783,14 @@ html[data-resolving] .resolving-hide { display: none; }
     padding-block: 8px 4px;
     margin-bottom: 22px;
   }
+  /* An empty state inside a card needs no outline of its own. */
+  .admin-app .a-card .a-empty {
+    border-color: transparent;
+  }
   /* One panel style for every card in the admin. */
   .admin-app .a-card {
+    /* As a grid or flex item, a card shrinks to fit instead of pushing past the screen. */
+    min-width: 0;
     border-radius: var(--a-radius);
     border: 1px solid var(--a-card-line);
     background: var(--a-panel);

@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { deleteRow, insertRow, listRows, saveDevice, updateRow } from "@/lib/os/db";
 import { currentSubscription, DAY_LABELS, describeSchedule, deviceLabel, nextFire, pushSupport, subscribeThisDevice, SUGGESTIONS, whenLabel, type PushDevice, type PushSupport, type Reminder } from "@/lib/os/reminders";
 import { Shell } from "../admin-shell";
-import { Button, Card, cx, EmptyState, Field, IconButton, Input, Notice, Select, Skeleton } from "../admin-ui";
+import { Button, Card, cx, EmptyState, Field, IconButton, Input, Notice, PageHead, SectionHead, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -102,56 +102,12 @@ export function RemindersScreen() {
 
   return (
     <Shell title="Reminders" crumbs={[{ label: "Settings" }]}>
-      <header className="mb-4">
-        <h1 className="a-h1">Reminders</h1>
-        <p className="mt-0.5 text-[13px] text-a-muted">Gentle nudges, sent as notifications to the devices you choose, even when the admin is closed.</p>
-      </header>
+      <PageHead title="Reminders" lede="Gentle nudges, sent as notifications to the devices you choose, even when the admin is closed." />
       <OsProblem error={error} />
 
-      <ThisDevice devices={devices} onSaved={(d) => setDevices((xs) => [...xs.filter((x) => x.endpoint !== d.endpoint), d])} onError={setError} onTestFromServer={testFromServer} />
-
-      <Card title="Devices" description="Notifications go to every device listed here. Remove one you no longer use." className="mb-4">
-        {devices.length === 0 ? (
-          <p className="text-[13px] text-a-muted" data-testid="no-devices">
-            No devices yet. Turn notifications on above, on each device you want reminders on.
-          </p>
-        ) : (
-          <ul className="divide-y divide-a-line" data-testid="devices">
-            {devices.map((d) => (
-              <li key={d.id} className="flex items-center gap-3 py-2">
-                <Laptop className="size-4 shrink-0 text-a-faint" aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium">{d.label || "Device"}</p>
-                  <p className="text-[12px] text-a-muted">
-                    Added {new Date(d.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                    {d.last_sent_at && now > 0 && ` · last reached ${whenLabel(Date.parse(d.last_sent_at), now)}`}
-                    {d.failures > 0 && ` · ${d.failures} failed`}
-                  </p>
-                </div>
-                <IconButton
-                  label={`Remove ${d.label || "device"}`}
-                  onClick={async () => {
-                    setDevices((xs) => xs.filter((x) => x.id !== d.id));
-                    try {
-                      await deleteRow("push_subscriptions", d.id);
-                    } catch (e) {
-                      setDevices((xs) => [...xs, d]);
-                      setError(e);
-                    }
-                  }}
-                >
-                  <Trash2 className="size-4" />
-                </IconButton>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
 
       <section aria-labelledby="reminders-h" className="space-y-3">
-        <h2 id="reminders-h" className="a-h2">
-          Your reminders
-        </h2>
+        <SectionHead id="reminders-h">Your reminders</SectionHead>
         <AddReminder onAdd={add} />
         {reminders === null ? (
           <Skeleton className="h-24" />
@@ -200,6 +156,53 @@ export function RemindersScreen() {
             })}
           </ul>
         )}
+      </section>
+
+      <section aria-labelledby="devices-h" className="mt-10">
+        <SectionHead id="devices-h" className="mb-3">
+          Where they arrive
+        </SectionHead>
+        <div className="grid items-start gap-4 lg:grid-cols-2 [&_.a-card]:mb-0">
+          <ThisDevice devices={devices} onSaved={(d) => setDevices((xs) => [...xs.filter((x) => x.endpoint !== d.endpoint), d])} onError={setError} onTestFromServer={testFromServer} />
+
+          <Card title="Devices" description="Notifications go to every device listed here. Remove one you no longer use." className="mb-4">
+            {devices.length === 0 ? (
+              <p className="text-[13px] text-a-muted" data-testid="no-devices">
+                No devices yet. Turn notifications on above, on each device you want reminders on.
+              </p>
+            ) : (
+              <ul className="divide-y divide-a-line" data-testid="devices">
+                {devices.map((d) => (
+                  <li key={d.id} className="flex items-center gap-3 py-2">
+                    <Laptop className="size-4 shrink-0 text-a-faint" aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-medium">{d.label || "Device"}</p>
+                      <p className="text-[12px] text-a-muted">
+                        Added {new Date(d.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                        {d.last_sent_at && now > 0 && ` · last reached ${whenLabel(Date.parse(d.last_sent_at), now)}`}
+                        {d.failures > 0 && ` · ${d.failures} failed`}
+                      </p>
+                    </div>
+                    <IconButton
+                      label={`Remove ${d.label || "device"}`}
+                      onClick={async () => {
+                        setDevices((xs) => xs.filter((x) => x.id !== d.id));
+                        try {
+                          await deleteRow("push_subscriptions", d.id);
+                        } catch (e) {
+                          setDevices((xs) => [...xs, d]);
+                          setError(e);
+                        }
+                      }}
+                    >
+                      <Trash2 className="size-4" />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+            </div>
       </section>
     </Shell>
   );
@@ -369,7 +372,7 @@ function AddReminder({ onAdd }: { onAdd: (row: Partial<Reminder>) => Promise<Rem
                   type="button"
                   aria-pressed={on}
                   onClick={() => setDays((xs) => (on ? xs.filter((x) => x !== d) : [...xs, d]))}
-                  className="h-9 w-10 rounded-lg border border-a-line text-[12px] font-medium text-a-muted aria-pressed:border-a-accent aria-pressed:bg-a-accent-soft aria-pressed:text-a-accent pointer-coarse:h-10"
+                  className="h-9 w-10 rounded-lg border border-a-line text-[12px] font-medium text-a-muted aria-pressed:border-a-text aria-pressed:bg-a-sunken aria-pressed:text-a-text pointer-coarse:h-10"
                 >
                   {label}
                 </button>

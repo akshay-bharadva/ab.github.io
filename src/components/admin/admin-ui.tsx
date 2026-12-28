@@ -3,6 +3,7 @@
 // Admin design system: small, dense, calm. Uses only the a-* tokens from
 // globals.css, so it looks the same whatever theme the public site uses.
 import { Loader2 } from "lucide-react";
+import Link from "next/link";
 import { forwardRef, useEffect, useRef } from "react";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -171,13 +172,99 @@ export function Card({ title, description, actions, children, className, padded 
   );
 }
 
-export function EmptyState({ icon, title, children, action }: { icon?: React.ReactNode; title: string; children?: React.ReactNode; action?: React.ReactNode }) {
+/**
+ * Nothing here yet: a dashed outline where the content will go, so an empty
+ * page still has a shape. Inside a card the outline drops away.
+ */
+export function EmptyState({ icon, title, children, action, className }: { icon?: React.ReactNode; title: string; children?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      {icon && <div className="mb-3 flex size-10 items-center justify-center rounded-lg border border-a-line bg-a-sunken text-a-muted">{icon}</div>}
-      <p className="text-[14px] font-medium">{title}</p>
-      {children && <div className="mt-1 max-w-sm text-[13px] text-a-muted">{children}</div>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className={cx("a-empty flex flex-col items-center justify-center rounded-[var(--a-radius)] border border-dashed border-a-line-strong px-6 py-12 text-center", className)}>
+      {icon && <div className="mb-3 text-a-faint [&_svg]:size-6">{icon}</div>}
+      <p className="a-title">{title}</p>
+      {children && <div className="mt-1.5 max-w-md text-[13px] text-a-muted">{children}</div>}
+      {action && <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>}
+    </div>
+  );
+}
+
+// ── Page structure ───────────────────────────────────────────────────────────
+// One way to start a page and to divide it, used by every screen.
+
+/**
+ * The top of a page: an optional small label, the serif title, one line on
+ * what the page is for, and the page's own actions (a search, a button) on the
+ * right, sitting on the title's baseline. Children go underneath: figures,
+ * tabs, a quick-add line.
+ */
+export function PageHead({ title, eyebrow, lede, actions, children, className }: { title: React.ReactNode; eyebrow?: React.ReactNode; lede?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode; className?: string }) {
+  return (
+    <header className={cx("mb-6", className)} data-page-head>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          {eyebrow && <p className="a-label mb-2">{eyebrow}</p>}
+          <h1 className="a-h1">{title}</h1>
+          {lede && <p className="mt-2 max-w-2xl text-[13.5px] leading-relaxed text-a-muted">{lede}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2 sm:pb-0.5">{actions}</div>}
+      </div>
+      {children}
+    </header>
+  );
+}
+
+export type Figure = { key?: string; value: React.ReactNode; label: React.ReactNode; href?: string; tone?: "bad" | "warn" | "ok"; testid?: string };
+const FIGURE_TONE = { bad: "text-a-bad", warn: "text-a-warn", ok: "text-a-ok" };
+
+/** The numbers that matter on a page, in a row between hairlines: big serif value, small label. */
+export function Figures({ items, className }: { items: (Figure | false | null | undefined)[]; className?: string }) {
+  const shown = items.filter(Boolean) as Figure[];
+  if (!shown.length) return null;
+  return (
+    <dl className={cx("mt-6 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-a-line py-3 sm:flex sm:flex-wrap", className)}>
+      {shown.map((f, i) => (
+        <div key={f.key ?? i} data-testid={f.testid} className={cx("relative flex items-center gap-2 sm:border-l sm:border-a-line sm:px-5 sm:first:border-l-0 sm:first:pl-0", f.href && "hover:[&_dd]:text-a-accent")}>
+          <dd className={cx("a-serif text-[30px] leading-none tabular-nums", f.tone && FIGURE_TONE[f.tone])}>{f.value}</dd>
+          <dt className="text-[12.5px] text-a-muted">{f.label}</dt>
+          {f.href && <Link href={f.href} className="absolute inset-0" aria-label={typeof f.label === "string" ? `${f.value} ${f.label}` : undefined} />}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A section's name, small and spaced, with a hairline running to the right (and an action after it). */
+export function SectionHead({ children, action, className, id }: { children: React.ReactNode; action?: React.ReactNode; className?: string; id?: string }) {
+  return (
+    <div className={cx("flex items-center gap-3", className)}>
+      <h2 id={id} className="a-label shrink-0">
+        {children}
+      </h2>
+      <span className="h-px flex-1 bg-a-line" aria-hidden />
+      {action}
+    </div>
+  );
+}
+
+export type TabItem<T extends string> = { id: T; label: React.ReactNode; count?: number; icon?: React.ReactNode };
+
+/** Switches between views of one page: quiet pills, the current one filled. */
+export function Tabs<T extends string>({ label, items, value, onChange, className }: { label: string; items: TabItem<T>[]; value: T; onChange: (id: T) => void; className?: string }) {
+  return (
+    <div role="tablist" aria-label={label} className={cx("flex w-fit max-w-full overflow-x-auto rounded-full border border-a-line bg-a-panel p-1", className)}>
+      {items.map((t) => (
+        <button
+          key={t.id}
+          role="tab"
+          type="button"
+          aria-selected={value === t.id}
+          onClick={() => onChange(t.id)}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-a-muted hover:text-a-text aria-selected:bg-a-sunken aria-selected:text-a-text [&_svg]:size-3.5"
+        >
+          {t.icon}
+          {t.label}
+          {t.count !== undefined && <span className="font-normal text-a-faint tabular-nums">{t.count}</span>}
+        </button>
+      ))}
     </div>
   );
 }

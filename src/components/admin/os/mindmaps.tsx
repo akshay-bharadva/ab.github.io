@@ -14,7 +14,7 @@ import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import { addChild, addSibling, childrenOf, descendantCounts, kidsIndex, layout, MAX_NODES, neighbour, nodeWidth, outline, remove, reparent, repair, rootOf, shift, update, visible, type MapNode, type MindMap, type Placed, type Side } from "@/lib/os/mindmap";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, IconButton, Input, Notice, Skeleton } from "../admin-ui";
+import { Button, cx, EmptyState, IconButton, Input, Notice, PageHead, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -69,10 +69,7 @@ function Maps() {
 
   return (
     <Shell title="Mind maps" crumbs={[{ label: "Grow" }]}>
-      <header className="mb-5">
-        <h1 className="a-h1">Mind maps</h1>
-        <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">Branch out from one idea. Tab adds a child, Enter a sibling; drag a node onto another to move its branch. Any idea can become a task or a note.</p>
-      </header>
+      <PageHead title="Mind maps" lede="Branch out from one idea. Tab adds a child, Enter a sibling; drag a node onto another to move its branch. Any idea can become a task or a note." />
       <OsProblem error={error} />
       <form onSubmit={create} className="mb-5 flex max-w-md gap-2" aria-label="New mind map">
         <Input aria-label="Central idea" placeholder="Central idea, e.g. Next year" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />

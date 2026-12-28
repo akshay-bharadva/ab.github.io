@@ -155,7 +155,7 @@ export function CalendarScreen() {
 
         <div className="min-w-0">
           <header className="mb-3 flex flex-wrap items-center gap-2">
-            <h1 className="mr-auto text-[20px] font-semibold tracking-[-0.02em]" aria-live="polite">
+            <h1 className="a-h2 mr-auto" aria-live="polite">
               {title}
             </h1>
             <Button variant="secondary" size="sm" onClick={() => setAnchor(todayIso())} title="Today (T)">
@@ -885,7 +885,7 @@ function EventPanel({
                   aria-pressed={d.byday.includes(w)}
                   aria-label={fmt(`2026-12-${String(7 + WEEKDAYS.indexOf(w)).padStart(2, "0")}`, { weekday: "long" })}
                   onClick={() => set({ byday: d.byday.includes(w) ? d.byday.filter((x) => x !== w) : [...d.byday, w] })}
-                  className="flex size-7 items-center justify-center rounded-full border border-a-line text-[11px] font-medium text-a-muted aria-pressed:border-transparent aria-pressed:bg-a-accent aria-pressed:text-white"
+                  className="flex size-7 items-center justify-center rounded-full border border-a-line text-[11px] font-medium text-a-muted aria-pressed:border-transparent aria-pressed:bg-a-text aria-pressed:text-a-bg"
                 >
                   {w.slice(0, 1)}
                 </button>

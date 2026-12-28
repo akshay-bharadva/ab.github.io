@@ -151,7 +151,7 @@ function Folp() {
                   role="radio"
                   aria-checked={action === a.value}
                   onClick={() => setAction(a.value)}
-                  className="flex gap-2.5 rounded-xl border border-a-line p-3 text-left hover:bg-a-hover aria-checked:border-a-accent aria-checked:bg-a-accent-soft"
+                  className="flex gap-2.5 rounded-xl border border-a-line p-3 text-left hover:bg-a-hover aria-checked:border-a-text aria-checked:bg-a-sunken"
                 >
                   <a.icon className="mt-0.5 size-4 shrink-0 text-a-accent" aria-hidden />
                   <span>

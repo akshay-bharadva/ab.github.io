@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { adminClient, friendlyAuthError } from "@/lib/admin/client";
 import { listItems, listMessages, type ListRow, type Message } from "@/lib/admin/content";
 import { daysSince, timeAgo } from "@/lib/admin/time";
-import { PageTitle, Shell } from "./admin-shell";
-import { Badge, Button, buttonClass, Card, cx, EmptyState, Notice, Skeleton, StatusBadge } from "./admin-ui";
+import { Shell } from "./admin-shell";
+import { Badge, Button, buttonClass, Card, cx, EmptyState, Figures, Notice, PageHead, Skeleton, StatusBadge } from "./admin-ui";
 import { CAPTURED, CaptureBox } from "./os/capture";
 import { DailyHome } from "./os/daily";
 import { DayRitual } from "./os/rituals";
@@ -40,27 +40,6 @@ function greeting() {
   return h < 5 ? "Working late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-function Stat({ icon: Icon, label, value, note, href }: { icon: typeof FileText; label: string; value: React.ReactNode; note?: React.ReactNode; href?: string }) {
-  const body = (
-    <>
-      <div className="flex items-center justify-between text-[12.5px] text-a-muted">
-        {label}
-        <Icon className="size-4 text-a-faint" aria-hidden />
-      </div>
-      <p className="mt-2 text-[26px] leading-none font-semibold tracking-[-0.02em] tabular-nums">{value}</p>
-      {note && <p className="mt-2 text-[12px] text-a-muted">{note}</p>}
-    </>
-  );
-  const cls = "block a-card p-4 shadow-a";
-  return href ? (
-    <Link href={href} className={cx(cls, "transition-colors hover:border-a-line-strong")}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls}>{body}</div>
-  );
-}
-
 // ── /admin ───────────────────────────────────────────────────────────────────
 export function DashboardScreen() {
   const { screen, error: gateError } = useAdminGate(["ready"]);
@@ -90,9 +69,10 @@ export function DashboardScreen() {
   const stale = data ? daysSince(data.last_heartbeat) > 4 : false;
 
   return (
-    <Shell title="Site" crumbs={[{ label: "Site" }]}>
-      <PageTitle
-        description="Your website at a glance: health, content and messages."
+    <Shell title="Site overview" crumbs={[{ label: "Site" }]}>
+      <PageHead
+        title="Site overview"
+        lede="Your website at a glance: health, content and messages."
         actions={
           <>
             <Link href="/admin/work/edit/" className={buttonClass("secondary")}>
@@ -104,38 +84,47 @@ export function DashboardScreen() {
           </>
         }
       >
-        Site overview
-      </PageTitle>
+        {data ? (
+          <Figures
+            items={[
+              { value: sum(data.posts), label: `posts · ${breakdown(data.posts)}`, href: "/admin/posts/" },
+              { value: sum(data.projects), label: `projects · ${breakdown(data.projects)}`, href: "/admin/work/" },
+              { value: data.messages_new, label: `Unread messages · ${data.messages_total} in total`, href: "/admin/messages/", tone: data.messages_new ? "warn" : undefined },
+            ]}
+          />
+        ) : (
+          <Skeleton className="mt-6 h-[58px]" />
+        )}
+        {/* Health, in one quiet line: only what needs you is coloured. */}
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]" data-testid="site-health">
+          {!data ? (
+            <Skeleton className="h-4 w-80" />
+          ) : (
+            <>
+              {data.security_problems.length === 0 ? (
+                <span className="flex items-center gap-2">
+                  <ShieldCheck className="size-4 text-a-ok" /> Security check passed
+                  <span className="text-a-muted">· private tables locked to you</span>
+                </span>
+              ) : (
+                <span className="flex items-center gap-2 text-a-bad">
+                  <ShieldAlert className="size-4" /> Security check failed: {data.security_problems.length} problem{data.security_problems.length > 1 ? "s" : ""}
+                </span>
+              )}
+              <span className={cx("flex items-center gap-2", stale ? "text-a-warn" : "text-a-muted")}>
+                <HeartPulse className={cx("size-4", stale ? "text-a-warn" : "text-a-ok")} />
+                Keep-alive {data.last_heartbeat ? timeAgo(data.last_heartbeat) : "has never run"}
+              </span>
+              <BackupStatus backup={data.last_backup} />
+              <span className="flex items-center gap-2 text-a-muted">
+                <Database className="size-4" /> Schema v{data.schema_version}
+              </span>
+            </>
+          )}
+        </div>
+      </PageHead>
 
       <Notice tone="bad">{error}</Notice>
-
-      {/* Health strip */}
-      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 a-card px-4 py-3 text-[13px] shadow-a">
-        {!data ? (
-          <Skeleton className="h-4 w-80" />
-        ) : (
-          <>
-            {data.security_problems.length === 0 ? (
-              <span className="flex items-center gap-2">
-                <ShieldCheck className="size-4 text-a-ok" /> Security check passed
-                <span className="text-a-muted">· private tables locked to you</span>
-              </span>
-            ) : (
-              <span className="flex items-center gap-2 text-a-bad">
-                <ShieldAlert className="size-4" /> Security check failed: {data.security_problems.length} problem{data.security_problems.length > 1 ? "s" : ""}
-              </span>
-            )}
-            <span className={cx("flex items-center gap-2", stale && "text-a-warn")}>
-              <HeartPulse className={cx("size-4", stale ? "text-a-warn" : "text-a-ok")} />
-              Keep-alive {data.last_heartbeat ? timeAgo(data.last_heartbeat) : "has never run"}
-            </span>
-            <BackupStatus backup={data.last_backup} />
-            <span className="flex items-center gap-2 text-a-muted">
-              <Database className="size-4" /> Schema v{data.schema_version}
-            </span>
-          </>
-        )}
-      </div>
       {data && data.security_problems.length > 0 && (
         <div className="mb-4">
           <Notice tone="bad" title="Fix before adding private data">
@@ -157,20 +146,7 @@ export function DashboardScreen() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {data ? (
-          <>
-            <Stat icon={FileText} label="Posts" value={sum(data.posts)} note={breakdown(data.posts)} href="/admin/posts/" />
-            <Stat icon={Briefcase} label="Projects" value={sum(data.projects)} note={breakdown(data.projects)} href="/admin/work/" />
-            <Stat icon={Inbox} label="Unread messages" value={data.messages_new} note={`${data.messages_total} in total`} href="/admin/messages/" />
-            <Stat icon={HeartPulse} label="Last keep-alive" value={data.last_heartbeat ? timeAgo(data.last_heartbeat) : "Never"} note="Runs every 3 days" />
-          </>
-        ) : (
-          Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-[106px] rounded-xl" />)
-        )}
-      </div>
-
-      <div className="mt-6 grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="grid gap-4 lg:grid-cols-[3fr_2fr] [&>*]:min-w-0">
         <Card title="Recently edited" padded={false}>
           {!recent ? (
             <div className="space-y-2 p-4">
@@ -336,8 +312,8 @@ export function SecurityScreen() {
 
   return (
     <Shell title="Security" crumbs={[{ label: "Settings" }]}>
-      <PageTitle description="How you sign in, and the sessions that are signed in.">Security</PageTitle>
-      <div className="max-w-2xl space-y-5">
+      <PageHead title="Security" lede="How you sign in, and the sessions that are signed in." />
+      <div className="grid items-start gap-5 xl:grid-cols-2">
         <Card
           title="Two-step sign-in"
           description="A code from an authenticator app is needed on every sign-in."

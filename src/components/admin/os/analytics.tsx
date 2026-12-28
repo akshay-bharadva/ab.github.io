@@ -6,7 +6,7 @@ import { change, IGNORE_KEY, siteReport, type SiteView } from "@/lib/analytics";
 import { listSiteViews } from "@/lib/os/db";
 import { addDaysIso } from "@/lib/os/dates";
 import { Shell } from "../admin-shell";
-import { Card, EmptyState, Select, Skeleton } from "../admin-ui";
+import { Card, EmptyState, Figures, PageHead, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { Columns, Ranking, shortDay } from "./charts";
@@ -70,30 +70,33 @@ export function SiteAnalyticsScreen() {
 
   return (
     <Shell title="Site analytics" crumbs={[{ label: "Site" }]}>
-      <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="a-h1">Site analytics</h1>
-          <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">
-            Page views on your public site. No cookies, no IP addresses, nothing about who visited: just how many times each page was seen, and which site sent people.
-          </p>
-        </div>
-        <Select aria-label="Range" value={days} onChange={(e) => setDays(Number(e.target.value) as (typeof RANGES)[number])} className="w-auto">
-          {RANGES.map((r) => (
-            <option key={r} value={r}>
-              Last {r} days
-            </option>
-          ))}
-        </Select>
-      </header>
+      <PageHead
+        title="Site analytics"
+        lede="Page views on your public site. No cookies, no IP addresses, nothing about who visited: just how many times each page was seen, and which site sent people."
+        actions={
+          <Select aria-label="Range" value={days} onChange={(e) => setDays(Number(e.target.value) as (typeof RANGES)[number])} className="w-auto">
+            {RANGES.map((r) => (
+              <option key={r} value={r}>
+                Last {r} days
+              </option>
+            ))}
+          </Select>
+        }
+      />
       <OsProblem error={error} />
       {!report ? (
         !error && <Skeleton className="h-72" />
       ) : (
         <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-3" data-testid="site-stats">
-            <Stat label="Views" value={report.total.toLocaleString()} note={change(report.total, report.previous) && `${change(report.total, report.previous)} on the ${days} days before`} />
-            <Stat label="A day, on average" value={(Math.round((report.total / days) * 10) / 10).toLocaleString()} />
-            <Stat label="Busiest day" value={report.best ? report.best.views.toLocaleString() : "–"} note={report.best ? shortDay(report.best.day) : undefined} />
+          <div data-testid="site-stats">
+            <Figures
+              className="mt-0"
+              items={[
+                { value: report.total.toLocaleString(), label: change(report.total, report.previous) ? `views · ${change(report.total, report.previous)} on the ${days} days before` : "views" },
+                { value: (Math.round((report.total / days) * 10) / 10).toLocaleString(), label: "a day, on average" },
+                { value: report.best ? report.best.views.toLocaleString() : "–", label: report.best ? `on the busiest day, ${shortDay(report.best.day)}` : "busiest day" },
+              ]}
+            />
           </div>
 
           {report.total === 0 ? (
@@ -146,12 +149,3 @@ export function SiteAnalyticsScreen() {
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note?: string | false }) {
-  return (
-    <div className="a-card px-4 py-3 shadow-a">
-      <p className="text-[12px] text-a-muted">{label}</p>
-      <p className="mt-0.5 a-figure">{value}</p>
-      {note && <p className="text-[12px] text-a-muted">{note}</p>}
-    </div>
-  );
-}

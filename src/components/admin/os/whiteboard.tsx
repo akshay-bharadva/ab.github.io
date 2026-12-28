@@ -15,7 +15,7 @@ import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import { boardFiles, sceneToSave, type Board } from "@/lib/os/mindmap";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, Input, Notice, Skeleton } from "../admin-ui";
+import { Button, cx, EmptyState, Input, Notice, PageHead, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -91,15 +91,15 @@ function Boards() {
 
   return (
     <Shell title="Whiteboard" crumbs={[{ label: "Grow" }]}>
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="a-h1">Whiteboard</h1>
-          <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">Sketch, plan and think on an endless canvas, with mouse, touch or Apple Pencil. Boards save as you draw; pictures go to Drive.</p>
-        </div>
-        <Button icon={<Plus className="size-3.5" />} onClick={create}>
-          New board
-        </Button>
-      </header>
+      <PageHead
+        title="Whiteboard"
+        lede="Sketch, plan and think on an endless canvas, with mouse, touch or Apple Pencil. Boards save as you draw; pictures go to Drive."
+        actions={
+          <Button icon={<Plus className="size-3.5" />} onClick={create}>
+            New board
+          </Button>
+        }
+      />
       <OsProblem error={error} />
       {boards === null ? (
         !error && <Skeleton className="h-40" />

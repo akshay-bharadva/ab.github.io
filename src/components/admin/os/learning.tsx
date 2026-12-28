@@ -39,17 +39,7 @@ import {
   sessionWrap,
 } from "@/lib/os/learning";
 import { Shell } from "../admin-shell";
-import {
-  Button,
-  cx,
-  EmptyState,
-  Field,
-  IconButton,
-  Input,
-  Select,
-  Skeleton,
-  Textarea,
-} from "../admin-ui";
+import { Button, cx, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -155,22 +145,41 @@ export function LearningScreen() {
         />
 
         <div className="min-w-0 space-y-4">
-          <header>
-            <h1 className="a-h1">
-              {subjectId ? subjectOf(subjectId)?.name : "Learning"}
-            </h1>
+          <PageHead
+            className="mb-2"
+            title={subjectId ? subjectOf(subjectId)?.name : "Learning"}
+            lede={
+              subjectId
+                ? undefined
+                : "Subjects and topics, reviewed just before you’d forget them."
+            }
+          >
             {data && (
               <p
-                className="mt-0.5 text-[13px] text-a-muted"
+                className="mt-6 flex flex-wrap items-baseline gap-x-5 gap-y-2 border-y border-a-line py-3 text-[12.5px] text-a-muted"
                 data-testid="learning-stats"
               >
-                {due.length} due today · {minutesThisWeek(data.sessions, today)}{" "}
-                min studied this week
-                {rate !== null &&
-                  ` · remembered ${Math.round(rate * 100)}% of reviews in the last 30 days`}
+                <span>
+                  <span className="a-serif text-[30px] leading-none text-a-text tabular-nums">
+                    {due.length}
+                  </span>{" "}
+                  due today ·
+                </span>
+                <span>
+                  <span className="a-serif text-[30px] leading-none text-a-text tabular-nums">
+                    {minutesThisWeek(data.sessions, today)}
+                  </span>{" "}
+                  min studied this week
+                </span>
+                {rate !== null && (
+                  <span>
+                    · remembered {Math.round(rate * 100)}% of reviews in the
+                    last 30 days
+                  </span>
+                )}
               </p>
             )}
-          </header>
+          </PageHead>
           <OsProblem error={error} />
 
           {!data ? (
@@ -896,7 +905,7 @@ function TopicPanel({
                   role="radio"
                   aria-checked={confidence === c}
                   onClick={() => setConfidence(confidence === c ? null : c)}
-                  className="size-7 rounded-md border border-a-line text-[12px] tabular-nums aria-checked:border-transparent aria-checked:bg-a-accent aria-checked:text-white"
+                  className="size-7 rounded-md border border-a-line text-[12px] tabular-nums aria-checked:border-transparent aria-checked:bg-a-text aria-checked:text-a-bg"
                 >
                   {c}
                 </button>

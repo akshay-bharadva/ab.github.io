@@ -7,7 +7,7 @@ import { daysBetween, formatDay, fromNow } from "@/lib/os/memories";
 import { contactHref, dayKey, type MindEntry } from "@/lib/os/mind";
 import { dueToReach, energy, ENERGY_LABEL, FEELINGS, KINDS, lastContact, mutuality, MUTUAL_LABEL, nextBirthday, REACH_OPTIONS, upcomingBirthdays, type Initiated, type Interaction, type InteractionKind, type Person } from "@/lib/os/people";
 import { Shell } from "../admin-shell";
-import { Button, Card, cx, EmptyState, Field, IconButton, Input, Select, Skeleton, Textarea } from "../admin-ui";
+import { Button, Card, cx, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { QuickLog } from "./reach";
@@ -68,16 +68,17 @@ export function PeopleScreen() {
     <Shell title="People" crumbs={[{ label: "Life" }]} wide>
       <div className={cx("grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_420px]")}>
         <div className="min-w-0 space-y-4">
-          <header className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="a-h1">People</h1>
-              <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">The people who matter: when you last talked, birthdays, and where your energy goes. Private, like everything here.</p>
-            </div>
-            <div className="relative w-64 max-w-full">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" />
-              <Input aria-label="Search people" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
-            </div>
-          </header>
+          <PageHead
+            className="mb-2"
+            title="People"
+            lede="The people who matter: when you last talked, birthdays, and where your energy goes. Private, like everything here."
+            actions={
+              <div className="relative w-64 max-w-full">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" />
+                <Input aria-label="Search people" placeholder="Search people" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
+              </div>
+            }
+          />
           <OsProblem error={error} />
 
           {people === null ? (

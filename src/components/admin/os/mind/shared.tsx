@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { deleteRow, insertRow, listRows, OsSetupError } from "@/lib/os/db";
 import { contactHref, HELPLINE_DIRECTORY, wrapUp, type ContactKind, type MindEntry, type SupportContact } from "@/lib/os/mind";
 import { Shell } from "../../admin-shell";
-import { Button, cx, Field, IconButton, Input, Select } from "../../admin-ui";
+import { Button, cx, Field, IconButton, Input, PageHead, Select } from "../../admin-ui";
 import { GateNotice } from "../../screens";
 import { useAdminGate } from "../../use-admin-gate";
 import { OsProblem } from "../shared";
@@ -41,15 +41,15 @@ export function MindPage({ title, description, hub, children }: { title: string;
   if (screen !== "ready") return <GateNotice screen={screen} error={error} />;
   return (
     <Shell title={title} crumbs={hub ? [{ label: "Mind" }] : [{ label: "Mind", href: "/admin/mind/" }]}>
-      <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="a-h1">{title}</h1>
-          <p className="mt-0.5 max-w-2xl text-[13px] text-a-muted">{description}</p>
-        </div>
-        <Button variant="secondary" size="sm" icon={<LifeBuoy className="size-3.5" />} aria-expanded={help} onClick={() => setHelp((h) => !h)}>
-          Need help now?
-        </Button>
-      </header>
+      <PageHead
+        title={title}
+        lede={description}
+        actions={
+          <Button variant="secondary" size="sm" icon={<LifeBuoy className="size-3.5" />} aria-expanded={help} onClick={() => setHelp((h) => !h)}>
+            Need help now?
+          </Button>
+        }
+      />
       {help && <HelpPanel onClose={() => setHelp(false)} />}
       {children(true)}
     </Shell>

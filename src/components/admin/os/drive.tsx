@@ -6,7 +6,7 @@ import { deleteRow, insertRow, listRows, updateRow } from "@/lib/os/db";
 import { FREE_STORAGE, folderPath, formatBytes, kindOf, matchesFile, MAX_FILE, uniqueName, usage, type DriveFile, type FileKind, type Folder } from "@/lib/os/drive";
 import { fileUrl, fileUrls, prepare, removeFile, upload } from "@/lib/os/drive-store";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, IconButton, Input, Select, Skeleton, Textarea, Toggle } from "../admin-ui";
+import { Button, cx, EmptyState, IconButton, Input, PageHead, Select, Skeleton, Textarea, Toggle } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -125,21 +125,37 @@ export function DriveScreen() {
           </div>
         )}
         <div className="min-w-0 space-y-4">
-          <header className="flex flex-wrap items-end justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="a-h1">Drive</h1>
-              <div className="mt-1 flex items-center gap-2 text-[12px] text-a-muted" data-testid="usage">
-                <span className="h-1.5 w-32 overflow-hidden rounded-full bg-a-sunken" aria-hidden>
-                  <span className={cx("block h-full rounded-full", share > 0.9 ? "bg-a-bad" : share > 0.75 ? "bg-a-warn" : "bg-a-accent")} style={{ width: `${Math.min(100, Math.max(share * 100, used ? 1 : 0))}%` }} />
-                </span>
-                {formatBytes(used)} of {formatBytes(FREE_STORAGE)} used
+          <PageHead
+            className="mb-2"
+            title="Drive"
+            lede="Files and photos, private to you. Drag them onto the page to upload."
+            actions={
+              <div className="relative w-64 max-w-full">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" />
+                <Input aria-label="Search files" placeholder="Search all files" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
+              </div>
+            }
+          >
+            <div className="mt-6 flex flex-wrap items-center gap-3 border-y border-a-line py-3 text-[12.5px] text-a-muted" data-testid="usage">
+              <span className="a-serif text-[30px] leading-none text-a-text tabular-nums">{formatBytes(used)}</span>
+              <span>of {formatBytes(FREE_STORAGE)} used</span>
+              <span className="h-1.5 w-40 overflow-hidden rounded-full bg-a-sunken" aria-hidden>
+                <span className={cx("block h-full rounded-full", share > 0.9 ? "bg-a-bad" : share > 0.75 ? "bg-a-warn" : "bg-a-text")} style={{ width: `${Math.min(100, Math.max(share * 100, used ? 1 : 0))}%` }} />
+              </span>
+              <div className="ml-auto w-72 max-w-full">
+                <Toggle
+                  id="drive-shrink"
+                  checked={shrink}
+                  onChange={(v) => {
+                    setShrink(v);
+                    localStorage.setItem(SHRINK_KEY, v ? "1" : "0");
+                  }}
+                  label="Shrink big photos"
+                  hint="Longest side 2000 px, as WebP, without hidden data such as location."
+                />
               </div>
             </div>
-            <div className="relative w-64 max-w-full">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" />
-              <Input aria-label="Search files" placeholder="Search all files" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
-            </div>
-          </header>
+          </PageHead>
           <OsProblem error={error} />
           {share > 0.9 && <p className="text-[12.5px] text-a-bad">Storage is nearly full. Delete files you don’t need, or keep big videos elsewhere.</p>}
 
@@ -181,18 +197,6 @@ export function DriveScreen() {
                 e.target.value = "";
                 if (list.length) send(list);
               }}
-            />
-          </div>
-          <div className="max-w-md">
-            <Toggle
-              id="drive-shrink"
-              checked={shrink}
-              onChange={(v) => {
-                setShrink(v);
-                localStorage.setItem(SHRINK_KEY, v ? "1" : "0");
-              }}
-              label="Shrink big photos"
-              hint="Saves space: longest side 2000 px, as WebP. Also removes hidden photo data such as location."
             />
           </div>
 
