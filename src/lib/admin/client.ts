@@ -18,6 +18,23 @@ export const adminConfigured = ENV !== null;
 
 let clientPromise: Promise<SupabaseClient> | undefined;
 
+/** How long a database request may take before it counts as failed. */
+export const REQUEST_TIMEOUT_MS = 15_000;
+
+/**
+ * fetch with a time limit. A paused or unreachable project otherwise leaves
+ * requests hanging forever and the admin on a spinner. File uploads and
+ * downloads (storage) are left alone: a big file can take minutes.
+ */
+export function timedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url.includes("/storage/v1/")) return fetch(input, init);
+  const limit = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  // AbortSignal.any is missing on older Safari: there, a caller's own signal wins.
+  const signal = !init?.signal ? limit : typeof AbortSignal.any === "function" ? AbortSignal.any([init.signal, limit]) : init.signal;
+  return fetch(input, { ...init, signal });
+}
+
 export function adminClient(): Promise<SupabaseClient> {
   if (!ENV) return Promise.reject(new Error("Supabase is not configured"));
   return (clientPromise ??= import("@supabase/supabase-js").then(({ createClient }) =>
@@ -29,6 +46,7 @@ export function adminClient(): Promise<SupabaseClient> {
         autoRefreshToken: true,
         detectSessionInUrl: false,
       },
+      global: { fetch: timedFetch },
     }),
   ));
 }
@@ -64,6 +82,16 @@ export async function currentScreen(): Promise<AdminScreen> {
   return nextScreen(await currentFacts());
 }
 
+/** A request that never got an answer, in words, or null if it isn't one. */
+export function networkProblem(message: string): { message: string; fix: string } | null {
+  const m = message.toLowerCase();
+  if (m.includes("timed out") || m.includes("timeout") || m.includes("aborted"))
+    return { message: "The database isn’t answering.", fix: "A free Supabase project pauses after a week without visits: restore it from the Supabase dashboard, then try again." };
+  if (m.includes("failed to fetch") || m.includes("networkerror") || m.includes("load failed") || m.includes("network"))
+    return { message: "Couldn’t reach the database.", fix: "Check your connection, then reload." };
+  return null;
+}
+
 /** Generic wording on purpose: never reveal whether the email exists. */
 export function friendlyAuthError(message: string): string {
   const m = message.toLowerCase();
@@ -72,6 +100,7 @@ export function friendlyAuthError(message: string): string {
   if (m.includes("rate limit") || m.includes("too many")) return "Too many attempts. Wait a few minutes and try again.";
   if (m.includes("invalid totp") || m.includes("invalid code") || m.includes("expired"))
     return "That code didn’t work. Codes change every 30 seconds; try the current one.";
-  if (m.includes("fetch") || m.includes("network")) return "Couldn’t reach the database. Check your connection.";
+  const net = networkProblem(message);
+  if (net) return `${net.message} ${net.fix}`;
   return "Something went wrong. Try again.";
 }

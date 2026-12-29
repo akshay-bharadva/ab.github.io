@@ -273,4 +273,19 @@ export async function todaySuite(ctx) {
     await b.send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await b.send("Emulation.clearDeviceMetricsOverride");
   }
+
+  // A paused project: requests never answer. The admin says so instead of spinning forever.
+  await ctx.control("down");
+  try {
+    await b.goto(`${ctx.base}/admin/`, 200);
+    ctx.check("outage: a slow database is mentioned while waiting", Boolean(await b.waitFor(`document.body.innerText.includes('Still waiting for the database')`, 8000).catch(() => false)));
+    ctx.check(
+      "outage: …and then explained, with a way to try again",
+      Boolean(await b.waitFor(`document.body.innerText.includes('The database isn’t answering') && [...document.querySelectorAll('button')].some((x) => x.textContent.trim() === 'Try again')`, 25000).catch(() => false)),
+    );
+  } finally {
+    await ctx.control("up");
+  }
+  await b.goto(`${ctx.base}/admin/`, 200);
+  ctx.check("outage: …and the admin opens again once it's back", Boolean(await b.waitFor(`!!${panel}`, 15000).catch(() => false)));
 }

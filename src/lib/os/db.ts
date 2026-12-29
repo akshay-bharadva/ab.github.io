@@ -2,7 +2,7 @@
 // the owner with MFA (docs/ARCHITECTURE.md §11). Rows are small and there is
 // one user, so screens load whole tables and filter in the browser.
 import type { SiteView } from "@/lib/analytics";
-import { adminClient } from "@/lib/admin/client";
+import { adminClient, networkProblem } from "@/lib/admin/client";
 import { ConflictError } from "@/lib/admin/content";
 import type { CalEvent, Calendar, EventException } from "./calendar";
 import type { DriveFile, Folder } from "./drive";
@@ -230,7 +230,7 @@ export function explainOsError(e: unknown): { message: string; fix?: string } {
   if (err.code === "23505") return { message: "There’s already one of those (a journal entry for that day, or a focus session already running?)." };
   if (err.code === "23514") return { message: "The database refused a value: check lengths, priority and dates." };
   if (err.code === "42501" || err.code === "PGRST301") return { message: "Your session can’t do that. Sign in again with your code." };
-  return { message: err.message ?? "Something went wrong. Try again." };
+  return (err.message && networkProblem(err.message)) || { message: err.message ?? "Something went wrong. Try again." };
 }
 
 /**

@@ -82,9 +82,24 @@ export function GateNotice({ screen, error }: { screen: AdminScreen | null; erro
         <SignOutButton className="w-full" />
       </AuthLayout>
     );
+  return <SessionSpinner />;
+}
+
+/** The wait before the admin opens; says so if the database is slow to answer. */
+function SessionSpinner() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <div className="flex min-h-dvh items-center justify-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
       <Spinner label="Checking your session…" />
+      {slow && (
+        <p role="status" className="max-w-xs text-[12.5px] text-a-muted">
+          Still waiting for the database. If your free Supabase project was paused, this ends with a note on how to wake it.
+        </p>
+      )}
     </div>
   );
 }
