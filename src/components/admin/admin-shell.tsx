@@ -738,7 +738,7 @@ function CommandPalette({
             aria-activedescendant={
               commands[active] ? `cmd-${commands[active].id}` : undefined
             }
-            className="h-12 flex-1 bg-transparent text-[14px] outline-none placeholder:text-a-faint"
+            className="h-12 flex-1 bg-transparent text-[14px] outline-none a-bare placeholder:text-a-faint"
           />
           <Kbd>Esc</Kbd>
         </div>

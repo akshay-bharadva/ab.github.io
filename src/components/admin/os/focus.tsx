@@ -299,9 +299,11 @@ export function FocusScreen() {
                       role="radio"
                       aria-checked={minutes === p.minutes}
                       onClick={() => setMinutes(p.minutes)}
-                      className="rounded-2xl border border-a-line px-3 py-3 text-left hover:bg-a-hover aria-checked:border-a-text aria-checked:bg-a-panel"
+                      className="rounded-2xl border border-a-line min-w-0 px-2.5 py-3 sm:px-3 text-left hover:bg-a-hover aria-checked:border-a-text aria-checked:bg-a-panel"
                     >
-                      <span className="a-serif block text-[26px] leading-none tabular-nums">{p.minutes} min</span>
+                      <span className="a-serif block text-[26px] leading-none whitespace-nowrap tabular-nums">
+                        {p.minutes}<span className="ml-1 font-sans text-[13px] text-a-muted">min</span>
+                      </span>
                       <span className="block text-[12px] text-a-muted">{p.label}</span>
                     </button>
                   ))}
@@ -446,8 +448,8 @@ function Dial({ label, time, progress, live }: { label: string; time: string; pr
   const r = 120;
   const c = 2 * Math.PI * r;
   return (
-    <div className="flex min-h-80 flex-col items-center justify-center rounded-[calc(var(--a-radius)-6px)] bg-a-sunken p-6">
-      <div className="relative size-64">
+    <div className="flex min-h-80 flex-col items-center justify-center rounded-[calc(var(--a-radius)-6px)] bg-a-sunken p-4 sm:p-6">
+      <div className="relative aspect-square w-full max-w-64">
         <svg viewBox="0 0 280 280" className="size-full -rotate-90" aria-hidden>
           <circle cx="140" cy="140" r={r} fill="none" stroke="var(--a-line)" strokeWidth="6" />
           <circle cx="140" cy="140" r={r} fill="none" stroke="var(--a-accent)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${progress * c} ${c}`} className="transition-[stroke-dasharray] duration-1000 ease-linear" />

@@ -17,7 +17,7 @@ export default async function NotFound() {
       <Container>
         <RouteResolver>
           <div className="py-28">
-            <p className="tabular text-step--1 font-medium text-accent">404</p>
+            <p className="tabular text-step--1 font-medium text-accent-ink">404</p>
             <h1 className="mt-3 text-step-3">This page doesn’t exist.</h1>
             <p className="mt-4 max-w-[50ch] text-muted">It may have moved, or the link has a typo. These might help:</p>
             <ul className="mt-8 flex flex-wrap gap-3">

@@ -22,12 +22,12 @@ export function SiteHeader({ site }: { site: Site }) {
         <Link
           href="/"
           className="flex items-center gap-2.5 font-semibold tracking-tight"
-          aria-label={`${site.name}, home`}
         >
-          <span className="grid size-8 place-items-center rounded-[var(--radius-sm)] bg-text font-mono text-[0.7rem] font-bold text-bg">
+          <span aria-hidden className="grid size-8 place-items-center rounded-[var(--radius-sm)] bg-text font-mono text-[0.7rem] font-bold text-bg">
             {site.shortName}
           </span>
-          <span className="hidden sm:inline">{site.name}</span>
+          {/* The link's name is the name you see; on a phone only the monogram shows. */}
+          <span className="sr-only sm:not-sr-only">{site.name}</span>
         </Link>
         <nav aria-label="Main" className="min-w-0">
           <NavLinks items={site.nav} />

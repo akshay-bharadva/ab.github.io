@@ -362,7 +362,7 @@ function AddReminder({ onAdd }: { onAdd: (row: Partial<Reminder>) => Promise<Rem
             <Input id="r-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-40" />
           </Field>
         ) : (
-          <div role="group" aria-label="Days" className="flex gap-1">
+          <div role="group" aria-label="Days" className="grid max-w-80 grid-cols-7 gap-1">
             {DAY_LABELS.map((label, i) => {
               const d = i + 1;
               const on = days.includes(d);
@@ -372,7 +372,7 @@ function AddReminder({ onAdd }: { onAdd: (row: Partial<Reminder>) => Promise<Rem
                   type="button"
                   aria-pressed={on}
                   onClick={() => setDays((xs) => (on ? xs.filter((x) => x !== d) : [...xs, d]))}
-                  className="h-9 w-10 rounded-lg border border-a-line text-[12px] font-medium text-a-muted aria-pressed:border-a-text aria-pressed:bg-a-sunken aria-pressed:text-a-text pointer-coarse:h-10"
+                  className="h-9 min-w-0 rounded-lg border border-a-line text-[12px] font-medium text-a-muted aria-pressed:border-a-text aria-pressed:bg-a-sunken aria-pressed:text-a-text pointer-coarse:h-10"
                 >
                   {label}
                 </button>

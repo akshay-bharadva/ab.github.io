@@ -22,7 +22,7 @@ export function ProjectArticle({ project }: { project: Project }) {
         <Link href="/work" className="text-step--1 text-muted hover:text-text">
           <span aria-hidden>←</span> Work
         </Link>
-        <p className="eyebrow mt-8 !text-accent">
+        <p className="eyebrow mt-8 !text-accent-ink">
           {projectKindLabel(project.kind)}
         </p>
         <h1 className="type-h1 mt-4 max-w-[20ch]" data-scramble>

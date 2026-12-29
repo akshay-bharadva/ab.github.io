@@ -263,7 +263,7 @@ function EditBox({ id, initial, replace, ctx }: { id: string; initial: string; r
           ctx.cancel();
         }
       }}
-      className="nodrag w-full bg-transparent outline-none"
+      className="nodrag w-full bg-transparent outline-none a-bare"
     />
   );
 }

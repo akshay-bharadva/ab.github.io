@@ -64,7 +64,7 @@ export async function documentsSuite(ctx) {
   await press("Save");
   ctx.check("pages: the fixed site settings save", await has("Saved. Visitors see it now"));
   await publicPage("/about/");
-  ctx.check("pages: the header shows the new name", Boolean(await b.waitFor(`document.querySelector('header a[aria-label]')?.getAttribute('aria-label')?.startsWith('Ada Admin')`, 10000)));
+  ctx.check("pages: the header shows the new name", Boolean(await b.waitFor(`document.querySelector('header a[href="/"]')?.textContent.includes('Ada Admin')`, 10000)));
   ctx.check("…and About uses it", await has("Hi, I'm Ada."));
 
   // ── Uses: reorder a list, save, see the new order ──

@@ -19,7 +19,7 @@ export function PageHeader({
   return (
     <header className="cols items-end gap-y-6 pb-14 pt-16 sm:pb-20 sm:pt-24">
       <div className="col-span-12 lg:col-span-10">
-        {eyebrow && <p className="eyebrow mb-5 !text-accent">{eyebrow}</p>}
+        {eyebrow && <p className="eyebrow mb-5 !text-accent-ink">{eyebrow}</p>}
         <h1 className="type-h1 max-w-[20ch]" data-scramble>
           {title}
         </h1>
@@ -68,7 +68,7 @@ export function Rail({
             id={title ? undefined : id}
             className="eyebrow flex items-baseline gap-3"
           >
-            {index && <span className="tabular !text-accent">{index}</span>}
+            {index && <span className="tabular !text-accent-ink">{index}</span>}
             <span>{label}</span>
           </Label>
           {href && (
@@ -128,7 +128,7 @@ export function AvailabilityPill({
       </span>
       {a.label}
       {availability.note && (
-        <span className="hidden text-muted/80 sm:inline">
+        <span className="hidden text-muted sm:inline">
           · {availability.note}
         </span>
       )}
@@ -143,7 +143,7 @@ export function Emphasis({ text }: { text: string }) {
     <>
       {parts.map((p, i) =>
         p.startsWith("*") && p.endsWith("*") ? (
-          <em key={i} className="not-italic text-accent">
+          <em key={i} className="not-italic text-accent-ink">
             {p.slice(1, -1)}
           </em>
         ) : (
@@ -184,7 +184,7 @@ export function ProjectCard({
         <span className="tabular">{year}</span>
       </div>
       <h3
-        className={`mt-4 ${large ? "type-h2" : "type-h3"} transition-colors group-hover:text-accent`}
+        className={`mt-4 ${large ? "type-h2" : "type-h3"} transition-colors group-hover:text-accent-ink`}
       >
         {project.title}
       </h3>
@@ -230,11 +230,11 @@ export function ProjectRow({
           <span>{projectKindLabel(project.kind)}</span>
           <span className="tabular">{project.start.slice(0, 4)}</span>
         </p>
-        <h3 className="type-h2 mt-4 transition-colors group-hover:text-accent">
+        <h3 className="type-h2 mt-4 transition-colors group-hover:text-accent-ink">
           {project.title}
           <span
             aria-hidden
-            className="ml-3 inline-block translate-x-0 text-muted transition-transform group-hover:translate-x-1 group-hover:text-accent"
+            className="ml-3 inline-block translate-x-0 text-muted transition-transform group-hover:translate-x-1 group-hover:text-accent-ink"
           >
             →
           </span>
@@ -276,7 +276,7 @@ export function PostList({ posts }: { posts: PostSummary[] }) {
             >
               {formatDate(post.publishedAt)}
             </time>
-            <span className="font-medium transition-colors group-hover:text-accent">
+            <span className="font-medium transition-colors group-hover:text-accent-ink">
               {post.title}
             </span>
             <span className="tabular text-step--1 text-muted">

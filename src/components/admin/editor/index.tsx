@@ -76,7 +76,7 @@ export function PageEditor({
 
   return (
     <div className={cx("min-w-0", className)} data-editor-view={view ?? "loading"}>
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         {toolbar}
         <div role="tablist" aria-label="Editor view" className="ml-auto flex rounded-md bg-a-sunken p-0.5 text-[12.5px]">
           {tabs.map(([v, name]) => (
@@ -125,7 +125,7 @@ export function PageEditor({
           onChange={(e) => onChange(e.target.value)}
           spellCheck
           placeholder={kind === "note" ? "Write in Markdown. Link other notes with [[Note title]]." : "Write in Markdown: ## headings, **bold**, `code`, lists and tables."}
-          className="block min-h-[50vh] w-full resize-none bg-transparent font-mono text-[13.5px] leading-[1.75] text-a-text outline-none placeholder:text-a-faint [field-sizing:content]"
+          className="block min-h-[50vh] w-full resize-none bg-transparent font-mono text-[13.5px] leading-[1.75] text-a-text outline-none a-bare-page placeholder:text-a-faint [field-sizing:content]"
         />
       ) : (
         preview?.(value)

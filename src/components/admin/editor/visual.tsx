@@ -366,7 +366,7 @@ function SelectionBar({ editor, onLink }: { editor: Editor; onLink: () => void }
         id="turn-into"
         value={s.block}
         onChange={(e) => applyBlock(editor, e.target.value as BlockId)}
-        className="h-7 rounded bg-transparent px-1.5 text-[12.5px] text-a-text hover:bg-a-hover focus:outline-none"
+        className="h-7 rounded bg-transparent px-1.5 text-[12.5px] text-a-text hover:bg-a-hover focus:outline-none focus-visible:bg-a-hover focus-visible:ring-2 focus-visible:ring-a-accent"
       >
         {BLOCKS.filter((b) => b.convertible).map((b) => (
           <option key={b.id} value={b.id}>

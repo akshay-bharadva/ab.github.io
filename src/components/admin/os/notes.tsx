@@ -330,13 +330,13 @@ function NoteEditor({
           onChange={(e) => edit({ title: e.target.value })}
           placeholder="Untitled"
           autoFocus={!note.title}
-          className="block w-full bg-transparent text-[24px] font-semibold tracking-[-0.02em] outline-none placeholder:text-a-faint"
+          className="block w-full bg-transparent text-[24px] font-semibold tracking-[-0.02em] outline-none a-bare placeholder:text-a-faint"
         />
         <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px]">
           <label className="flex items-center gap-1.5 text-a-muted">
             <Folder className="size-3.5" />
             <span className="sr-only">Folder</span>
-            <input list="note-folders" value={draft.folder} onChange={(e) => edit({ folder: e.target.value.slice(0, 80) })} placeholder="No folder" className="w-32 bg-transparent outline-none placeholder:text-a-faint" />
+            <input list="note-folders" value={draft.folder} onChange={(e) => edit({ folder: e.target.value.slice(0, 80) })} placeholder="No folder" className="w-32 bg-transparent outline-none a-bare placeholder:text-a-faint" />
           </label>
           <datalist id="note-folders">
             {folders.map((f) => (
@@ -353,7 +353,7 @@ function NoteEditor({
                 setTagsText(e.target.value);
                 edit({ tags: [...new Set(e.target.value.split(",").map((t) => t.trim().replace(/^#/, "").toLowerCase()).filter(Boolean))] });
               }}
-              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-a-faint"
+              className="min-w-0 flex-1 bg-transparent outline-none a-bare placeholder:text-a-faint"
             />
           </label>
         </div>

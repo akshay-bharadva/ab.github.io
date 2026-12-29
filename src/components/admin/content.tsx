@@ -463,7 +463,7 @@ export function ContentEditor({ kind }: { kind: Kind }) {
               rows={1}
               autoFocus={isNew}
               placeholder={`${l.one[0].toUpperCase() + l.one.slice(1)} title`}
-              className="block w-full resize-none bg-transparent text-[30px] leading-tight font-semibold tracking-[-0.025em] outline-none placeholder:text-a-faint aria-[invalid=true]:underline aria-[invalid=true]:decoration-a-bad [field-sizing:content]"
+              className="block w-full resize-none bg-transparent text-[30px] leading-tight font-semibold tracking-[-0.025em] outline-none a-bare placeholder:text-a-faint aria-[invalid=true]:underline aria-[invalid=true]:decoration-a-bad [field-sizing:content]"
             />
             {errors.title && (
               <p id="f-title-error" className="mt-1 text-[12px] text-a-bad">
@@ -473,7 +473,7 @@ export function ContentEditor({ kind }: { kind: Kind }) {
             <label htmlFor="f-subtitle" className="sr-only">
               Subtitle
             </label>
-            <input {...bind("subtitle")} placeholder="Add a subtitle (optional)" className="mt-1 block w-full bg-transparent text-[16px] text-a-muted outline-none placeholder:text-a-faint" />
+            <input {...bind("subtitle")} placeholder="Add a subtitle (optional)" className="mt-1 block w-full bg-transparent text-[16px] text-a-muted outline-none a-bare placeholder:text-a-faint" />
           </div>
           <BodyEditor value={form.body} onChange={(v) => set("body", v)} />
         </div>

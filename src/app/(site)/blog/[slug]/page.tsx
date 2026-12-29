@@ -67,7 +67,7 @@ export default async function PostPage({ params }: PageProps<"/blog/[slug]">) {
           {older ? (
             <Link href={`/blog/${older.slug}`} className="group">
               <span className="text-step--1 text-muted">← Older</span>
-              <span className="mt-1 block font-medium transition-colors group-hover:text-accent">{older.title}</span>
+              <span className="mt-1 block font-medium transition-colors group-hover:text-accent-ink">{older.title}</span>
             </Link>
           ) : (
             <span />
@@ -75,7 +75,7 @@ export default async function PostPage({ params }: PageProps<"/blog/[slug]">) {
           {newer && (
             <Link href={`/blog/${newer.slug}`} className="group sm:text-right">
               <span className="text-step--1 text-muted">Newer →</span>
-              <span className="mt-1 block font-medium transition-colors group-hover:text-accent">{newer.title}</span>
+              <span className="mt-1 block font-medium transition-colors group-hover:text-accent-ink">{newer.title}</span>
             </Link>
           )}
         </nav>

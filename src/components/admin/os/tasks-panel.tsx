@@ -81,7 +81,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => (title.trim() ? commit({ title: title.trim() }) : setTitle(task.title))}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), e.currentTarget.blur())}
-            className="block w-full resize-none bg-transparent text-[17px] leading-snug font-semibold outline-none [field-sizing:content]"
+            className="block w-full resize-none bg-transparent text-[17px] leading-snug font-semibold outline-none a-bare [field-sizing:content]"
           />
         </div>
 
@@ -255,7 +255,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
               }}
             >
               <Plus className="size-3.5 shrink-0 text-a-faint" aria-hidden />
-              <input id="subtask-add" aria-label="Add a subtask" placeholder="Add a subtask" value={sub} maxLength={300} onChange={(e) => setSub(e.target.value)} className="h-8 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-a-faint" />
+              <input id="subtask-add" aria-label="Add a subtask" placeholder="Add a subtask" value={sub} maxLength={300} onChange={(e) => setSub(e.target.value)} className="h-8 min-w-0 flex-1 bg-transparent text-[13px] outline-none a-bare placeholder:text-a-faint" />
             </form>
           </section>
         )}

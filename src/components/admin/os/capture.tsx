@@ -117,7 +117,7 @@ export function CaptureBox({ autoFocus = false, onSaved, onEmptyEscape, hero = f
   };
 
   return (
-    <section aria-label="Clear your head" data-testid="capture" className={cx("a-card focus-within:border-a-line-strong", hero ? "rounded-2xl" : "mb-4")}>
+    <section aria-label="Clear your head" data-testid="capture" className={cx("a-card focus-within:border-a-accent focus-within:ring-3 focus-within:ring-a-accent/15", hero ? "rounded-2xl" : "mb-4")}>
       <form
         className={cx("flex items-center gap-2", hero ? "px-5" : "px-3")}
         onSubmit={(e) => {

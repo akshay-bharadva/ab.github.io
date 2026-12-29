@@ -44,7 +44,7 @@ export default async function ProjectPage({ params }: PageProps<"/work/[slug]">)
         <nav aria-label="Next project" className="mt-20 border-t border-border pt-8">
           <Link href={`/work/${next.slug}`} className="group block">
             <span className="text-step--1 text-muted">Next</span>
-            <span className="mt-1 block text-step-2 transition-colors group-hover:text-accent">
+            <span className="mt-1 block text-step-2 transition-colors group-hover:text-accent-ink">
               {next.title} <span aria-hidden>→</span>
             </span>
           </Link>
