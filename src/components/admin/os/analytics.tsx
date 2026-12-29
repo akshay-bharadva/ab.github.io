@@ -108,7 +108,7 @@ export function SiteAnalyticsScreen() {
           ) : (
             <>
               <Card title="Views per day" description="Days are in UTC.">
-                <div data-testid="views-chart">
+                <div data-testid="views-chart" data-viz>
                   <Columns title="Views per day" valueHeader="Views" data={report.days.map((d) => ({ key: d.day, label: shortDay(d.day), value: d.views, tip: `${shortDay(d.day)}: ${d.views.toLocaleString()} ${d.views === 1 ? "view" : "views"}` }))} />
                 </div>
               </Card>

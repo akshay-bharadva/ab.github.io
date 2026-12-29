@@ -976,6 +976,26 @@ html:has(.admin-app) .scroll-progress { display: none; }
   .admin-app .a-drift { animation: a-drift 9s cubic-bezier(0.4, 0, 0.6, 1) forwards; }
 }
 
+/* Windows high contrast (forced colours): the system replaces colours and drops
+   shadows, so state that lived in a background or a shadow is restated here
+   in system colours, and data pictures keep their own colours. */
+@media (forced-colors: active) {
+  .admin-app :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  .admin-app :is([aria-pressed="true"], [role="radio"][aria-checked="true"], [role="tab"][aria-selected="true"], [aria-current="page"], [aria-current="true"], [role="switch"][aria-checked="true"]) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  .admin-app [role="switch"] { outline: 1px solid ButtonText; outline-offset: 0; }
+  .admin-app [role="switch"]:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  .admin-app [role="switch"] > span { forced-color-adjust: none; background: ButtonText; }
+  .admin-app [role="switch"][aria-checked="true"] > span { background: HighlightText; }
+  .admin-app :is([aria-disabled="true"], :disabled) { color: GrayText; border-color: GrayText; }
+  .admin-app :is([role="img"], [role="meter"], [role="progressbar"], [style*="background"], [data-viz], :has(> [style*="width"])) { forced-color-adjust: none; }
+  .admin-app [data-drawer], .admin-app .a-card { border: 1px solid CanvasText; }
+}
+
 /* Borderless fields (titles, the page you write on) still show focus: an accent
    underline on a line, an accent bar in the margin beside a page. */
 .admin-app .a-bare:focus-visible { box-shadow: 0 1px 0 0 var(--a-accent); }
