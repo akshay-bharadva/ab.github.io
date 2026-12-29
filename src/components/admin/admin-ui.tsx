@@ -2,9 +2,10 @@
 
 // Admin design system: small, dense, calm. Uses only the a-* tokens from
 // globals.css, so it looks the same whatever theme the public site uses.
-import { Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import Link from "next/link";
 import { forwardRef, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 export { cx };
@@ -362,6 +363,77 @@ export function OtpInput({ value, onChange, onComplete, autoFocus = true, invali
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A record's details and form, in a drawer: from the right on a wide screen,
+ * where the page beside it stays usable (open another row and the drawer
+ * follows), and as a sheet from the bottom on a phone, over a dimmed page.
+ * Esc, the close button in the panel, or a tap on the dimmed page closes it;
+ * focus goes back where it was. The first child is the panel's header and
+ * stays in view while the body scrolls.
+ */
+export function Drawer({ label, onClose, children, testId }: { label: string; onClose: () => void; children: React.ReactNode; testId?: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const el = ref.current;
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    return () => {
+      if (before && document.contains(before) && !document.activeElement?.closest("aside[data-drawer]")) before.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('[aria-modal="true"]:not([data-drawer])')) return; // a menu or dialog above handles its own Esc
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  // Rendered straight into <main> (still the page's main region, and inside the
+  // admin theme), so no screen's own layout can box it in or draw over it.
+  const host = typeof document === "undefined" ? null : (document.querySelector<HTMLElement>("main#main") ?? document.querySelector<HTMLElement>(".admin-app"));
+  if (!host) return null;
+  return createPortal(
+    <>
+      <div className="a-fade fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={onClose} aria-hidden />
+      <aside
+        ref={ref}
+        role="dialog"
+        aria-label={label}
+        tabIndex={-1}
+        data-drawer
+        data-testid={testId}
+        className={cx(
+          "a-drawer a-card fixed z-40 flex flex-col overflow-y-auto overscroll-contain shadow-a-lg outline-none",
+          "inset-x-0 bottom-0 max-h-[88dvh] rounded-b-none pb-[env(safe-area-inset-bottom)]",
+          "lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:max-h-none lg:w-[440px] lg:rounded-b-[var(--a-radius)] lg:pb-0",
+          "[&>:nth-child(2)]:sticky [&>:nth-child(2)]:top-0 [&>:nth-child(2)]:z-10 [&>:nth-child(2)]:bg-a-panel",
+        )}
+      >
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-a-line-strong lg:hidden" aria-hidden />
+        {children}
+      </aside>
+    </>,
+    host,
+  );
+}
+
+/** A drawer's header: the record's name and a close button. */
+export function DrawerHead({ title, onClose, closeLabel = "Close", children }: { title: React.ReactNode; onClose: () => void; closeLabel?: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
+      <p className="min-w-0 truncate text-[14px] font-semibold">{title}</p>
+      <div className="flex shrink-0 items-center gap-1">
+        {children}
+        <IconButton label={closeLabel} onClick={onClose}>
+          <X className="size-4" />
+        </IconButton>
       </div>
     </div>
   );

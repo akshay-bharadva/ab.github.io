@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { Priority, Project, Task, TaskDep, TaskField, TaskSection, TaskStatus } from "@/lib/os/db";
 import { blocking, canBlock, datePatch, fieldValue, mergeFields, STATUS_LABEL, subtaskProgress, subtasksOf } from "@/lib/os/task-query";
 import { isOpen } from "@/lib/os/tasks";
-import { Button, cx, IconButton, Input, Select, Textarea } from "../admin-ui";
+import { Button, cx, Drawer, IconButton, Input, Select, Textarea } from "../admin-ui";
 import { PRIORITY } from "./shared";
 import { FieldInput } from "./tasks-fields";
 
@@ -49,7 +49,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
   const candidates = deps ? canBlock(task.id, deps, all).sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || a.title.localeCompare(b.title)) : [];
 
   return (
-    <aside aria-label="Task details" className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
+    <Drawer label="Task details" onClose={onClose}>
       <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
         {parent ? (
           <button type="button" onClick={() => onOpen(parent.id)} className="inline-flex min-w-0 items-center gap-1 text-[12px] text-a-muted hover:text-a-text">
@@ -319,7 +319,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
           )}
         </div>
       </div>
-    </aside>
+    </Drawer>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightLeft, Box, Camera, ChevronDown, FileText, Minus, Package, Plus, Search, ShieldAlert, ShoppingCart, Trash2, Undo2 } from "lucide-react";
+import { ArrowRightLeft, Box, Camera, ChevronRight, FileText, Minus, Package, Plus, Search, ShieldAlert, ShoppingCart, Trash2, Undo2 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { deleteRow, insertRow, listAll, listRows, OsSetupError, updateRow, type Project } from "@/lib/os/db";
 import { addTask } from "@/lib/os/task-automation";
@@ -11,7 +11,7 @@ import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import type { Person } from "@/lib/os/people";
 import { Shell } from "../admin-shell";
-import { Badge, Button, Card, cx, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
+import { Badge, Button, Card, cx, Drawer, DrawerHead, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -313,7 +313,7 @@ export function InventoryScreen() {
                                     {i.lent_to && <Badge tone="accent">Lent to {personName(i.lent_to)}</Badge>}
                                   </span>
                                 </span>
-                                <ChevronDown className={cx("size-4 shrink-0 text-a-faint transition-transform", openId === i.id && "rotate-180")} />
+                                <ChevronRight className="size-4 shrink-0 text-a-faint" />
                               </button>
                               <div className="flex shrink-0 items-center gap-0.5">
                                 <IconButton label={`One fewer ${i.name}`} onClick={() => patch(i.id, { quantity: Math.max(0, Number(i.quantity) - 1) })} disabled={Number(i.quantity) <= 0}>
@@ -328,7 +328,10 @@ export function InventoryScreen() {
                               </div>
                             </li>
                             {openId === i.id && (
-                              <li className="bg-a-sunken/40 px-3 py-3">
+                              <li className="contents">
+                                <Drawer label={`${i.name} details`} onClose={() => setOpenId(null)}>
+                                <DrawerHead title={i.name} onClose={() => setOpenId(null)} />
+                                <div className="p-4">
                                 <ItemEditor
                                   key={i.id}
                                   item={i}
@@ -348,6 +351,8 @@ export function InventoryScreen() {
                                     }
                                   }}
                                 />
+                                </div>
+                                </Drawer>
                               </li>
                             )}
                           </Fragment>

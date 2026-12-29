@@ -339,7 +339,7 @@ export function TasksScreen() {
           )}
         </nav>
 
-        <div className={cx("grid min-w-0 items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
+        <div className={"grid min-w-0 items-start gap-6"}>
           <div className="min-w-0">
             <header className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               {where.kind === "project" && projectRow ? (

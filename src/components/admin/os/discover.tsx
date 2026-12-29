@@ -7,7 +7,7 @@ import { ago, byNewest, pick, TRY_KINDS, type Feed, type FeedItem, type TryItem,
 import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import { Shell } from "../admin-shell";
-import { Badge, Button, Card, cx, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
+import { Badge, Button, Card, cx, Drawer, DrawerHead, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -447,14 +447,22 @@ function TryList() {
                     Done
                   </Button>
                 </div>
-                {openId === t.id && <TryEditor t={t} onPatch={(c) => patch(t.id, c)} onDelete={async () => {
-                  try {
-                    await deleteRow("try_list", t.id);
-                    setList((xs) => xs?.filter((x) => x.id !== t.id) ?? null);
-                  } catch (e) {
-                    setError(e);
-                  }
-                }} />}
+                {openId === t.id && (
+                  <Drawer label={`${t.title} details`} onClose={() => setOpenId(null)}>
+                    <DrawerHead title={t.title} onClose={() => setOpenId(null)} />
+                    <div className="p-4">
+                      <TryEditor t={t} onPatch={(c) => patch(t.id, c)} onDelete={async () => {
+                        try {
+                          await deleteRow("try_list", t.id);
+                          setList((xs) => xs?.filter((x) => x.id !== t.id) ?? null);
+                          setOpenId(null);
+                        } catch (e) {
+                          setError(e);
+                        }
+                      }} />
+                    </div>
+                  </Drawer>
+                )}
               </li>
             ))}
           </ul>
@@ -498,7 +506,7 @@ function TryEditor({ t, onPatch, onDelete }: { t: TryItem; onPatch: (c: Partial<
   const [confirm, setConfirm] = useState(false);
   const id = (k: string) => `try-${t.id}-${k}`;
   return (
-    <div className="mt-3 grid gap-3 sm:grid-cols-2" data-testid="try-editor">
+    <div className="grid gap-3" data-testid="try-editor">
       <Field id={id("where")} label="Where">
         <Input id={id("where")} defaultValue={t.where_text} maxLength={200} onBlur={(e) => e.currentTarget.value.trim() !== t.where_text && onPatch({ where_text: e.currentTarget.value.trim() })} />
       </Field>

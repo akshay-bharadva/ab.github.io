@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, Landmark, Plus, Search, Trash2, Wallet, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { todayIso } from "@/lib/os/dates";
 import { deleteRow, insertRow, insertRows, listAll, listRows, updateRow } from "@/lib/os/db";
 import {
@@ -25,7 +25,7 @@ import {
 } from "@/lib/os/money";
 import type { Recurring } from "@/lib/os/money-plan";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, PageHead, SectionHead, Select, Skeleton } from "../admin-ui";
+import { Button, cx, Drawer, DrawerHead, EmptyState, ErrorText, Field, IconButton, Input, PageHead, SectionHead, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -314,7 +314,9 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
           Accounts
         </SectionHead>
         {adding && (
-          <div className="mb-3 a-card p-4 shadow-a">
+          <Drawer label="New account" onClose={() => setAdding(false)}>
+            <DrawerHead title="New account" onClose={() => setAdding(false)} />
+            <div className="p-4">
             <AccountForm
               initial={blankAccount(api.mainCurrency)}
               submitLabel="Add account"
@@ -329,12 +331,17 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
                 }
               }}
             />
-          </div>
+            </div>
+          </Drawer>
         )}
         <ul className="divide-y divide-a-line/70 overflow-hidden a-card">
-          {accounts.map((a) =>
-            editing?.id === a.id ? (
-              <li key={a.id} className="space-y-3 p-4">
+          {accounts.map((a) => (
+            <Fragment key={a.id}>
+              {editing?.id === a.id && (
+              <li className="contents">
+              <Drawer label={`Edit ${a.name}`} onClose={() => setEditing(null)}>
+              <DrawerHead title={a.name} onClose={() => setEditing(null)} />
+              <div className="space-y-4 p-4">
                 <AccountForm
                   initial={{ name: a.name, type: a.type, currency: a.currency, institution: a.institution, opening: toAmount(cents(a.opening_balance)) }}
                   submitLabel="Save account"
@@ -375,9 +382,11 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
                     }
                   }}
                 />
+              </div>
+              </Drawer>
               </li>
-            ) : (
-              <li key={a.id} className="flex items-center gap-3 px-5 py-3.5" data-account={a.name}>
+              )}
+              <li className="flex items-center gap-3 px-5 py-3.5" data-account={a.name}>
                 <Wallet className="size-4 shrink-0 text-a-faint" />
                 <button type="button" onClick={() => onOpenAccount(a.id)} className="min-w-0 flex-1 text-left">
                   <span className="block truncate text-[14px] font-medium">{a.name}</span>
@@ -393,8 +402,8 @@ function Overview({ api, onOpenAccount, onTab }: { api: MoneyApi; onOpenAccount:
                   Edit
                 </Button>
               </li>
-            ),
-          )}
+            </Fragment>
+          ))}
         </ul>
       </section>
       </div>
@@ -512,7 +521,7 @@ function TransactionsTab({ api, accountFilter, setAccountFilter }: { api: MoneyA
   };
 
   return (
-    <div className={cx("grid items-start gap-5", editing && "xl:grid-cols-[minmax(0,1fr)_380px]")}>
+    <div className={"grid items-start gap-5"}>
       <div className="min-w-0 space-y-4">
         {/* Remounts when the account filter changes, so new entries go to that account. */}
         <AddTransaction key={accountFilter} api={api} memory={memory} payees={payees} defaultAccount={accountFilter || accounts[0].id} />
@@ -826,7 +835,7 @@ function EditTransaction({ txn, api, onClose, onSaved, onDelete }: { txn: Txn; a
   const transfer = Boolean(txn.transfer_id);
 
   return (
-    <aside aria-label="Edit transaction" className="a-pop a-card shadow-a xl:sticky xl:top-16">
+    <Drawer label="Edit transaction" onClose={onClose}>
       <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
         <p className="text-[14px] font-semibold">{transfer ? "Transfer" : "Transaction"}</p>
         <IconButton label="Close" onClick={onClose}>
@@ -912,6 +921,6 @@ function EditTransaction({ txn, api, onClose, onSaved, onDelete }: { txn: Txn; a
           )}
         </div>
       </form>
-    </aside>
+    </Drawer>
   );
 }

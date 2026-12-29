@@ -6,7 +6,7 @@ import { deleteRow, insertRow, listRows, updateRow } from "@/lib/os/db";
 import { FREE_STORAGE, folderPath, formatBytes, kindOf, matchesFile, MAX_FILE, uniqueName, usage, type DriveFile, type FileKind, type Folder } from "@/lib/os/drive";
 import { fileUrl, fileUrls, prepare, removeFile, upload } from "@/lib/os/drive-store";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, IconButton, Input, PageHead, Select, Skeleton, Textarea, Toggle } from "../admin-ui";
+import { Button, cx, Drawer, EmptyState, IconButton, Input, PageHead, Select, Skeleton, Textarea, Toggle } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -106,7 +106,7 @@ export function DriveScreen() {
   return (
     <Shell title="Drive" crumbs={[{ label: "Life" }]} wide>
       <div
-        className={cx("relative grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_400px]")}
+        className={"relative grid items-start gap-6"}
         onDragOver={(e) => {
           if (![...e.dataTransfer.types].includes("Files")) return;
           e.preventDefault();
@@ -389,7 +389,7 @@ function Preview({ file, folders, onClose, onSaved, onRemoved, onError }: { file
   const moveTargets = folders.filter((f) => f.id !== file.folder_id).map((f) => ({ id: f.id, label: folderPath(folders, f.id).map((x) => x.name).join(" / ") })).sort((a, b) => a.label.localeCompare(b.label));
 
   return (
-    <aside aria-label={`${file.name} details`} className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto" data-testid="preview">
+    <Drawer label={`${file.name} details`} onClose={onClose} testId="preview">
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[13.5px] font-semibold">{file.name}</p>
         <IconButton label="Close preview" onClick={onClose}>
@@ -516,7 +516,7 @@ function Preview({ file, folders, onClose, onSaved, onRemoved, onError }: { file
           )}
         </div>
       </div>
-    </aside>
+    </Drawer>
   );
 }
 

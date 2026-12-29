@@ -7,7 +7,7 @@ import { addDaysIso, todayIso } from "@/lib/os/dates";
 import { COLORS, deleteRow, insertRow, listAll, listHabitLogs, setHabitLog, updateRow, type Color } from "@/lib/os/db";
 import { daysOf, dueToday, heatmap, isDone, streak, streakLabel, successRate, thisWeekCount, type Habit, type HabitLog } from "@/lib/os/habits";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, Field, IconButton, Input, Select, Skeleton } from "../admin-ui";
+import { Button, cx, Drawer, DrawerHead, EmptyState, Field, IconButton, Input, Select, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -88,7 +88,7 @@ export function HabitsScreen() {
 
   return (
     <Shell title="Habits" crumbs={[{ label: "Plan" }]} wide>
-      <div className={cx("grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_400px]")}>
+      <div className={"grid items-start gap-6"}>
         <div className="min-w-0">
           <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -108,6 +108,9 @@ export function HabitsScreen() {
           <OsProblem error={error} />
 
           {adding && (
+            <Drawer label="New habit" onClose={() => setAdding(false)}>
+            <DrawerHead title="New habit" onClose={() => setAdding(false)} />
+            <div className="p-4">
             <HabitForm
               submitLabel="Create habit"
               onCancel={() => setAdding(false)}
@@ -121,6 +124,8 @@ export function HabitsScreen() {
                 }
               }}
             />
+            </div>
+            </Drawer>
           )}
 
           {!habits ? (
@@ -292,7 +297,7 @@ function HabitForm({ initial, submitLabel, onSubmit, onCancel }: { initial?: For
   const set = (patch: Partial<FormValues>) => setV((x) => ({ ...x, ...patch }));
   return (
     <form
-      className={cx("space-y-3", !initial && "mb-4 a-card p-4 shadow-a")}
+      className="space-y-3"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!v.name.trim()) return;
@@ -376,7 +381,7 @@ function HabitPanel({
   const total = [...days.values()].filter((v) => v >= habit.target).length;
 
   return (
-    <aside aria-label={`${habit.name} details`} className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
+    <Drawer label={`${habit.name} details`} onClose={onClose}>
       <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
         <p className="flex items-center gap-2 text-[14px] font-semibold">
           <span className={cx("size-2.5 rounded-full", COLOR_CLASS[habit.color])} />
@@ -478,6 +483,6 @@ function HabitPanel({
           )}
         </div>
       </div>
-    </aside>
+    </Drawer>
   );
 }

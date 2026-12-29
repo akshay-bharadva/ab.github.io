@@ -28,7 +28,7 @@ import { addDaysIso, daysBetween, isoDay, todayIso } from "@/lib/os/dates";
 import { COLORS, deleteRow, insertRow, listAll, listRows, updateRow, type Color, type Task } from "@/lib/os/db";
 import { isOpen } from "@/lib/os/tasks";
 import { Shell } from "../admin-shell";
-import { Button, cx, ErrorText, Field, IconButton, Input, Select, Skeleton, Textarea, Toggle } from "../admin-ui";
+import { Button, cx, Drawer, ErrorText, Field, IconButton, Input, Select, Skeleton, Textarea, Toggle } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -138,7 +138,7 @@ export function CalendarScreen() {
 
   return (
     <Shell title="Calendar" crumbs={[{ label: "Plan" }]} wide>
-      <div className={cx("grid grid-cols-[minmax(0,1fr)] items-start gap-5", selection ? "xl:grid-cols-[200px_minmax(0,1fr)_380px]" : "lg:grid-cols-[200px_minmax(0,1fr)]")}>
+      <div className={"grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[200px_minmax(0,1fr)]"}>
         <CalendarSidebar
           calendars={calendars}
           showTasks={showTasks}
@@ -792,7 +792,7 @@ function EventPanel({
   };
 
   return (
-    <aside aria-label={existing ? "Edit event" : "New event"} className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
+    <Drawer label={existing ? "Edit event" : "New event"} onClose={onClose}>
       <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
         <p className="text-[14px] font-semibold">{existing ? "Event" : "New event"}</p>
         <IconButton label="Close event" onClick={onClose}>
@@ -960,6 +960,6 @@ function EventPanel({
           )}
         </div>
       )}
-    </aside>
+    </Drawer>
   );
 }

@@ -7,7 +7,7 @@ import { daysBetween, formatDay, fromNow } from "@/lib/os/memories";
 import { contactHref, dayKey, type MindEntry } from "@/lib/os/mind";
 import { dueToReach, energy, ENERGY_LABEL, FEELINGS, KINDS, lastContact, mutuality, MUTUAL_LABEL, nextBirthday, REACH_OPTIONS, upcomingBirthdays, type Initiated, type Interaction, type InteractionKind, type Person } from "@/lib/os/people";
 import { Shell } from "../admin-shell";
-import { Button, Card, cx, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
+import { Button, Card, cx, Drawer, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { QuickLog } from "./reach";
@@ -66,7 +66,7 @@ export function PeopleScreen() {
 
   return (
     <Shell title="People" crumbs={[{ label: "Life" }]} wide>
-      <div className={cx("grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_420px]")}>
+      <div className={"grid items-start gap-6"}>
         <div className="min-w-0 space-y-4">
           <PageHead
             className="mb-2"
@@ -237,7 +237,7 @@ function PersonPanel({ person: p, log, folp, today, onClose, onSaved, onRemoved,
   };
 
   return (
-    <aside aria-label={`${p.name}`} className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto" data-testid="person-panel">
+    <Drawer label={`${p.name}`} onClose={onClose} testId="person-panel">
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[14px] font-semibold">{p.name}</p>
         <IconButton label="Close" onClick={onClose}>
@@ -403,7 +403,7 @@ function PersonPanel({ person: p, log, folp, today, onClose, onSaved, onRemoved,
           )}
         </div>
       </div>
-    </aside>
+    </Drawer>
   );
 }
 

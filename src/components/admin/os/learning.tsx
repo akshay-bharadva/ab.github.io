@@ -39,7 +39,7 @@ import {
   sessionWrap,
 } from "@/lib/os/learning";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
+import { Button, cx, Drawer, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -128,12 +128,7 @@ export function LearningScreen() {
   return (
     <Shell title="Learning" crumbs={[{ label: "Grow" }]} wide>
       <div
-        className={cx(
-          "grid items-start gap-6",
-          open && !queue
-            ? "xl:grid-cols-[200px_minmax(0,1fr)_400px]"
-            : "lg:grid-cols-[200px_minmax(0,1fr)]",
-        )}
+        className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]"
       >
         <SubjectList
           data={data}
@@ -836,10 +831,7 @@ function TopicPanel({
   };
 
   return (
-    <aside
-      aria-label={`${topic.title} details`}
-      className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto"
-    >
+    <Drawer label={`${topic.title} details`} onClose={onClose}>
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[14px] font-semibold">{topic.title}</p>
         <IconButton label="Close details" onClick={onClose}>
@@ -1084,6 +1076,6 @@ function TopicPanel({
           </Button>
         )}
       </div>
-    </aside>
+    </Drawer>
   );
 }

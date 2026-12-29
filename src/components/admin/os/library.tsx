@@ -6,7 +6,7 @@ import { deleteRow, insertRow, listAll, listRows, updateRow } from "@/lib/os/db"
 import { todayIso } from "@/lib/os/dates";
 import { finishCheer, goalPace, hostOf, KINDS, matches, parseTags, safeUrl, shelf, STATUSES, YEAR_GOALS, yearStats, type Highlight, type Source, type SourceKind, type SourceStatus } from "@/lib/os/library";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, ErrorText, Field, IconButton, Input, PageHead, Select, Skeleton, Tabs, Textarea } from "../admin-ui";
+import { Button, cx, Drawer, EmptyState, ErrorText, Field, IconButton, Input, PageHead, Select, Skeleton, Tabs, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -95,7 +95,7 @@ export function LibraryScreen() {
 
   return (
     <Shell title="Library" crumbs={[{ label: "Grow" }]} wide>
-      <div className={cx("grid items-start gap-6", open && "xl:grid-cols-[minmax(0,1fr)_420px]")}>
+      <div className={"grid items-start gap-6"}>
         <div className="min-w-0 space-y-4">
           <PageHead
             className="mb-2"
@@ -403,7 +403,7 @@ function SourcePanel({
   };
 
   return (
-    <aside aria-label={`${source.title} details`} className="a-pop a-card shadow-a xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto">
+    <Drawer label={`${source.title} details`} onClose={onClose}>
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[14px] font-semibold">{source.title}</p>
         <div className="flex items-center">
@@ -555,6 +555,6 @@ function SourcePanel({
           </ul>
         )}
       </section>
-    </aside>
+    </Drawer>
   );
 }

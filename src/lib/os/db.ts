@@ -23,6 +23,7 @@ import type { PushDevice, Reminder } from "./reminders";
 import type { Urge, UrgeLog, UrgePlan } from "./urges";
 import type { GoodThing, Identity, LifeValue, SelfTalk, Treat, TreatLog } from "./self";
 import type { LifeRating } from "./wheel";
+import { withLocalDay } from "./local-day";
 
 export type Color = "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "violet" | "pink";
 export const COLORS: Color[] = ["gray", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"];
@@ -130,7 +131,7 @@ export async function listRows<N extends "task_sections" | "task_views" | "task_
 }
 
 export async function insertRow<N extends Name>(name: N, row: Partial<Tables[N]>): Promise<Tables[N]> {
-  const { data, error } = await (await os()).from(name).insert(row as never).select("*");
+  const { data, error } = await (await os()).from(name).insert(withLocalDay(name, row) as never).select("*");
   raise(error);
   return data![0] as Tables[N];
 }
@@ -199,7 +200,7 @@ export async function saveLifeRatings(rows: { day: string; area: string; score: 
 
 /** Several rows in one request: one statement, so all or none are saved (transfers, imports). */
 export async function insertRows<N extends Name>(name: N, rows: Partial<Tables[N]>[]): Promise<Tables[N][]> {
-  const { data, error } = await (await os()).from(name).insert(rows as never).select("*");
+  const { data, error } = await (await os()).from(name).insert(rows.map((r) => withLocalDay(name, r)) as never).select("*");
   raise(error);
   return (data ?? []) as Tables[N][];
 }
@@ -276,7 +277,7 @@ export async function listLetters(): Promise<FutureLetter[]> {
 }
 
 export async function sealLetter(row: { subject: string; body: string; open_on: string; written_on: string }): Promise<FutureLetter> {
-  const { data, error } = await (await os()).from("future_letters").insert(row as never).select(LETTER_COLUMNS);
+  const { data, error } = await (await os()).from("future_letters").insert(withLocalDay("future_letters", row) as never).select(LETTER_COLUMNS);
   raise(error);
   return data![0] as unknown as FutureLetter;
 }
