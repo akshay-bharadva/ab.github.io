@@ -77,7 +77,7 @@ function Pass() {
               <Textarea id="pass-thought" rows={3} maxLength={2000} value={thought} onChange={(e) => setThought(e.target.value)} placeholder="I’m going to mess this up." />
             </Field>
             <Rating id="pass-before" label="How much do you believe it right now?" value={before} onChange={setBefore} />
-            <Button type="submit" disabled={!steps.length} icon={<Leaf className="size-4" />}>
+            <Button type="submit" disabled={!steps.length} reason="Write the thought first" icon={<Leaf className="size-4" />}>
               Begin
             </Button>
           </form>

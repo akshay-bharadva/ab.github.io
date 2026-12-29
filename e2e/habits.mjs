@@ -104,6 +104,13 @@ export async function habitsSuite(ctx) {
   const cells = await b.eval(`document.querySelectorAll('[data-testid=heatmap] [data-level="4"]').length`);
   ctx.check("habits: the heatmap shows the done days", cells === 3, `${cells} full cells`);
   await fill("#habit-edit-name", "Read 30 pages");
+  // A Save-button form holds its edits: marked, the page held, and closing asks first.
+  ctx.check("drawer: unsaved edits are marked", await has("Unsaved changes"));
+  ctx.check("drawer: …and hold the page (a modal until saved)", (await b.eval(`document.querySelector('[data-drawer]')?.getAttribute('aria-modal')`)) === "true");
+  await b.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+  ctx.check("drawer: closing with unsaved edits asks first", Boolean(await b.waitFor(`!!document.querySelector('[data-drawer] [role=alertdialog]')`, 3000)));
+  await click("Keep editing");
+  ctx.check("drawer: …and keeping them keeps the edits", (await b.eval(`document.querySelector('#habit-edit-name')?.value`)) === "Read 30 pages" && !(await b.eval(`!!document.querySelector('[role=alertdialog]')`)));
   await click("Save changes");
   ctx.check("habits: renaming saves", Boolean(await b.waitFor(`!!${row("Read 30 pages")}`).catch(() => false)));
   await click("Archive");

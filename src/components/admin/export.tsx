@@ -87,7 +87,7 @@ export function ExportScreen() {
           </div>
           <Button
             icon={<Download className="size-3.5" />}
-            disabled={!ready}
+            disabled={!ready} reason="Wait until every table has loaded"
             onClick={() => download(JSON.stringify(buildExport(results, schemaVersion), null, 2), exportFilename("personal-data", "json"), "application/json")}
           >
             Download JSON
@@ -119,7 +119,7 @@ export function ExportScreen() {
                         <span className="text-[12px] text-a-muted tabular-nums" data-count>
                           {r.rows.length.toLocaleString()} row{r.rows.length === 1 ? "" : "s"}
                         </span>
-                        <Button size="sm" variant="secondary" disabled={!r.rows.length} onClick={() => download(toCsv(r.rows), exportFilename(tableId(t), "csv"), "text/csv")} aria-label={`Download ${t.label} as CSV`}>
+                        <Button size="sm" variant="secondary" disabled={!r.rows.length} reason="This table is empty" onClick={() => download(toCsv(r.rows), exportFilename(tableId(t), "csv"), "text/csv")} aria-label={`Download ${t.label} as CSV`}>
                           CSV
                         </Button>
                       </>

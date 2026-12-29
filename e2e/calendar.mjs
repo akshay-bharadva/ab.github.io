@@ -100,7 +100,7 @@ export async function calendarSuite(ctx) {
   await b.waitFor(`!!document.querySelector('#event-title')`);
   ctx.check("calendar: opening one occurrence says edits apply to the series", await has("apply to the whole series"));
   await click("Delete…");
-  await b.eval(`[...document.querySelectorAll('aside button')].find(x => x.textContent.startsWith('Only ')).click()`);
+  await b.eval(`[...document.querySelectorAll('[data-drawer] button')].find(x => x.textContent.startsWith('Only ')).click()`);
   await sleep(400);
   await open();
   ctx.check("calendar: one occurrence can be removed and stays removed", (await count(week("Standup"))) === 4 && (await count(`[data-day="${wednesday}"] [data-event="Standup"]`)) === 0);

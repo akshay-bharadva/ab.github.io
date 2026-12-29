@@ -244,7 +244,7 @@ function CategoryManager({ api }: { api: MoneyApi }) {
             <option value="expense">Spending</option>
             <option value="income">Income</option>
           </Select>
-          <Button type="submit" variant="secondary" icon={<Plus className="size-3.5" />} disabled={!name.trim()}>
+          <Button type="submit" variant="secondary" icon={<Plus className="size-3.5" />} disabled={!name.trim()} reason="Type a name first">
             Add category
           </Button>
         </form>

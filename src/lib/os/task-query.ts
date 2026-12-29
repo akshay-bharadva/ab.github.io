@@ -421,3 +421,41 @@ export function datePatch(t: Task, field: "start_on" | "due_on", value: string |
   if (!value) return { start_on: null };
   return t.due_on && t.due_on < value ? { start_on: value, due_on: value } : { start_on: value };
 }
+
+// ── Filter chips: the same query, built by clicking ─────────────────────────
+
+/** A query's tokens, as typed (quoted phrases stay whole). */
+export const tokensOf = (query: string) => query.match(/-?"[^"]*"|\S+/g) ?? [];
+
+/** Which chips replace each other: one due date, one priority, one project. */
+const familyOf = (tok: string): string | null => {
+  const t = tok.toLowerCase();
+  if (t.startsWith("due:") || t === "is:overdue" || t === "no:due") return "due";
+  if (t.startsWith("p:")) return "p";
+  if (t.startsWith("+") || t === "no:project") return "project";
+  return null;
+};
+
+export const hasToken = (query: string, token: string) => tokensOf(query).some((t) => t.toLowerCase() === token.toLowerCase());
+
+/**
+ * Turns a chip on or off. On, it replaces any token of its family (picking
+ * "Due today" drops "due:<7d"); off, only that token goes. Whatever else was
+ * typed stays as it was.
+ */
+export function toggleToken(query: string, token: string): string {
+  const toks = tokensOf(query);
+  const on = hasToken(query, token);
+  const fam = familyOf(token);
+  const kept = toks.filter((t) => t.toLowerCase() !== token.toLowerCase() && (on || fam === null || familyOf(t) !== fam));
+  return (on ? kept : [...kept, token]).join(" ");
+}
+
+/** The +project token for a project; spaces and dashes don't matter when matching. */
+export const projectToken = (name: string) => `+${name.toLowerCase().replace(/[\s_]+/g, "-")}`;
+
+/** The project a query picks, if it picks one by name. */
+export function pickedProject(query: string, projects: Project[]): Project | undefined {
+  const tok = tokensOf(query).find((t) => t.startsWith("+") && t.length > 1);
+  return tok ? projects.find((p) => norm(p.name) === norm(tok.slice(1))) : undefined;
+}

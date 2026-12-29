@@ -39,7 +39,7 @@ import {
   sessionWrap,
 } from "@/lib/os/learning";
 import { Shell } from "../admin-shell";
-import { Button, cx, Drawer, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
+import { Button, cx, Drawer, DrawerActions, DrawerHead, EmptyState, Field, focusField, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -273,10 +273,15 @@ export function LearningScreen() {
                       ? "No topics yet"
                       : "Start with a subject"
                   }
+                  action={
+                    <Button size="sm" variant="secondary" onClick={() => focusField(data.subjects.length ? "#new-topic" : "#new-subject")}>
+                      {data.subjects.length ? "Add a topic" : "Add a subject"}
+                    </Button>
+                  }
                 >
                   {data.subjects.length
                     ? "A topic is something you want to remember: a grammar rule, an algorithm, a formula."
-                    : "Add a subject on the left: a language, a course, an exam."}
+                    : "A language, a course, an exam: whatever the topics belong to."}
                 </EmptyState>
               ) : (
                 <ul className="divide-y divide-a-line overflow-hidden a-card shadow-a">
@@ -416,7 +421,7 @@ function SubjectList({
       )}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count > 0 && (
-        <span className="rounded-full bg-a-accent px-1.5 text-[10.5px] font-semibold text-white tabular-nums">
+        <span className="rounded-full bg-a-accent px-1.5 text-[10.5px] font-semibold text-a-on-accent tabular-nums">
           {count}
         </span>
       )}
@@ -520,7 +525,7 @@ function SubjectList({
             <IconButton
               label="Add subject"
               type="submit"
-              disabled={!name.trim()}
+              disabled={!name.trim()} reason="Type a subject name first"
             >
               <Plus className="size-4" />
             </IconButton>
@@ -584,7 +589,7 @@ function AddTopic({
         type="submit"
         variant="secondary"
         icon={<Plus className="size-3.5" />}
-        disabled={!title.trim()}
+        disabled={!title.trim()} reason="Type a topic first"
       >
         Add topic
       </Button>
@@ -830,14 +835,11 @@ function TopicPanel({
     setBusy(false);
   };
 
+  const dirty = !busy && (title.trim() !== topic.title || notes !== topic.notes_md || status !== topic.status || confidence !== topic.confidence);
+
   return (
-    <Drawer label={`${topic.title} details`} onClose={onClose}>
-      <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
-        <p className="truncate text-[14px] font-semibold">{topic.title}</p>
-        <IconButton label="Close details" onClick={onClose}>
-          <X className="size-4" />
-        </IconButton>
-      </div>
+    <Drawer label={`${topic.title} details`} onClose={onClose} dirty={dirty}>
+      <DrawerHead title={topic.title} closeLabel="Close details" onClose={onClose} />
       <form
         className="space-y-3 p-4"
         onSubmit={(e) => {
@@ -910,7 +912,7 @@ function TopicPanel({
           {topic.interval_days === 1 ? "" : "s"} · ease{" "}
           {Number(topic.ease).toFixed(2)}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <DrawerActions dirty={dirty}>
           <Button type="submit" busy={busy}>
             Save
           </Button>
@@ -932,7 +934,7 @@ function TopicPanel({
           >
             Reset schedule
           </Button>
-        </div>
+        </DrawerActions>
       </form>
 
       <section
@@ -986,7 +988,7 @@ function TopicPanel({
           <Button
             type="submit"
             variant="secondary"
-            disabled={!(Number(minutes) >= 1)}
+            disabled={!(Number(minutes) >= 1)} reason="Enter the minutes you studied first"
           >
             Log
           </Button>

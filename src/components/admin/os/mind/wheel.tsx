@@ -228,7 +228,7 @@ function StartHere({ now, before, today, onError }: { now: Snapshot; before?: Sn
               <span className="min-w-0 flex-1 text-[14px]">
                 <span className="font-medium">{l.area}</span> <span className="text-a-muted">is lowest right now.</span>
               </span>
-              <Button size="sm" variant="secondary" icon={<Target className="size-3.5" />} disabled={added.includes(l.area)} onClick={() => makeGoal(l.area)}>
+              <Button size="sm" variant="secondary" icon={<Target className="size-3.5" />} disabled={added.includes(l.area)} reason="Already a goal" onClick={() => makeGoal(l.area)}>
                 {added.includes(l.area) ? "Added" : `Make ${l.area} a goal this week`}
               </Button>
             </li>

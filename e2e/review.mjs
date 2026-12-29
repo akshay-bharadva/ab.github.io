@@ -41,7 +41,7 @@ export async function reviewSuite(ctx) {
   const money = await card("review-money");
   ctx.check("review: money in and out per currency", money.includes("CHF") && money.includes("42.00") && money.includes("100.00"), money.replace(/\s+/g, " ").slice(0, 200));
   ctx.check("review: focus, habits and learning are summarised", Boolean((await card("review-focus")) && (await card("review-learning"))));
-  ctx.check("review: can't move past this week", await b.eval(`document.querySelector('[aria-label="Next week"]').disabled`));
+  ctx.check("review: can't move past this week", await b.eval(`document.querySelector('[aria-label="Next week"]').getAttribute('aria-disabled') === 'true'`));
 
   // Reflection is saved as a note.
   await fill("#review-body", "## What went well\n\nWeekly review e2e works.\n");

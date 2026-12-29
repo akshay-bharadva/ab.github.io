@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, ChartPie, BellRing, Sparkles, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, Wind, X } from "lucide-react";
+import { BarChart3, ChartPie, BellRing, Sparkles, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Pin, PinOff, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -295,37 +295,53 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
 ];
 
-// Collapsed sidebar groups, remembered in this browser.
-const COLLAPSED_KEY = "admin-nav-collapsed";
+// Sidebar state, remembered in this browser: which groups are open (only Plan
+// by default, so the list stays short; the current page's group always opens)
+// and which pages are pinned to the top.
+const GROUPS_KEY = "admin-nav-groups";
+const PINS_KEY = "admin-nav-pins";
+const DEFAULT_OPEN = new Set(["Plan"]);
 const navListeners = new Set<() => void>();
-const readCollapsed = () => {
+const readKey = (key: string, fallback: string) => {
   try {
-    return localStorage.getItem(COLLAPSED_KEY) ?? "[]";
+    return localStorage.getItem(key) ?? fallback;
   } catch {
-    return "[]";
+    return fallback;
   }
 };
-function toggleGroup(group: string) {
-  const set = new Set<string>(JSON.parse(readCollapsed()));
-  if (set.has(group)) set.delete(group);
-  else set.add(group);
+const writeKey = (key: string, value: unknown) => {
   try {
-    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...set]));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
     /* private mode: just this page */
   }
   navListeners.forEach((l) => l());
+};
+const parse = <T,>(raw: string, fallback: T): T => {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+};
+const subscribeNav = (l: () => void) => {
+  navListeners.add(l);
+  return () => navListeners.delete(l);
+};
+function setGroupOpen(group: string, open: boolean) {
+  writeKey(GROUPS_KEY, { ...parse<Record<string, boolean>>(readKey(GROUPS_KEY, "{}"), {}), [group]: open });
 }
-function useCollapsed(): Set<string> {
-  const raw = useSyncExternalStore(
-    (l) => {
-      navListeners.add(l);
-      return () => navListeners.delete(l);
-    },
-    readCollapsed,
-    () => "[]",
-  );
-  return useMemo(() => new Set<string>(JSON.parse(raw)), [raw]);
+function togglePin(href: string) {
+  const pins = parse<string[]>(readKey(PINS_KEY, "[]"), []);
+  writeKey(PINS_KEY, pins.includes(href) ? pins.filter((h) => h !== href) : [...pins, href]);
+}
+function useGroups(): Record<string, boolean> {
+  const raw = useSyncExternalStore(subscribeNav, () => readKey(GROUPS_KEY, "{}"), () => "{}");
+  return useMemo(() => parse<Record<string, boolean>>(raw, {}), [raw]);
+}
+function usePins(): string[] {
+  const raw = useSyncExternalStore(subscribeNav, () => readKey(PINS_KEY, "[]"), () => "[]");
+  return useMemo(() => parse<string[]>(raw, []), [raw]);
 }
 
 function useAdminPath() {
@@ -407,12 +423,47 @@ function ModeSwitch() {
   );
 }
 
+/** One page in the sidebar, with a pin to keep it at the top. */
+function NavLink({ item: n, path, count, pinned, onNavigate }: { item: NavItem; path: string; count: number; pinned: boolean; onNavigate?: () => void }) {
+  const active = n.match(path);
+  return (
+    <li className="group/nav relative">
+      <Link
+        href={n.href}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className="flex h-9 items-center gap-3 rounded-full pr-9 pl-3 text-[13.5px] pointer-coarse:h-10 text-a-muted transition-colors hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-accent-soft aria-[current=page]:font-medium aria-[current=page]:text-a-accent"
+      >
+        <n.icon className="size-4 shrink-0" />
+        <span className="flex-1 truncate">{n.label}</span>
+        {n.badge === "unread" && count > 0 && (
+          <span className="rounded-full bg-a-accent px-1.5 text-[11px] font-semibold text-a-on-accent tabular-nums" aria-label={`${count} unread`}>
+            {count}
+          </span>
+        )}
+      </Link>
+      <button
+        type="button"
+        aria-pressed={pinned}
+        aria-label={pinned ? `Unpin ${n.label}` : `Pin ${n.label} to the top`}
+        title={pinned ? "Unpin" : "Pin to the top"}
+        onClick={() => togglePin(n.href)}
+        className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-a-faint opacity-0 transition-opacity group-hover/nav:opacity-100 hover:bg-a-hover hover:text-a-text focus-visible:opacity-100 aria-pressed:text-a-muted pointer-coarse:opacity-60"
+      >
+        {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+      </button>
+    </li>
+  );
+}
+
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const path = useAdminPath();
   const count = useUnread();
   const mail = useEmail();
   const router = useRouter();
-  const collapsed = useCollapsed();
+  const groups = useGroups();
+  const pins = usePins();
+  const pinned = pins.map((h) => NAV.flatMap((g) => g.items).find((n) => n.href === h)).filter((n): n is NavItem => Boolean(n));
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-3 px-5">
@@ -425,10 +476,20 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         aria-label="Admin"
         className="flex-1 space-y-3 overflow-y-auto px-2 py-3"
       >
+        {pinned.length > 0 && (
+          <div>
+            <p className="px-3 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-a-faint uppercase">Pinned</p>
+            <ul className="space-y-px" aria-label="Pinned">
+              {pinned.map((n) => (
+                <NavLink key={n.href} item={n} path={path} count={count} pinned onNavigate={onNavigate} />
+              ))}
+            </ul>
+          </div>
+        )}
         {NAV.map((g) => {
+          const here = g.items.some((n) => n.match(path));
           // The group holding the current page always stays open.
-          const open =
-            !collapsed.has(g.group) || g.items.some((n) => n.match(path));
+          const open = here || (groups[g.group] ?? DEFAULT_OPEN.has(g.group));
           const id = `nav-${g.group.toLowerCase()}`;
           return (
             <div key={g.group}>
@@ -436,43 +497,19 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 type="button"
                 aria-expanded={open}
                 aria-controls={id}
-                onClick={() => toggleGroup(g.group)}
+                aria-disabled={here || undefined}
+                onClick={() => !here && setGroupOpen(g.group, !open)}
+                title={here ? "Stays open: the page you’re on is in it" : undefined}
                 className="group flex w-full items-center gap-1 rounded px-3 pb-1.5 text-left text-[10.5px] font-semibold tracking-[0.12em] text-a-faint uppercase hover:text-a-muted pointer-coarse:py-1.5"
               >
                 <span className="flex-1">{g.group}</span>
-                <ChevronRight
-                  className={cx(
-                    "size-3 transition-transform",
-                    open && "rotate-90",
-                  )}
-                  aria-hidden
-                />
+                {!open && <span className="font-normal tracking-normal normal-case tabular-nums">{g.items.length}</span>}
+                <ChevronRight className={cx("size-3 transition-transform", open && "rotate-90")} aria-hidden />
               </button>
               <ul id={id} hidden={!open} className="space-y-px">
-                {g.items.map((n) => {
-                  const active = n.match(path);
-                  return (
-                    <li key={n.href}>
-                      <Link
-                        href={n.href}
-                        onClick={onNavigate}
-                        aria-current={active ? "page" : undefined}
-                        className="flex h-9 items-center gap-3 rounded-full px-3 text-[13.5px] pointer-coarse:h-10 text-a-muted transition-colors hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-accent-soft aria-[current=page]:font-medium aria-[current=page]:text-a-accent"
-                      >
-                        <n.icon className="size-4 shrink-0" />
-                        <span className="flex-1">{n.label}</span>
-                        {n.badge === "unread" && count > 0 && (
-                          <span
-                            className="rounded-full bg-a-accent px-1.5 text-[11px] font-semibold text-a-on-accent tabular-nums"
-                            aria-label={`${count} unread`}
-                          >
-                            {count}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
+                {g.items.map((n) => (
+                  <NavLink key={n.href} item={n} path={path} count={count} pinned={pins.includes(n.href)} onNavigate={onNavigate} />
+                ))}
               </ul>
             </div>
           );
@@ -767,6 +804,33 @@ export function Shell({
   wide?: boolean;
 }) {
   const [drawer, setDrawer] = useState(false);
+  const menu = useRef<HTMLElement>(null);
+  // The phone menu is a dialog: focus goes in, Tab stays in, Esc closes it, and focus returns to the menu button.
+  useEffect(() => {
+    if (!drawer) return;
+    const before = document.activeElement as HTMLElement | null;
+    menu.current?.querySelector<HTMLElement>('a[aria-current="page"], a')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return setDrawer(false);
+      if (e.key !== "Tab" || !menu.current) return;
+      const items = [...menu.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].filter((x) => x.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      before?.focus({ preventScroll: true });
+    };
+  }, [drawer]);
   const [palette, setPalette] = useState(false);
   const [capture, setCapture] = useState(false);
   const path = useAdminPath();
@@ -789,7 +853,7 @@ export function Shell({
   return (
     <div className="flex min-h-dvh">
       {/* A floating panel, inset from the screen edge like the cards. */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 p-3 pr-0 lg:block">
+      <aside aria-label="Sidebar" className="sticky top-0 hidden h-dvh w-64 shrink-0 p-3 pr-0 lg:block">
         <div className="a-card h-full overflow-hidden">
           <Sidebar />
         </div>
@@ -800,6 +864,10 @@ export function Shell({
           onClick={() => setDrawer(false)}
         >
           <aside
+            ref={menu}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
             className="a-pop h-full w-64 rounded-r-[var(--a-radius)] bg-a-panel shadow-a-lg"
             onClick={(e) => e.stopPropagation()}
           >

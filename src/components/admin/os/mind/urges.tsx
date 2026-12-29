@@ -261,7 +261,7 @@ function NewUrge({ today, onAdd, onCancel }: { today: string; onAdd: (row: Pick<
             <Input id="u-start" type="date" value={start} max={today} onChange={(e) => setStart(e.target.value || today)} />
           </Field>
         </div>
-        <Button type="submit" disabled={!name.trim()} icon={<Plus className="size-3.5" />}>
+        <Button type="submit" disabled={!name.trim()} reason="Name the urge first" icon={<Plus className="size-3.5" />}>
           Start
         </Button>
       </form>
@@ -362,10 +362,10 @@ function Surf({ urge, plans, pastTriggers, pastHelps, thisYear, onCancel, onSave
               </datalist>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button disabled={before === null} icon={<Waves className="size-4" />} onClick={() => setStep("ride")}>
+              <Button disabled={before === null} reason="Rate how strong it is first" icon={<Waves className="size-4" />} onClick={() => setStep("ride")}>
                 Ride it out
               </Button>
-              <Button variant="secondary" disabled={before === null} onClick={() => setStep("after")}>
+              <Button variant="secondary" disabled={before === null} reason="Rate how strong it is first" onClick={() => setStep("after")}>
                 Just log it
               </Button>
             </div>
@@ -603,7 +603,7 @@ function PlansCard({ urge, plans, onAdded, onRemoved, onError }: { urge: Urge; p
         <Input aria-label="If" placeholder="If… (when, where, what you feel)" maxLength={300} value={ifText} onChange={(e) => setIf(e.target.value)} />
         <div className="flex gap-2">
           <Input aria-label="Then" placeholder="then I…" maxLength={300} value={thenText} onChange={(e) => setThen(e.target.value)} />
-          <Button type="submit" variant="secondary" disabled={!ifText.trim() || !thenText.trim()} icon={<Plus className="size-3.5" />}>
+          <Button type="submit" variant="secondary" disabled={!ifText.trim() || !thenText.trim()} reason="Fill in both the “if” and the “then” first" icon={<Plus className="size-3.5" />}>
             Add
           </Button>
         </div>

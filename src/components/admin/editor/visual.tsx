@@ -437,7 +437,7 @@ function AskBox({ editor, ask, onClose }: { editor: Editor; ask: Ask; onClose: (
         onBlur={(e) => !e.currentTarget.form?.contains(e.relatedTarget as Node | null) && onClose()}
         className="h-8 min-w-0 flex-1 rounded-md border border-a-line bg-a-sunken px-2 text-[13px] text-a-text outline-none focus:border-a-accent aria-invalid:border-a-bad"
       />
-      <button type="submit" className="h-8 rounded-md bg-a-accent px-2.5 text-[12.5px] font-medium text-white">
+      <button type="submit" className="h-8 rounded-md bg-a-accent px-2.5 text-[12.5px] font-medium text-a-on-accent">
         {ask.purpose === "image" ? "Add" : ask.initial ? "Update" : "Link"}
       </button>
     </form>,

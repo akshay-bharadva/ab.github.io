@@ -80,6 +80,8 @@ export function NotesScreen() {
 
   return (
     <Shell title="Notes" crumbs={[{ label: "Life" }]} wide>
+      {/* The three panes leave no room for a big title; the page still has one for screen readers. */}
+      <h1 className="sr-only">Notes</h1>
       <OsProblem error={error} />
       <div className="grid min-h-[calc(100dvh-8rem)] content-start items-stretch overflow-hidden rounded-xl lg:content-stretch border border-a-line bg-a-panel shadow-a lg:grid-cols-[190px_280px_minmax(0,1fr)]">
         {/* Folders */}
@@ -122,8 +124,22 @@ export function NotesScreen() {
               <Skeleton className="h-12" />
             </div>
           ) : list.length === 0 ? (
-            <EmptyState icon={<NotebookPen className="size-5" />} title={query ? "No matches" : "No notes here"}>
-              {query ? "Try another word." : "Start one with New note."}
+            <EmptyState
+              icon={<NotebookPen className="size-5" />}
+              title={query ? "No matches" : "No notes here"}
+              action={
+                query ? (
+                  <Button size="sm" variant="secondary" onClick={() => setQuery("")}>
+                    Clear the search
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" icon={<Plus className="size-3.5" />} onClick={() => create({ folder: filter.kind === "folder" ? filter.name : "" })}>
+                    New note
+                  </Button>
+                )
+              }
+            >
+              {query ? "No note has that word." : "Notes you write here are yours alone."}
             </EmptyState>
           ) : (
             <ul className="flex-1 divide-y divide-a-line overflow-y-auto">

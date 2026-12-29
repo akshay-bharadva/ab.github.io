@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Landmark, Plus, Search, Trash2, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, Landmark, Plus, Search, Trash2, Wallet } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { todayIso } from "@/lib/os/dates";
 import { deleteRow, insertRow, insertRows, listAll, listRows, updateRow } from "@/lib/os/db";
@@ -25,7 +25,7 @@ import {
 } from "@/lib/os/money";
 import type { Recurring } from "@/lib/os/money-plan";
 import { Shell } from "../admin-shell";
-import { Button, cx, Drawer, DrawerHead, EmptyState, ErrorText, Field, IconButton, Input, PageHead, SectionHead, Select, Skeleton } from "../admin-ui";
+import { Button, cx, Drawer, DrawerActions, DrawerHead, EmptyState, ErrorText, Field, focusField, Input, PageHead, SectionHead, Select, Skeleton, useDrawerDirty } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -132,7 +132,7 @@ export function MoneyScreen() {
                   type="button"
                   aria-selected={tab === t.id}
                   onClick={() => setTab(t.id)}
-                  className="shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium text-a-muted hover:text-a-text aria-selected:bg-a-sunken aria-selected:text-a-text"
+                  className="shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium whitespace-nowrap text-a-muted hover:text-a-text aria-selected:bg-a-sunken aria-selected:text-a-text"
                 >
                   {t.label}
                 </button>
@@ -190,6 +190,8 @@ function AccountForm({ initial, submitLabel, onSubmit, onCancel }: { initial: Ac
   const [d, setD] = useState(initial);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const dirty = JSON.stringify(d) !== JSON.stringify(initial);
+  useDrawerDirty(dirty && !busy);
   const set = (p: Partial<AccountDraft>) => {
     setProblem(null);
     setD((x) => ({ ...x, ...p }));
@@ -232,7 +234,7 @@ function AccountForm({ initial, submitLabel, onSubmit, onCancel }: { initial: Ac
         </Field>
       </div>
       {problem && <ErrorText>{problem}</ErrorText>}
-      <div className="flex gap-2">
+      <DrawerActions dirty={dirty}>
         <Button type="submit" busy={busy}>
           {submitLabel}
         </Button>
@@ -241,7 +243,7 @@ function AccountForm({ initial, submitLabel, onSubmit, onCancel }: { initial: Ac
             Cancel
           </Button>
         )}
-      </div>
+      </DrawerActions>
     </form>
   );
 }
@@ -569,8 +571,22 @@ function TransactionsTab({ api, accountFilter, setAccountFilter }: { api: MoneyA
         </p>
 
         {filtered.length === 0 ? (
-          <EmptyState icon={<Wallet className="size-5" />} title={txns.length ? "Nothing matches" : "No transactions yet"}>
-            {txns.length ? "Try another filter." : "Add one above, or import your bank’s CSV export."}
+          <EmptyState
+            icon={<Wallet className="size-5" />}
+            title={txns.length ? "Nothing matches" : "No transactions yet"}
+            action={
+              txns.length ? (
+                <Button size="sm" variant="secondary" onClick={() => { setQuery(""); setAccountFilter(""); setCategoryFilter(""); setMonthFilter(""); }}>
+                  Clear the filters
+                </Button>
+              ) : (
+                <Button size="sm" variant="secondary" onClick={() => focusField("#txn-payee")}>
+                  Add one
+                </Button>
+              )
+            }
+          >
+            {txns.length ? "No transaction fits all of these filters." : "Add one by hand, or import your bank’s CSV export from the Import tab."}
           </EmptyState>
         ) : (
           <div className="overflow-hidden a-card shadow-a">
@@ -833,15 +849,11 @@ function EditTransaction({ txn, api, onClose, onSaved, onDelete }: { txn: Txn; a
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const transfer = Boolean(txn.transfer_id);
+  const dirty = !busy && (date !== txn.date || amount !== toAmount(cents(txn.amount)) || payee !== txn.payee || category !== (txn.category_id ?? "") || note !== txn.note || accountId !== txn.account_id);
 
   return (
-    <Drawer label="Edit transaction" onClose={onClose}>
-      <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
-        <p className="text-[14px] font-semibold">{transfer ? "Transfer" : "Transaction"}</p>
-        <IconButton label="Close" onClick={onClose}>
-          <X className="size-4" />
-        </IconButton>
-      </div>
+    <Drawer label="Edit transaction" onClose={onClose} dirty={dirty}>
+      <DrawerHead title={transfer ? "Transfer" : "Transaction"} onClose={onClose} />
       <form
         className="space-y-3 p-4"
         onSubmit={async (e) => {
@@ -901,7 +913,7 @@ function EditTransaction({ txn, api, onClose, onSaved, onDelete }: { txn: Txn; a
           <Input id="edit-note" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
         </Field>
         {problem && <ErrorText>{problem}</ErrorText>}
-        <div className="flex flex-wrap gap-2">
+        <DrawerActions dirty={dirty}>
           <Button type="submit" busy={busy}>
             Save
           </Button>
@@ -919,7 +931,7 @@ function EditTransaction({ txn, api, onClose, onSaved, onDelete }: { txn: Txn; a
               Delete…
             </Button>
           )}
-        </div>
+        </DrawerActions>
       </form>
     </Drawer>
   );

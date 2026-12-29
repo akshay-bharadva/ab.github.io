@@ -37,7 +37,7 @@ function AddLine({ id, label, placeholder, withSource, onAdd }: { id: string; la
     >
       <Input id={id} aria-label={label} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder={placeholder} className="min-w-56 flex-1" />
       {withSource && <Input id={`${id}-from`} aria-label="Who said it" value={source} maxLength={120} onChange={(e) => setSource(e.target.value)} placeholder="Who said it" className="w-40" />}
-      <Button type="submit" variant="secondary" disabled={!text.trim()} icon={<Plus className="size-3.5" />}>
+      <Button type="submit" variant="secondary" disabled={!text.trim()} reason="Write the good thing first" icon={<Plus className="size-3.5" />}>
         Add
       </Button>
     </form>

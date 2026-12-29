@@ -63,10 +63,13 @@ export async function inventorySuite(ctx) {
 
   // An item in the cupboard; its editor opens.
   const cupboard = (await api("places?name=eq.Cupboard"))[0];
-  await type('input[aria-label="New item"]', "Coffee");
-  await type('select[aria-label="Where it goes"]', cupboard.id);
-  await submit("Add an item");
+  await type('select[aria-label="Place"]', cupboard.id);
+  await type('input[aria-label="Find or add an item"]', "Coffee");
+  ctx.check("inventory: one bar finds and offers to add what isn't there", !!(await b.waitFor(`document.querySelector('[data-testid=no-match]')?.innerText.includes('Nothing called “Coffee” yet')`)));
+  await submit("Find or add an item");
   await b.waitFor(`!!document.querySelector('[data-item="Coffee"]') && !!document.querySelector('[data-testid=item-editor]')`);
+  ctx.check("inventory: …into the place being shown", (await api("items?name=eq.Coffee"))[0]?.place_id === cupboard.id);
+  await type('select[aria-label="Place"]', "");
   ctx.check("inventory: items are grouped under their place's full path", (await text("[data-testid=items]")).includes("Kitchen › Cupboard"));
 
   // Low at 2 with 1 left: on the shopping list; to Tasks.
@@ -132,13 +135,13 @@ export async function inventorySuite(ctx) {
 
   // Search, place filter, deleting a place.
   await open();
-  await type('input[aria-label="Search items"]', "cupboard");
+  await type('input[aria-label="Find or add an item"]', "cupboard");
   ctx.check("inventory: search looks at places too", !!(await b.waitFor(`!!document.querySelector('[data-item="Coffee"]') && !document.querySelector('[data-item="Laptop"]')`)));
-  await type('input[aria-label="Search items"]', "");
+  await type('input[aria-label="Find or add an item"]', "");
   const kitchen = (await api("places?name=eq.Kitchen"))[0];
-  await type('select[aria-label="Show place"]', kitchen.id);
+  await type('select[aria-label="Place"]', kitchen.id);
   ctx.check("inventory: a room shows what's in the places inside it", !!(await b.waitFor(`!!document.querySelector('[data-item="Coffee"]') && !document.querySelector('[data-item="Laptop"]')`)));
-  await type('select[aria-label="Show place"]', "");
+  await type('select[aria-label="Place"]', "");
   await press("Delete Kitchen");
   await b.waitFor(`document.querySelector('[data-testid=places]').innerText.includes('The things there stay')`);
   await press("Delete", "[data-testid=places]");

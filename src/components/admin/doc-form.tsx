@@ -224,7 +224,7 @@ function ListField({ spec, path }: { spec: Extract<FieldSpec, { kind: "list" }>;
           {spec.label} <span className="font-normal text-a-faint tabular-nums">{items.length}{spec.max ? `/${spec.max}` : ""}</span>
         </p>
         {spec.addToTop && (
-          <Button type="button" variant="secondary" size="sm" icon={<Plus className="size-3.5" />} disabled={full} onClick={add}>
+          <Button type="button" variant="secondary" size="sm" icon={<Plus className="size-3.5" />} disabled={full} reason="That’s the most this list holds" onClick={add}>
             Add {spec.itemName}
           </Button>
         )}
@@ -263,7 +263,7 @@ function ListField({ spec, path }: { spec: Extract<FieldSpec, { kind: "list" }>;
                 <IconButton
                   label={`Remove ${spec.itemName} ${i + 1}`}
                   className="size-7 hover:text-a-bad"
-                  disabled={spec.min !== undefined && items.length <= spec.min}
+                  disabled={spec.min !== undefined && items.length <= spec.min} reason="This list needs at least this many"
                   onClick={() => remove(i)}
                 >
                   <Trash2 className="size-3.5" />

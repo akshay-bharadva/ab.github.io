@@ -69,7 +69,7 @@ export function DailyHome({ version = 0 }: { version?: number }) {
   const checkin = data.checkinRows?.find((c) => c.day === today) ?? null;
 
   return (
-    <section aria-label="Your day" data-testid="daily" className="mb-4 grid gap-6 a-card p-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <section aria-label="Showing up" data-testid="daily" className="mb-4 grid gap-6 a-card p-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div className="min-w-0 space-y-4">
         <OsProblem error={error} />
         <div>
@@ -83,6 +83,7 @@ export function DailyHome({ version = 0 }: { version?: number }) {
               return (
                 <li key={d.day} className="flex flex-col items-center gap-1" title={formatDay(d.day, today)}>
                   <span
+                    role="img"
                     aria-label={`${formatDay(d.day, today)}: ${d.on ? "showed up" : "not yet"}`}
                     data-on={d.on || undefined}
                     className={cx("size-8 rounded-xl border transition-colors", d.on ? "border-transparent bg-a-text" : "border-a-line-strong bg-transparent", isToday && !d.on && "border-dashed border-a-accent")}
@@ -166,9 +167,11 @@ function QuickMood({ today, checkin, onSaved, onError }: { today: string; checki
                 setBusy(false);
               }
             }}
-            className={cx("h-11 flex-1 rounded-xl text-[12px] font-semibold text-a-text/80 transition-transform hover:scale-[1.04] active:scale-95 disabled:opacity-60", MOOD_BG[m.value])}
+            className="group flex flex-1 flex-col items-center gap-1.5 rounded-xl disabled:opacity-60"
           >
-            <span className="hidden sm:inline">{m.label}</span>
+            {/* The colour is the mark; the word sits under it, in text ink, so it reads on any mood colour. */}
+            <span className={cx("h-9 w-full rounded-xl transition-transform group-hover:scale-[1.04] group-active:scale-95", MOOD_BG[m.value])} aria-hidden />
+            <span className="hidden text-[11.5px] font-medium text-a-muted group-hover:text-a-text sm:inline">{m.label}</span>
           </button>
         ))}
       </div>

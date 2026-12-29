@@ -115,7 +115,8 @@ export function MonthAxis({ accounts, txns, rules, currency, month }: { accounts
           {ahead.length ? " · dashed: expected from recurring" : ""}
         </p>
       </div>
-      <div ref={scroller} className="mt-4 overflow-x-auto">
+      {/* On a narrow screen it scrolls sideways; focusable, so the arrow keys can scroll it too. */}
+      <div ref={scroller} className="mt-4 overflow-x-auto" tabIndex={0} role="group" aria-label="The month, day by day (scrolls sideways)">
         <div className="relative min-w-[720px]">
           <span className="absolute inset-y-0 z-10 w-px bg-a-accent" style={{ left: todayAt }} aria-hidden />
           {/* Balance */}

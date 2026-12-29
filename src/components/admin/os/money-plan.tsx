@@ -347,7 +347,7 @@ export function RecurringTab({ api }: { api: MoneyApi }) {
 
       {sorted.length === 0 ? (
         !form && (
-          <EmptyState icon={<Repeat className="size-5" />} title="Nothing recurring yet">
+          <EmptyState icon={<Repeat className="size-5" />} title="Nothing recurring yet" action={<Button size="sm" variant="secondary" icon={<Plus className="size-3.5" />} onClick={() => setForm(blank())}>Add a recurring payment</Button>}>
             Add your rent, salary or a subscription.
           </EmptyState>
         )
@@ -510,7 +510,7 @@ export function InsightsTab({ api }: { api: MoneyApi }) {
             <span className="min-w-28 text-center text-[13px] font-medium" data-testid="category-month">
               {monthText(month, true)}
             </span>
-            <IconButton label="Next month" disabled={month >= monthOf(today)} onClick={() => setMonth((m) => addMonths(m, 1))}>
+            <IconButton label="Next month" disabled={month >= monthOf(today)} reason="This is the current month" onClick={() => setMonth((m) => addMonths(m, 1))}>
               <ChevronRight className="size-4" />
             </IconButton>
           </div>

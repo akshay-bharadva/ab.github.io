@@ -4,7 +4,7 @@
 // globals.css, so it looks the same whatever theme the public site uses.
 import { Loader2, X } from "lucide-react";
 import Link from "next/link";
-import { forwardRef, useEffect, useRef } from "react";
+import { createContext, forwardRef, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -16,6 +16,7 @@ type ButtonProps = {
   variant?: "primary" | "secondary" | "ghost" | "danger";
   size?: "sm" | "md";
   icon?: React.ReactNode;
+  ref?: React.Ref<HTMLButtonElement>;
 } & React.ButtonHTMLAttributes<HTMLButtonElement>;
 
 export const buttonClass = (variant: ButtonProps["variant"] = "primary", size: ButtonProps["size"] = "md") =>
@@ -29,25 +30,62 @@ export const buttonClass = (variant: ButtonProps["variant"] = "primary", size: B
     variant === "danger" && "border border-a-line bg-a-panel text-a-bad hover:border-a-bad/40 hover:bg-a-bad-soft",
   );
 
-export function Button({ busy, variant, size, icon, children, className, ...rest }: ButtonProps) {
+/**
+ * When a button can't be used yet and `reason` says why, it stays focusable
+ * and greyed (aria-disabled), shows the reason as a tooltip and reads it out,
+ * and a click (or Enter in its form) does nothing.
+ */
+function blocked(disabled: boolean | undefined, reason: string | undefined) {
+  return Boolean(disabled && reason);
+}
+const stop = (e: React.MouseEvent) => e.preventDefault();
+
+export function Button({ busy, variant, size, icon, children, className, reason, ...rest }: ButtonProps & { reason?: string }) {
+  const held = blocked(rest.disabled, reason) && !busy;
+  const why = useId();
   return (
-    <button {...rest} disabled={busy || rest.disabled} aria-busy={busy || undefined} className={cx(buttonClass(variant, size), className)}>
+    <button
+      {...rest}
+      disabled={held ? undefined : busy || rest.disabled}
+      aria-disabled={held || undefined}
+      aria-describedby={held ? why : rest["aria-describedby"]}
+      title={held ? reason : rest.title}
+      onClick={held ? stop : rest.onClick}
+      aria-busy={busy || undefined}
+      className={cx(buttonClass(variant, size), held && "cursor-not-allowed opacity-50 hover:opacity-50", className)}
+    >
       {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : icon}
       {children}
+      {held && (
+        <span id={why} hidden>
+          {reason}
+        </span>
+      )}
     </button>
   );
 }
 
-export function IconButton({ label, children, className, ...rest }: { label: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function IconButton({ label, children, className, reason, ...rest }: { label: string; reason?: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  const held = blocked(rest.disabled, reason);
+  const why = useId();
   return (
     <button
       type="button"
       aria-label={label}
-      title={label}
+      title={held ? reason : label}
       {...rest}
-      className={cx("inline-flex size-8 items-center justify-center rounded-md text-a-muted pointer-coarse:size-10 transition-colors hover:bg-a-hover hover:text-a-text", className)}
+      disabled={held ? undefined : rest.disabled}
+      aria-disabled={held || undefined}
+      aria-describedby={held ? why : rest["aria-describedby"]}
+      onClick={held ? stop : rest.onClick}
+      className={cx("inline-flex size-8 items-center justify-center rounded-md text-a-muted pointer-coarse:size-10 transition-colors hover:bg-a-hover hover:text-a-text disabled:opacity-40", held && "cursor-not-allowed opacity-40 hover:bg-transparent", className)}
     >
       {children}
+      {held && (
+        <span id={why} hidden>
+          {reason}
+        </span>
+      )}
     </button>
   );
 }
@@ -177,6 +215,13 @@ export function Card({ title, description, actions, children, className, padded 
  * Nothing here yet: a dashed outline where the content will go, so an empty
  * page still has a shape. Inside a card the outline drops away.
  */
+/** Moves focus to a page's add field (by CSS selector), for an empty state's "add the first one". */
+export function focusField(selector: string) {
+  const el = document.querySelector<HTMLElement>(selector);
+  el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  el?.focus({ preventScroll: true });
+}
+
 export function EmptyState({ icon, title, children, action, className }: { icon?: React.ReactNode; title: string; children?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
     <div className={cx("a-empty flex flex-col items-center justify-center rounded-[var(--a-radius)] border border-dashed border-a-line-strong px-6 py-12 text-center", className)}>
@@ -206,7 +251,7 @@ export function PageHead({ title, eyebrow, lede, actions, children, className }:
           <h1 className="a-h1">{title}</h1>
           {lede && <p className="mt-2 max-w-2xl text-[13.5px] leading-relaxed text-a-muted">{lede}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2 sm:pb-0.5">{actions}</div>}
+        {actions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:pb-0.5">{actions}</div>}
       </div>
       {children}
     </header>
@@ -224,9 +269,18 @@ export function Figures({ items, className }: { items: (Figure | false | null | 
     <dl className={cx("mt-6 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-a-line py-3 sm:flex sm:flex-wrap", className)}>
       {shown.map((f, i) => (
         <div key={f.key ?? i} data-testid={f.testid} className={cx("relative flex items-center gap-2 sm:border-l sm:border-a-line sm:px-5 sm:first:border-l-0 sm:first:pl-0", f.href && "hover:[&_dd]:text-a-accent")}>
-          <dd className={cx("a-serif text-[30px] leading-none tabular-nums", f.tone && FIGURE_TONE[f.tone])}>{f.value}</dd>
-          <dt className="text-[12.5px] text-a-muted">{f.label}</dt>
-          {f.href && <Link href={f.href} className="absolute inset-0" aria-label={typeof f.label === "string" ? `${f.value} ${f.label}` : undefined} />}
+          {/* The label comes first for a screen reader; the number shows first. A link covers the whole figure. */}
+          <dt className="order-2 text-[12.5px] text-a-muted">{f.label}</dt>
+          <dd className={cx("order-1 a-serif text-[30px] leading-none tabular-nums", f.tone && FIGURE_TONE[f.tone])}>
+            {f.href ? (
+              <Link href={f.href} className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-a-accent">
+                {f.value}
+                <span className="sr-only"> {f.label}</span>
+              </Link>
+            ) : (
+              f.value
+            )}
+          </dd>
         </div>
       ))}
     </dl>
@@ -278,7 +332,7 @@ export function Notice({ tone = "bad", title, children, action }: { tone?: "bad"
     <div role={tone === "bad" ? "alert" : "status"} className={cx("flex items-start justify-between gap-3 rounded-lg px-3 py-2.5 text-[13px]", note ? "border border-a-line bg-a-sunken text-a-text" : toneClass[tone])}>
       <div>
         {title && <p className="font-medium">{title}</p>}
-        {children && <div className={cx(title && "mt-0.5", note ? "text-a-muted" : title && "opacity-90")}>{children}</div>}
+        {children && <div className={cx(title && "mt-0.5", note && "text-a-muted")}>{children}</div>}
       </div>
       {action}
     </div>
@@ -368,6 +422,59 @@ export function OtpInput({ value, onChange, onComplete, autoFocus = true, invali
   );
 }
 
+/** Where a drawer's changes stand. "auto" drawers save each change as it is made. */
+export type SaveStatus = "idle" | "saving" | "saved" | "error";
+
+type DrawerCtx = { status?: SaveStatus; close: () => void; setDirty: (d: boolean) => void };
+const DrawerContext = createContext<DrawerCtx | null>(null);
+
+/**
+ * For a drawer that saves as you go: wrap each save in track(), pass status to
+ * the Drawer, and its header shows "Saving…", "Saved" or "Not saved". A save
+ * that resolves to false (it caught its own error) counts as not saved. `key`
+ * is the record's id: open another record and the status starts over.
+ */
+export function useSaveStatus(key?: string) {
+  const [st, setSt] = useState<{ key?: string; status: SaveStatus }>({ key, status: "idle" });
+  const last = useRef(0);
+  const track = useCallback(
+    async <T,>(work: Promise<T> | T): Promise<T> => {
+      const id = ++last.current;
+      setSt({ key, status: "saving" });
+      try {
+        const r = await work;
+        if (id === last.current) setSt({ key, status: r === false ? "error" : "saved" });
+        return r;
+      } catch (e) {
+        if (id === last.current) setSt({ key, status: "error" });
+        throw e;
+      }
+    },
+    [key],
+  );
+  return { status: st.key === key ? st.status : ("idle" as SaveStatus), track };
+}
+
+/** A form inside a drawer reports unsaved edits, so closing asks first. */
+export function useDrawerDirty(dirty: boolean) {
+  const ctx = useContext(DrawerContext);
+  const setDirty = ctx?.setDirty;
+  useEffect(() => {
+    setDirty?.(dirty);
+    return () => setDirty?.(false);
+  }, [dirty, setDirty]);
+}
+
+const WIDE = "(min-width: 1024px)";
+const subscribeWide = (cb: () => void) => {
+  const mq = matchMedia(WIDE);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+const useWide = () => useSyncExternalStore(subscribeWide, () => matchMedia(WIDE).matches, () => true);
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+
 /**
  * A record's details and form, in a drawer: from the right on a wide screen,
  * where the page beside it stays usable (open another row and the drawer
@@ -375,40 +482,72 @@ export function OtpInput({ value, onChange, onComplete, autoFocus = true, invali
  * Esc, the close button in the panel, or a tap on the dimmed page closes it;
  * focus goes back where it was. The first child is the panel's header and
  * stays in view while the body scrolls.
+ *
+ * Two ways of saving, each said out loud: a drawer given `status` saves as you
+ * go and its header says how that's going; a form with a Save button reports
+ * `dirty` (or calls useDrawerDirty), and then the drawer holds the page (no
+ * clicking away into another row) and asks before throwing the edits away.
+ * As a sheet, or while holding edits, it is a modal dialog: Tab stays inside.
  */
-export function Drawer({ label, onClose, children, testId }: { label: string; onClose: () => void; children: React.ReactNode; testId?: string }) {
-  const ref = useRef<HTMLElement>(null);
+export function Drawer({ label, onClose, children, testId, status, dirty: dirtyProp = false }: { label: string; onClose: () => void; children: React.ReactNode; testId?: string; status?: SaveStatus; dirty?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [childDirty, setChildDirty] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const wide = useWide();
+  const dirty = dirtyProp || childDirty;
+  const modal = !wide || dirty;
+  const close = useCallback(() => (dirty ? setAsking(true) : onClose()), [dirty, onClose]);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const el = ref.current;
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     return () => {
-      if (before && document.contains(before) && !document.activeElement?.closest("aside[data-drawer]")) before.focus({ preventScroll: true });
+      if (before && document.contains(before) && !document.activeElement?.closest("[data-drawer]")) before.focus({ preventScroll: true });
     };
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (document.querySelector('[aria-modal="true"]:not([data-drawer])')) return; // a menu or dialog above handles its own Esc
-      onClose();
+      e.preventDefault();
+      if (asking) setAsking(false);
+      else close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [close, asking]);
+  const value = useMemo<DrawerCtx>(() => ({ status, close, setDirty: setChildDirty }), [status, close]);
   // Rendered straight into <main> (still the page's main region, and inside the
   // admin theme), so no screen's own layout can box it in or draw over it.
   const host = typeof document === "undefined" ? null : (document.querySelector<HTMLElement>("main#main") ?? document.querySelector<HTMLElement>(".admin-app"));
   if (!host) return null;
   return createPortal(
-    <>
-      <div className="a-fade fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={onClose} aria-hidden />
-      <aside
+    <DrawerContext.Provider value={value}>
+      {/* Dimmed under a sheet; on a wide screen it is only there, clear, while edits are unsaved. */}
+      <div className={cx("a-fade fixed inset-0 z-40", modal ? (wide ? "bg-transparent" : "bg-black/30") : "hidden")} onClick={close} aria-hidden data-drawer-backdrop />
+      <div
         ref={ref}
         role="dialog"
         aria-label={label}
+        aria-modal={modal || undefined}
         tabIndex={-1}
         data-drawer
         data-testid={testId}
+        data-dirty={dirty || undefined}
+        onKeyDown={(e) => {
+          if (e.key !== "Tab" || !modal) return;
+          const items = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null || x === document.activeElement);
+          if (!items.length) return;
+          const first = items[0];
+          const last = items[items.length - 1];
+          if (e.shiftKey && (document.activeElement === first || document.activeElement === e.currentTarget)) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }}
         className={cx(
           "a-drawer a-card fixed z-40 flex flex-col overflow-y-auto overscroll-contain shadow-a-lg outline-none",
           "inset-x-0 bottom-0 max-h-[88dvh] rounded-b-none pb-[env(safe-area-inset-bottom)]",
@@ -418,20 +557,83 @@ export function Drawer({ label, onClose, children, testId }: { label: string; on
       >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-a-line-strong lg:hidden" aria-hidden />
         {children}
-      </aside>
-    </>,
+        {asking && <DiscardBar onKeep={() => setAsking(false)} onDiscard={onClose} />}
+      </div>
+    </DrawerContext.Provider>,
     host,
   );
 }
 
-/** A drawer's header: the record's name and a close button. */
+function DiscardBar({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => keep.current?.focus(), []);
+  return (
+    <div role="alertdialog" aria-label="Unsaved changes" aria-describedby="drawer-discard-text" className="a-fade sticky bottom-0 z-20 mt-auto flex flex-wrap items-center gap-2 border-t border-a-line bg-a-panel px-4 py-3 shadow-a-lg">
+      <p id="drawer-discard-text" className="mr-auto text-[13px] font-medium">
+        Discard your changes?
+      </p>
+      <Button ref={keep} size="sm" variant="secondary" onClick={onKeep}>
+        Keep editing
+      </Button>
+      <Button size="sm" variant="danger" onClick={onDiscard}>
+        Discard
+      </Button>
+    </div>
+  );
+}
+
+/** Closes the drawer it sits in, asking first if there are unsaved edits. */
+export function useDrawerClose(fallback: () => void) {
+  return useContext(DrawerContext)?.close ?? fallback;
+}
+
+/** "Saves as you go" in a drawer that does, then how the last save went. */
+export function SaveState() {
+  const status = useContext(DrawerContext)?.status;
+  if (status === undefined) return null;
+  const text = { idle: "Saves as you go", saving: "Saving…", saved: "Saved", error: "Not saved" }[status];
+  return (
+    <span role="status" className={cx("shrink-0 text-[12px]", status === "error" ? "font-medium text-a-bad" : "text-a-faint")} data-save-state={status}>
+      {text}
+    </span>
+  );
+}
+
+/**
+ * A Save-button form's buttons. In a drawer they stay in view at the bottom
+ * while the form scrolls, with a note while there are unsaved edits; elsewhere
+ * they are an ordinary row.
+ */
+export function DrawerActions({ children, dirty }: { children: React.ReactNode; dirty?: boolean }) {
+  const inDrawer = useContext(DrawerContext) !== null;
+  return (
+    <div className={cx("flex flex-wrap items-center gap-2", inDrawer && "sticky bottom-0 z-10 -mx-4 border-t border-a-line bg-a-panel px-4 py-3")} data-drawer-actions>
+      {children}
+      {dirty && <span className="ml-auto text-[12px] text-a-muted">Unsaved changes</span>}
+    </div>
+  );
+}
+
+/** A drawer's close button: asks first when there are unsaved edits. */
+export function CloseButton({ label = "Close", onClose }: { label?: string; onClose: () => void }) {
+  const close = useDrawerClose(onClose);
+  return (
+    <IconButton label={label} onClick={close}>
+      <X className="size-4" />
+    </IconButton>
+  );
+}
+
+/** A drawer's header: the record's name, how saving is going, and a close button. */
 export function DrawerHead({ title, onClose, closeLabel = "Close", children }: { title: React.ReactNode; onClose: () => void; closeLabel?: string; children?: React.ReactNode }) {
+  const close = useDrawerClose(onClose);
   return (
     <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
       <p className="min-w-0 truncate text-[14px] font-semibold">{title}</p>
       <div className="flex shrink-0 items-center gap-1">
+        <SaveState />
         {children}
-        <IconButton label={closeLabel} onClick={onClose}>
+        <IconButton label={closeLabel} onClick={close}>
           <X className="size-4" />
         </IconButton>
       </div>

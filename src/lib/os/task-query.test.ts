@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Project, Task, TaskDep, TaskSection } from "./db";
-import { applyQuery, datePatch, blockers, blocking, canBlock, groupBy, groupPatch, keyBetween, keyForDrop, parseQuery, PRESETS, runView, shiftDates, sortTasks, subtaskProgress, timeline, topLevel, type Ctx } from "./task-query";
+import { applyQuery, hasToken, pickedProject, projectToken, toggleToken, tokensOf, datePatch, blockers, blocking, canBlock, groupBy, groupPatch, keyBetween, keyForDrop, parseQuery, PRESETS, runView, shiftDates, sortTasks, subtaskProgress, timeline, topLevel, type Ctx } from "./task-query";
 
 const TODAY = "2026-12-16";
 let n = 0;
@@ -233,5 +233,34 @@ describe("datePatch", () => {
   });
   it("clears the time with the due date", () => {
     expect(datePatch(t, "due_on", null)).toEqual({ due_on: null, due_time: null });
+  });
+});
+
+describe("filter chips", () => {
+  it("adds a chip's token and takes it out again", () => {
+    expect(toggleToken("is:open", "p:1")).toBe("is:open p:1");
+    expect(toggleToken("is:open p:1", "p:1")).toBe("is:open");
+  });
+  it("swaps a token of the same family instead of piling them up", () => {
+    expect(toggleToken("is:open due:<7d", "due:today")).toBe("is:open due:today");
+    expect(toggleToken("is:open is:overdue", "due:today")).toBe("is:open due:today");
+    expect(toggleToken("+home p:2", "+work")).toBe("p:2 +work");
+  });
+  it("keeps what was typed by hand, quoted phrases included", () => {
+    expect(toggleToken('"tax return" #admin', "is:blocked")).toBe('"tax return" #admin is:blocked');
+    expect(tokensOf('"tax return" #admin')).toEqual(['"tax return"', "#admin"]);
+  });
+  it("matches chips without caring about case", () => {
+    expect(hasToken("IS:OPEN", "is:open")).toBe(true);
+    expect(toggleToken("Due:Today", "due:today")).toBe("");
+  });
+  it("names a project the way the filter reads it", () => {
+    const projects = [{ id: "a", name: "Home Office" }] as Project[];
+    expect(projectToken("Home Office")).toBe("+home-office");
+    expect(pickedProject("is:open +home-office", projects)?.id).toBe("a");
+    expect(pickedProject("is:open", projects)).toBeUndefined();
+    const ctx = { projects, deps: [], tasks: [], today: "2026-12-29" } as Ctx;
+    const t = { id: "1", title: "x", notes_md: "", project_id: "a", tags: [], status: "todo", priority: 4 } as unknown as Task;
+    expect(applyQuery([t], parseQuery(projectToken("Home Office")), ctx)).toHaveLength(1);
   });
 });

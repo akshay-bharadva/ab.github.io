@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Plus, Repeat, SquareCheckBig, Trash2, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Plus, Repeat, SquareCheckBig, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -28,7 +28,7 @@ import { addDaysIso, daysBetween, isoDay, todayIso } from "@/lib/os/dates";
 import { COLORS, deleteRow, insertRow, listAll, listRows, updateRow, type Color, type Task } from "@/lib/os/db";
 import { isOpen } from "@/lib/os/tasks";
 import { Shell } from "../admin-shell";
-import { Button, cx, Drawer, ErrorText, Field, IconButton, Input, Select, Skeleton, Textarea, Toggle } from "../admin-ui";
+import { Button, cx, Drawer, DrawerActions, DrawerHead, ErrorText, Field, IconButton, Input, Select, Skeleton, Textarea, Toggle } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -363,7 +363,7 @@ function CalendarSidebar({
           }}
         >
           <Input id="new-calendar" aria-label="New calendar name" placeholder="New calendar" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className="h-7 text-[12.5px]" />
-          <IconButton label="Add calendar" type="submit" disabled={!name.trim()}>
+          <IconButton label="Add calendar" type="submit" disabled={!name.trim()} reason="Type a name first">
             <Plus className="size-4" />
           </IconButton>
         </form>
@@ -393,7 +393,7 @@ function Chip({ occ, color, onClick, compact }: { occ: Occurrence; color: string
       data-event={occ.event.title}
       className={cx(
         "flex w-full min-w-0 items-center gap-1.5 rounded px-1.5 text-left text-[11.5px] leading-5",
-        occ.allDay ? cx(COLOR_CLASS[color], "font-medium text-white") : "hover:bg-a-hover",
+        occ.allDay ? cx(COLOR_CLASS[color], "font-medium text-zinc-950") : "hover:bg-a-hover",
         compact && "leading-[18px]",
       )}
     >
@@ -451,7 +451,7 @@ function WeekView({
         {days.map((d) => (
           <div key={d} className="border-l border-a-line px-2 py-1.5 text-center">
             <p className="text-[11px] text-a-muted uppercase">{fmt(d, { weekday: "short" })}</p>
-            <p className={cx("mx-auto flex size-7 items-center justify-center rounded-full text-[15px] font-semibold tabular-nums", d === today && "bg-a-accent text-white")}>{Number(d.slice(8))}</p>
+            <p className={cx("mx-auto flex size-7 items-center justify-center rounded-full text-[15px] font-semibold tabular-nums", d === today && "bg-a-accent text-a-on-accent")}>{Number(d.slice(8))}</p>
           </div>
         ))}
       </div>
@@ -583,7 +583,7 @@ function MonthView({
                     openDay(d);
                   }}
                   aria-label={`Week of ${fmt(d, { day: "numeric", month: "long" })}`}
-                  className={cx("mb-0.5 flex size-6 items-center justify-center rounded-full text-[12px] tabular-nums hover:bg-a-hover", d === today ? "bg-a-accent font-semibold text-white hover:bg-a-accent" : d.slice(0, 7) !== month && "text-a-faint")}
+                  className={cx("mb-0.5 flex size-6 items-center justify-center rounded-full text-[12px] tabular-nums hover:bg-a-hover", d === today ? "bg-a-accent font-semibold text-a-on-accent hover:bg-a-accent" : d.slice(0, 7) !== month && "text-a-faint")}
                 >
                   {Number(d.slice(8))}
                 </button>
@@ -771,7 +771,8 @@ function EventPanel({
   onSkip: (occ: Occurrence) => Promise<void>;
   onDelete: (ev: CalEvent) => Promise<void>;
 }) {
-  const [d, setD] = useState<Draft>(() => draftFor(selection, calendars));
+  const [first] = useState<Draft>(() => draftFor(selection, calendars));
+  const [d, setD] = useState<Draft>(first);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -791,14 +792,11 @@ function EventPanel({
     set({ startDay, startTime, endDay: isoDay(end), endTime: hhmm(end) });
   };
 
+  const dirty = !busy && JSON.stringify(d) !== JSON.stringify(first);
+
   return (
-    <Drawer label={existing ? "Edit event" : "New event"} onClose={onClose}>
-      <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
-        <p className="text-[14px] font-semibold">{existing ? "Event" : "New event"}</p>
-        <IconButton label="Close event" onClick={onClose}>
-          <X className="size-4" />
-        </IconButton>
-      </div>
+    <Drawer label={existing ? "Edit event" : "New event"} onClose={onClose} dirty={dirty}>
+      <DrawerHead title={existing ? "Event" : "New event"} closeLabel="Close event" onClose={onClose} />
       <form
         className="space-y-3.5 p-4"
         onSubmit={async (e) => {
@@ -853,7 +851,7 @@ function EventPanel({
         </div>
 
         <fieldset className="space-y-2">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+          <div className={cx("grid items-end gap-2", d.freq ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-1")}>
             <Field id="event-repeat" label="Repeat">
               <Select
                 id="event-repeat"
@@ -927,14 +925,14 @@ function EventPanel({
           <Textarea id="event-notes" rows={3} value={d.notes} maxLength={10000} onChange={(e) => set({ notes: e.target.value })} />
         </Field>
         {problem && <ErrorText>{problem}</ErrorText>}
-        <div className="flex flex-wrap gap-2">
+        <DrawerActions dirty={dirty && !!existing}>
           <Button type="submit" busy={busy}>
             {existing ? "Save" : "Add event"}
           </Button>
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-        </div>
+        </DrawerActions>
       </form>
 
       {existing && (

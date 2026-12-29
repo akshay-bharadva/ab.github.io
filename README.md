@@ -88,6 +88,8 @@ Four themes share the same content: **Minimal**, **Field Notes**, **Cyber** and 
 
 The admin is two things behind one sign-in: the site's CMS, and PersonalOS, a private planner. It works on a phone (bottom bar, add to Home Screen) and with a keyboard (Ctrl/⌘ K searches everything, C captures).
 
+How it behaves, everywhere: a record opens in a drawer (from the right on a wide screen, as a sheet from the bottom on a phone; Esc closes it). Records you edit in place save as you go, and the drawer's header says "Saved"; forms with a Save button mark unsaved changes and ask before throwing them away. A button you can't use yet says why. The sidebar keeps only Plan and the page you're on open, and you can pin any page to the top. The admin keeps its own look and light/dark setting, whatever theme the public site shows, and every text colour meets WCAG AA contrast in both modes.
+
 **Site**
 
 - **Site overview:** what's published, unread messages and the site's health: security check, keep-alive, backups, schema.

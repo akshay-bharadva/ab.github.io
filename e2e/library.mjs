@@ -89,7 +89,7 @@ export async function librarySuite(ctx) {
   await tab("Finished");
   const text = await b.eval(`${row(T)}?.innerText ?? ''`);
   ctx.check("library: rating and tags are saved", (await b.eval(`${row(T)}.querySelector('[aria-label="4 out of 5"]') !== null`)) && text.includes("#systems") && text.includes("#thinking") && text.includes("finished"), text);
-  const link = await b.eval(`(() => { ${row(T)}.querySelector('button[aria-expanded]').click(); return new Promise(r => setTimeout(() => { const a = document.querySelector('aside[aria-label$=details] a[target=_blank]'); r(a ? a.href + '|' + a.rel : ''); }, 300)); })()`);
+  const link = await b.eval(`(() => { ${row(T)}.querySelector('button[aria-expanded]').click(); return new Promise(r => setTimeout(() => { const a = document.querySelector('[data-drawer][aria-label$=details] a[target=_blank]'); r(a ? a.href + '|' + a.rel : ''); }, 300)); })()`);
   ctx.check("library: the link opens safely in a new tab", link === "https://donellameadows.org/systems|noopener noreferrer", link);
 
   // Delete takes the highlights with it.

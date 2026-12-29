@@ -14,7 +14,7 @@ import { daysOf, isDone, type Habit, type HabitLog } from "@/lib/os/habits";
 import { allDoneCheer } from "@/lib/os/cheer";
 import { DEFAULT_TIMES, type RitualTimes } from "@/lib/os/rituals";
 import { dayProgress, todayPlan, type TodayInput, type TodayPlan } from "@/lib/os/today";
-import { cx, Skeleton } from "../admin-ui";
+import { cx, Figures as FigureRow, Skeleton } from "../admin-ui";
 import { ProgressRing, useCheer } from "./cheer";
 import { readRitualTimes } from "./rituals";
 import { COLOR_CLASS, OsProblem } from "./shared";
@@ -204,14 +204,7 @@ function Figures({ plan, progress }: { plan: TodayPlan; progress?: { done: numbe
   if (plan.reviews !== undefined) items.push({ key: "reviews", value: plan.reviews, label: plan.reviews === 1 ? "review due" : "reviews due", href: "/admin/learning/", testid: "today-reviews" });
   if (!items.length) return null;
   return (
-    <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-a-line py-3 sm:flex sm:flex-wrap">
-      {items.map((i) => (
-        <Link key={i.key} href={i.href} data-testid={i.testid} className="flex items-center gap-2 hover:text-a-accent sm:border-l sm:border-a-line sm:px-5 sm:first:border-l-0 sm:first:pl-0">
-          <dd className="a-serif text-[30px] leading-none tabular-nums">{i.value}</dd>
-          <dt className="text-[12.5px] text-a-muted">{i.label}</dt>
-        </Link>
-      ))}
-    </dl>
+    <FigureRow items={items} />
   );
 }
 
@@ -426,7 +419,7 @@ function Ahead({ className, plan, axis, habits, today, nowMin, logged, finish, t
           <ul className="mt-2 flex flex-wrap gap-2">
             {left.map((h) => (
               <li key={h.id}>
-                <button type="button" onClick={() => tick(h)} aria-label={h.target > 1 ? `Add one to ${h.name}` : `Mark ${h.name} done`} className="flex items-center gap-2 rounded-full border border-a-line bg-a-panel py-1.5 pr-3.5 pl-2 text-[13.5px] hover:border-a-line-strong">
+                <button type="button" onClick={() => tick(h)} data-habit-tick={h.name} className="flex items-center gap-2 rounded-full border border-a-line bg-a-panel py-1.5 pr-3.5 pl-2 text-[13.5px] hover:border-a-line-strong">
                   <span className={cx("size-3 rounded-full", COLOR_CLASS[h.color])} aria-hidden />
                   {h.name}
                   {h.target > 1 && (
@@ -435,6 +428,7 @@ function Ahead({ className, plan, axis, habits, today, nowMin, logged, finish, t
                       {h.unit ? ` ${h.unit}` : ""}
                     </span>
                   )}
+                  <span className="sr-only">{h.target > 1 ? ", add one" : ", mark done"}</span>
                 </button>
               </li>
             ))}
@@ -464,11 +458,12 @@ function Behind({ className, axis, habits, today, nowMin }: { className: string;
       {done.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-2" aria-label="Habits done today">
           {done.map((h) => (
-            <li key={h.id} role="img" aria-label={`${h.name}: done today`} className="flex items-center gap-2 rounded-full bg-a-sunken py-1.5 pr-3.5 pl-2 text-[13.5px] text-a-muted">
-              <span className={cx("flex size-4 items-center justify-center rounded-full text-white", COLOR_CLASS[h.color])} aria-hidden>
+            <li key={h.id} data-habit-done={h.name} className="flex items-center gap-2 rounded-full bg-a-sunken py-1.5 pr-3.5 pl-2 text-[13.5px] text-a-muted">
+              <span className={cx("flex size-4 items-center justify-center rounded-full text-zinc-950", COLOR_CLASS[h.color])} aria-hidden>
                 <Check className="size-2.5" strokeWidth={3.5} />
               </span>
               <span className="text-a-text">{h.name}</span>
+              <span className="sr-only">, done</span>
               {habitAt.has(h.name) && <span className="tabular-nums">{clockOf(habitAt.get(h.name)!)}</span>}
             </li>
           ))}

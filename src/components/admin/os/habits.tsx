@@ -1,13 +1,13 @@
 "use client";
 
-import { Archive, Check, Flame, Minus, Plus, Trash2, X } from "lucide-react";
+import { Archive, Check, Flame, Minus, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { allDoneCheer, streakCheer } from "@/lib/os/cheer";
 import { addDaysIso, todayIso } from "@/lib/os/dates";
 import { COLORS, deleteRow, insertRow, listAll, listHabitLogs, setHabitLog, updateRow, type Color } from "@/lib/os/db";
 import { daysOf, dueToday, heatmap, isDone, streak, streakLabel, successRate, thisWeekCount, type Habit, type HabitLog } from "@/lib/os/habits";
 import { Shell } from "../admin-shell";
-import { Button, cx, Drawer, DrawerHead, EmptyState, Field, IconButton, Input, Select, Skeleton } from "../admin-ui";
+import { Button, cx, Drawer, DrawerActions, DrawerHead, EmptyState, ErrorText, Field, IconButton, Input, Select, Skeleton, useDrawerDirty } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -201,7 +201,7 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
           onClick={() => set(today, done ? 0 : 1)}
           className={cx(
             "relative flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-            done ? cx(COLOR_CLASS[habit.color], "border-transparent text-white") : "border-dashed border-a-line-strong text-transparent hover:text-a-faint",
+            done ? cx(COLOR_CLASS[habit.color], "border-transparent text-zinc-950") : "border-dashed border-a-line-strong text-transparent hover:text-a-faint",
           )}
         >
           <Check key={pop} className={cx("size-4", pop > 0 && done && "a-tick")} strokeWidth={3} />
@@ -292,15 +292,25 @@ function WeekHeader({ today }: { today: string }) {
 type FormValues = Pick<Habit, "name" | "color" | "cadence" | "times_per_week" | "target" | "unit">;
 
 function HabitForm({ initial, submitLabel, onSubmit, onCancel }: { initial?: FormValues; submitLabel: string; onSubmit: (v: FormValues) => Promise<void>; onCancel?: () => void }) {
-  const [v, setV] = useState<FormValues>(initial ?? { name: "", color: "green", cadence: "daily", times_per_week: 3, target: 1, unit: "" });
+  const [start] = useState<FormValues>(() => {
+    const x = initial ?? { name: "", color: "green", cadence: "daily", times_per_week: 3, target: 1, unit: "" };
+    return { name: x.name, color: x.color, cadence: x.cadence, times_per_week: x.times_per_week, target: x.target, unit: x.unit };
+  });
+  const [v, setV] = useState<FormValues>(start);
   const [busy, setBusy] = useState(false);
-  const set = (patch: Partial<FormValues>) => setV((x) => ({ ...x, ...patch }));
+  const [problem, setProblem] = useState<string | null>(null);
+  const dirty = (Object.keys(start) as (keyof FormValues)[]).some((k) => v[k] !== start[k]);
+  useDrawerDirty(dirty && !busy);
+  const set = (patch: Partial<FormValues>) => {
+    setProblem(null);
+    setV((x) => ({ ...x, ...patch }));
+  };
   return (
     <form
       className="space-y-3"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!v.name.trim()) return;
+        if (!v.name.trim()) return setProblem("Give the habit a name first.");
         setBusy(true);
         await onSubmit({ ...v, name: v.name.trim(), unit: v.target > 1 ? v.unit.trim() : "" });
         setBusy(false);
@@ -343,8 +353,9 @@ function HabitForm({ initial, submitLabel, onSubmit, onCancel }: { initial?: For
           />
         ))}
       </div>
-      <div className="flex gap-2">
-        <Button type="submit" busy={busy} disabled={!v.name.trim()}>
+      {problem && <ErrorText>{problem}</ErrorText>}
+      <DrawerActions dirty={dirty && !!initial}>
+        <Button type="submit" busy={busy}>
           {submitLabel}
         </Button>
         {onCancel && (
@@ -352,7 +363,7 @@ function HabitForm({ initial, submitLabel, onSubmit, onCancel }: { initial?: For
             Cancel
           </Button>
         )}
-      </div>
+      </DrawerActions>
     </form>
   );
 }
@@ -382,15 +393,16 @@ function HabitPanel({
 
   return (
     <Drawer label={`${habit.name} details`} onClose={onClose}>
-      <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
-        <p className="flex items-center gap-2 text-[14px] font-semibold">
-          <span className={cx("size-2.5 rounded-full", COLOR_CLASS[habit.color])} />
-          {habit.name}
-        </p>
-        <IconButton label="Close details" onClick={onClose}>
-          <X className="size-4" />
-        </IconButton>
-      </div>
+      <DrawerHead
+        title={
+          <span className="flex items-center gap-2">
+            <span className={cx("size-2.5 shrink-0 rounded-full", COLOR_CLASS[habit.color])} />
+            <span className="truncate">{habit.name}</span>
+          </span>
+        }
+        closeLabel="Close details"
+        onClose={onClose}
+      />
       <div className="space-y-5 p-4">
         <dl className="grid grid-cols-3 gap-2 text-center">
           {[
@@ -428,6 +440,7 @@ function HabitPanel({
 
         <div className="border-t border-a-line pt-4">
           <HabitForm
+            key={habit.updated_at}
             initial={habit}
             submitLabel="Save changes"
             onSubmit={async (values) => {

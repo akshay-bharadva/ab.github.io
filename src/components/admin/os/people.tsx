@@ -7,7 +7,7 @@ import { daysBetween, formatDay, fromNow } from "@/lib/os/memories";
 import { contactHref, dayKey, type MindEntry } from "@/lib/os/mind";
 import { dueToReach, energy, ENERGY_LABEL, FEELINGS, KINDS, lastContact, mutuality, MUTUAL_LABEL, nextBirthday, REACH_OPTIONS, upcomingBirthdays, type Initiated, type Interaction, type InteractionKind, type Person } from "@/lib/os/people";
 import { Shell } from "../admin-shell";
-import { Button, Card, cx, Drawer, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
+import { Button, Card, cx, Drawer, EmptyState, Field, focusField, IconButton, Input, PageHead, SaveState, Select, Skeleton, Textarea, useSaveStatus } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { QuickLog } from "./reach";
@@ -125,13 +125,27 @@ export function PeopleScreen() {
 
               <form onSubmit={add} className="flex max-w-md gap-2" aria-label="Add a person">
                 <Input aria-label="Name" placeholder="Add someone: name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
-                <Button type="submit" variant="secondary" disabled={!name.trim()} icon={<UserPlus className="size-3.5" />}>
+                <Button type="submit" variant="secondary" disabled={!name.trim()} reason="Type their name first" icon={<UserPlus className="size-3.5" />}>
                   Add
                 </Button>
               </form>
 
               {shown.length === 0 ? (
-                <EmptyState icon={<Users className="size-5" />} title={q ? "Nobody matches" : "No one here yet"}>
+                <EmptyState
+                  icon={<Users className="size-5" />}
+                  title={q ? "Nobody matches" : "No one here yet"}
+                  action={
+                    q ? (
+                      <Button size="sm" variant="secondary" onClick={() => setQuery("")}>
+                        Clear the search
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="secondary" onClick={() => focusField('[aria-label="Name"]')}>
+                        Add someone
+                      </Button>
+                    )
+                  }
+                >
                   {!q && "Start with the few people you most want to stay close to."}
                 </EmptyState>
               ) : (
@@ -221,14 +235,20 @@ function PersonPanel({ person: p, log, folp, today, onClose, onSaved, onRemoved,
   const answered = folp.filter((x) => x.data.outcome === "happened" || x.data.outcome === "didnt").length;
   const sorted = [...log].sort((a, b) => b.day.localeCompare(a.day) || b.created_at.localeCompare(a.created_at));
 
-  const save = async (patch: Partial<Person>) => {
-    try {
-      onSaved((await updateRow("people", p.id, patch)) as Person);
-    } catch (err) {
-      setDraft(p);
-      onError(err);
-    }
-  };
+  const { status, track } = useSaveStatus(p.id);
+  const save = (patch: Partial<Person>) =>
+    track(
+      (async () => {
+        try {
+          onSaved((await updateRow("people", p.id, patch)) as Person);
+          return true;
+        } catch (err) {
+          setDraft(p);
+          onError(err);
+          return false;
+        }
+      })(),
+    );
   // Reads the field itself: state from the last keystroke may not have rendered yet.
   const saveText = (k: "name" | "relation" | "contact" | "notes") => (ev: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const v = ev.currentTarget.value.trim();
@@ -237,12 +257,15 @@ function PersonPanel({ person: p, log, folp, today, onClose, onSaved, onRemoved,
   };
 
   return (
-    <Drawer label={`${p.name}`} onClose={onClose} testId="person-panel">
+    <Drawer label={`${p.name}`} onClose={onClose} testId="person-panel" status={status}>
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[14px] font-semibold">{p.name}</p>
-        <IconButton label="Close" onClick={onClose}>
-          <X className="size-4" />
-        </IconButton>
+        <div className="flex shrink-0 items-center gap-1">
+          <SaveState />
+          <IconButton label="Close" onClick={onClose}>
+            <X className="size-4" />
+          </IconButton>
+        </div>
       </div>
       <div className="space-y-5 p-4">
         {(href || birthday) && (

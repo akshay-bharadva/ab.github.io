@@ -117,7 +117,7 @@ export async function moneySuite(ctx) {
   // Deleting one side of a transfer removes both.
   await tab("Transactions");
   await b.eval(`[...document.querySelectorAll('[data-txn="transfer"]')].find(x => x.innerText.includes('From Current')).click()`);
-  await b.waitFor(`!!document.querySelector('aside[aria-label="Edit transaction"]')`);
+  await b.waitFor(`!!document.querySelector('[data-drawer][aria-label="Edit transaction"]')`);
   await click("Delete…");
   await click("Delete both sides");
   await sleep(400);

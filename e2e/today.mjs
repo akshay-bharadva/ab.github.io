@@ -48,12 +48,12 @@ export async function todaySuite(ctx) {
 
   // Act from the Overview: complete a task, tick a habit.
   await b.eval(`document.querySelector('[aria-label=${q(`Complete ${overdue.title}`)}]').click()`);
-  await b.eval(`document.querySelector('[aria-label=${q(`Mark ${habit.name} done`)}]').click()`);
+  await b.eval(`document.querySelector('[data-habit-tick=${q(habit.name)}]').click()`);
   await sleep(600);
   await open();
   // It moves from the to-do list to the "Behind you" log, so look at the list.
   ctx.check("today: a task completed here is saved", !(await b.eval(`!!document.querySelector('[data-today-task=${q("Today panel: overdue")}]')`)));
-  ctx.check("today: a habit ticked here is saved", !(await b.eval(`!!document.querySelector('[aria-label=${q(`Mark ${habit.name} done`)}]')`)));
+  ctx.check("today: a habit ticked here is saved", !(await b.eval(`!!document.querySelector('[data-habit-tick=${q(habit.name)}]')`)));
   const saved = await api(`tasks?id=eq.${overdue.id}&select=status`);
   ctx.check("…as done in the database", saved[0]?.status === "done", JSON.stringify(saved));
 
@@ -130,7 +130,7 @@ export async function todaySuite(ctx) {
   const logs = await rows(`habit_logs?habit_id=eq.${water.id}&select=value`);
   ctx.check("capture: …one glass", logs[0]?.value === 1, JSON.stringify(logs));
   ctx.check("capture: the plan panel refreshes with it", (await text()).includes("1/8"), (await text()).slice(0, 400));
-  await b.eval(`document.querySelector('[aria-label=${q(`Add one to ${water.name}`)}]').click()`);
+  await b.eval(`document.querySelector('[data-habit-tick=${q(water.name)}]').click()`);
   await sleep(700);
   ctx.check("today: a counted habit goes up one tap at a time", (await rows(`habit_logs?habit_id=eq.${water.id}&select=value`))[0]?.value === 2);
   ctx.check("today: a ring shows how much of the day is done", await b.eval(`!!document.querySelector('[data-testid=day-ring]')`));

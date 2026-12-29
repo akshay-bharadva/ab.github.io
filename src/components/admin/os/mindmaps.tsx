@@ -14,7 +14,7 @@ import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import { addChild, addSibling, childrenOf, descendantCounts, kidsIndex, layout, MAX_NODES, neighbour, nodeWidth, outline, remove, reparent, repair, rootOf, shift, update, visible, type MapNode, type MindMap, type Placed, type Side } from "@/lib/os/mindmap";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, IconButton, Input, Notice, PageHead, Skeleton } from "../admin-ui";
+import { Button, cx, EmptyState, focusField, IconButton, Input, Notice, PageHead, Skeleton } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -80,7 +80,7 @@ function Maps() {
       {maps === null ? (
         !error && <Skeleton className="h-40" />
       ) : maps.length === 0 ? (
-        <EmptyState icon={<Network className="size-5" />} title="No maps yet">
+        <EmptyState icon={<Network className="size-5" />} title="No maps yet" action={<Button size="sm" variant="secondary" onClick={() => focusField('[aria-label="Central idea"]')}>Start a map</Button>}>
           Start with a question you keep turning over, or a plan with many parts.
         </EmptyState>
       ) : (
@@ -635,16 +635,16 @@ function Editor({ id }: { id: string }) {
           className="max-w-xs font-medium"
         />
         <div role="toolbar" aria-label="Map tools" className="flex flex-wrap items-center gap-1">
-          <IconButton label="Add child (Tab)" onClick={() => add("child")} disabled={!sel}>
+          <IconButton label="Add child (Tab)" onClick={() => add("child")} disabled={!sel} reason="Select an idea first">
             <CornerDownRight className="size-4" />
           </IconButton>
-          <IconButton label="Add sibling (Enter)" onClick={() => add("sibling")} disabled={!sel}>
+          <IconButton label="Add sibling (Enter)" onClick={() => add("sibling")} disabled={!sel} reason="Select an idea first">
             <Plus className="size-4" />
           </IconButton>
-          <IconButton label="Collapse or expand (Space)" onClick={() => sel && change(update(nodes, sel.id, { collapsed: !sel.collapsed }))} disabled={!sel || !kids.get(sel.id)?.length}>
+          <IconButton label="Collapse or expand (Space)" onClick={() => sel && change(update(nodes, sel.id, { collapsed: !sel.collapsed }))} disabled={!sel || !kids.get(sel.id)?.length} reason="Select an idea with ideas under it">
             <ChevronsDownUp className="size-4" />
           </IconButton>
-          <IconButton label="Delete branch (Delete)" onClick={removeSelected} disabled={!sel || sel.parent === null}>
+          <IconButton label="Delete branch (Delete)" onClick={removeSelected} disabled={!sel || sel.parent === null} reason="Select an idea that isn’t the centre">
             <Trash2 className="size-4" />
           </IconButton>
           <span className="mx-1 h-5 w-px bg-a-line" aria-hidden />
@@ -658,10 +658,10 @@ function Editor({ id }: { id: string }) {
             <ListTree className="size-4" />
           </IconButton>
           <span className="mx-1 h-5 w-px bg-a-line" aria-hidden />
-          <Button size="sm" variant="secondary" icon={<CheckSquare className="size-3.5" />} onClick={makeTask} disabled={!sel?.text || Boolean(sel?.task_id)}>
+          <Button size="sm" variant="secondary" icon={<CheckSquare className="size-3.5" />} onClick={makeTask} disabled={!sel?.text || Boolean(sel?.task_id)} reason="Select an idea with text that isn’t a task yet">
             {sel?.task_id ? "Is a task" : "Make task"}
           </Button>
-          <Button size="sm" variant="secondary" icon={<FileText className="size-3.5" />} onClick={makeNote} disabled={!sel?.text || Boolean(sel?.note_id)}>
+          <Button size="sm" variant="secondary" icon={<FileText className="size-3.5" />} onClick={makeNote} disabled={!sel?.text || Boolean(sel?.note_id)} reason="Select an idea with text that isn’t a note yet">
             {sel?.note_id ? "Is a note" : "Make note"}
           </Button>
         </div>

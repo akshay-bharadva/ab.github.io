@@ -90,6 +90,7 @@ export async function osSuite(ctx) {
   await fill("#task-title", "Pay rent and bills", { blur: true });
   await b.eval(`document.querySelector('[role=radio][aria-label="Priority 2"]').click()`);
   await fill("#task-tags", "home, money", { blur: true });
+  ctx.check("os: the task drawer says its edits are saved", Boolean(await b.waitFor(`document.querySelector('[data-drawer] [data-save-state]')?.dataset.saveState === 'saved'`, 5000)));
   await sleep(500);
   await open("/admin/tasks/");
   const row = await b.waitFor(`document.querySelector('[data-task="Pay rent and bills"]')?.innerText`);
@@ -128,6 +129,13 @@ export async function osSuite(ctx) {
     savedDone = await (await fetch(`http://localhost:8787/rest/v1/tasks?select=status&title=eq.${encodeURIComponent(P)}`, { headers: { apikey: "x", Authorization: `Bearer ${boardToken}`, "Accept-Profile": "os" } })).json();
   }
   ctx.check("…as done in the database", savedDone[0]?.status === "done", JSON.stringify(savedDone));
+  // Quick filters edit the same query as the box.
+  const quick = (label) => `[...document.querySelectorAll('[data-testid=filter-chips] button')].find(x => x.textContent.trim() === ${JSON.stringify(label)})`;
+  const typed = await b.eval(`document.querySelector('#task-filter').value`);
+  await b.eval(`${quick("Priority 1")}.click()`);
+  ctx.check("os: a quick filter adds its token to the filter", Boolean(await b.waitFor(`document.querySelector('#task-filter').value === ${JSON.stringify((typed + " p:1").trim())} && ${quick("Priority 1")}.getAttribute('aria-pressed') === 'true'`, 3000)));
+  await b.eval(`${quick("Priority 1")}.click()`);
+  ctx.check("os: …and takes it out again", Boolean(await b.waitFor(`document.querySelector('#task-filter').value === ${JSON.stringify(typed)}`, 3000)));
   await fill("#task-filter", "no:project");
   ctx.check("os: the board filters by project", Boolean(await b.waitFor(`!document.querySelector('[data-sticky="Call mom"]') && !!document.querySelector('[data-sticky="${P}"]')`, 3000)));
   await fill("#task-filter", "");
@@ -164,7 +172,7 @@ export async function osSuite(ctx) {
   // Subtasks.
   await fill("#subtask-add", "Buy flowers");
   await b.eval(`document.querySelector('#subtask-add').form.requestSubmit()`);
-  ctx.check("tasks: a subtask is added, and the task counts it", Boolean(await b.waitFor(`!!document.querySelector('aside [data-subtask="Buy flowers"]') && !!document.querySelector('[data-task="Call mom"] [aria-label="0 of 1 subtasks done"]')`, 5000)));
+  ctx.check("tasks: a subtask is added, and the task counts it", Boolean(await b.waitFor(`!!document.querySelector('[data-drawer] [data-subtask="Buy flowers"]') && !!document.querySelector('[data-task="Call mom"] [aria-label="0 of 1 subtasks done"]')`, 5000)));
   await press("Complete “Buy flowers”");
   ctx.check("…and ticking it shows the progress", Boolean(await b.waitFor(`!!document.querySelector('[data-task="Call mom"] [aria-label="1 of 1 subtasks done"]')`, 5000)));
   const [sub] = await rows(`tasks?select=parent_id,status&title=eq.Buy%20flowers`);
@@ -175,7 +183,7 @@ export async function osSuite(ctx) {
   // Blocked by.
   const rentId = (await rows(`tasks?select=id&title=eq.${encodeURIComponent(P)}`))[0].id;
   await fill("#task-blocked-by", rentId);
-  ctx.check("tasks: a task can wait on another", Boolean(await b.waitFor(`!!document.querySelector('aside [data-blocker="${P}"]') && !!document.querySelector('[data-task="Call mom"] [data-blocked]')`, 5000)));
+  ctx.check("tasks: a task can wait on another", Boolean(await b.waitFor(`!!document.querySelector('[data-drawer] [data-blocker="${P}"]') && !!document.querySelector('[data-task="Call mom"] [data-blocked]')`, 5000)));
   const offered = await b.eval(`[...document.querySelector('#task-blocked-by').options].map(o => o.textContent)`);
   ctx.check("…and it never offers itself or its own subtasks", !offered.includes("Call mom") && offered.every((x) => !x.startsWith("Buy flowers")), JSON.stringify(offered));
   await press("Close details");

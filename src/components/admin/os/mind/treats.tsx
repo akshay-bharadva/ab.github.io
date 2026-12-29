@@ -231,7 +231,7 @@ function AddTreat({ onAdd, onError }: { onAdd: (t: Treat) => void; onError: (e: 
           ))}
         </Select>
       </Field>
-      <Button type="submit" variant="secondary" disabled={!name.trim()} icon={<Plus className="size-3.5" />}>
+      <Button type="submit" variant="secondary" disabled={!name.trim()} reason="Name the treat first" icon={<Plus className="size-3.5" />}>
         Add
       </Button>
     </form>

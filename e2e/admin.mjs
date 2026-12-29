@@ -72,7 +72,7 @@ export async function adminSuite(ctx) {
   await at("/admin/security/");
   await b.waitFor(`document.body.textContent.includes('Added')`);
   ctx.check("one authenticator: warns to add a backup", await text("Add a backup now"));
-  ctx.check("…and won't remove the only one", await b.eval(`[...document.querySelectorAll('button')].find(x => x.textContent.trim()==='Remove')?.disabled === true`));
+  ctx.check("…and won't remove the only one", await b.eval(`[...document.querySelectorAll('button')].find(x => x.innerText.trim()==='Remove')?.getAttribute('aria-disabled') === 'true'`));
   await press("Add an authenticator");
   await code(CODE);
   ctx.check(

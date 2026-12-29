@@ -180,7 +180,7 @@ function AddValue({ onAdd }: { onAdd: (name: string, why: string) => Promise<boo
       <Field id="v-why" label="Why it matters to you" aside="Optional">
         <Textarea id="v-why" rows={1} maxLength={1000} value={why} onChange={(e) => setWhy(e.target.value)} />
       </Field>
-      <Button type="submit" variant="secondary" disabled={!name.trim()} icon={<Plus className="size-3.5" />}>
+      <Button type="submit" variant="secondary" disabled={!name.trim()} reason="Name the value first" icon={<Plus className="size-3.5" />}>
         Add
       </Button>
     </form>
@@ -234,7 +234,7 @@ function AddIdentity({ values, habits, onAdd }: { values: LifeValue[]; habits: H
           </Select>
         </Field>
       )}
-      <Button type="submit" variant="secondary" disabled={!statement.trim()} icon={<Plus className="size-3.5" />}>
+      <Button type="submit" variant="secondary" disabled={!statement.trim()} reason="Write the statement first" icon={<Plus className="size-3.5" />}>
         Add
       </Button>
     </form>

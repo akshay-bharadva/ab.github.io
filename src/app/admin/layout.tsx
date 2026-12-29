@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/admin/toast";
 import { ADMIN_MODE_SCRIPT } from "@/components/admin/mode";
+import { DARK_BAR, LIGHT_BAR } from "@/components/admin/mode-colors";
 import { RegisterServiceWorker } from "@/components/admin/pwa";
 import { basePath } from "@/lib/site-url";
 
@@ -20,8 +21,8 @@ export const viewport: Viewport = {
   // The bottom bar pads itself above the iPhone home indicator.
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#111113" },
+    { media: "(prefers-color-scheme: light)", color: LIGHT_BAR },
+    { media: "(prefers-color-scheme: dark)", color: DARK_BAR },
   ],
 };
 

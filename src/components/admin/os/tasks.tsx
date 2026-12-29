@@ -5,12 +5,12 @@
 // the result as a List, Table, Board of sticky notes, or Timeline.
 import Link from "next/link";
 import { CalendarDays, CalendarRange, CheckCircle2, Columns3, Filter, Flag, GanttChart, Hash, Inbox, Layers, List, Plus, Save, SlidersHorizontal, SquareKanban, Table2, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dayRun, streakCheer } from "@/lib/os/cheer";
 import { addDaysIso, dueLabel, todayIso } from "@/lib/os/dates";
 import { addTaskDep, COLORS, deleteRow, insertRow, listAll, listRows, listTaskDeps, OsSetupError, removeTaskDep, updateRow, type Color, type Project, type Task, type TaskDep, type TaskField, type TaskGroupBy, type TaskRule, type TaskSection, type TaskSortBy, type TaskView } from "@/lib/os/db";
 import { parseQuickAdd } from "@/lib/os/quick-add";
-import { groupableFields, groupLabel, groupPatch, keyForDrop, mergeFields, PRESETS, PROJECT_SPEC, runView, SORT_LABEL, type Ctx, type Layout, type SortBy, type ViewSpec } from "@/lib/os/task-query";
+import { groupableFields, groupLabel, groupPatch, hasToken, keyForDrop, mergeFields, pickedProject, PRESETS, PROJECT_SPEC, projectToken, runView, SORT_LABEL, toggleToken, type Ctx, type Layout, type SortBy, type ViewSpec } from "@/lib/os/task-query";
 import { finishRun } from "@/lib/os/task-automation";
 import { runRules, type RuleResult } from "@/lib/os/task-rules";
 import { counts, dayTally, doneDays, findProject, isOpen } from "@/lib/os/tasks";
@@ -50,6 +50,12 @@ export function TasksScreen() {
   const { toast } = useToast();
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [projects, setProjects] = useState<Project[] | null>(null);
+  // The six tags used most on open tasks, offered as one-click filters.
+  const topTags = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const t of tasks ?? []) if (isOpen(t)) for (const g of t.tags) n.set(g, (n.get(g) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6).map(([g]) => g);
+  }, [tasks]);
   const [sections, setSections] = useState<TaskSection[] | null>(null);
   const [deps, setDeps] = useState<TaskDep[] | null>(null);
   const [views, setViews] = useState<TaskView[] | null>(null);
@@ -144,9 +150,11 @@ export function TasksScreen() {
         const saved = await updateRow("tasks", task.id, all);
         setTasks((ts) => ts?.map((t) => (t.id === task.id ? saved : t)) ?? null);
         if (ran) await afterRules(ran, { ...task, ...changes }, saved);
+        return true;
       } catch (e) {
         setTasks((ts) => ts?.map((t) => (t.id === task.id ? task : t)) ?? null);
         setError(e);
+        return false;
       }
     },
     [runAuto, afterRules],
@@ -386,6 +394,8 @@ export function TasksScreen() {
               onSpec={setSpec}
               groupChoices={groupChoices}
               fields={fields ?? []}
+              projects={where.kind === "project" ? [] : (projects ?? [])}
+              tags={topTags}
               unknown={result?.query.unknown ?? []}
               dirty={dirty}
               canSave={views !== null}
@@ -429,7 +439,21 @@ export function TasksScreen() {
                 ))}
               </div>
             ) : shownCount === 0 && (spec.layout === "list" || spec.layout === "table") && !layoutProps.sectionOps ? (
-              <EmptyState icon={<CheckCircle2 className="size-5" />} title={spec.query !== baseSpec.query ? "Nothing matches this filter" : (preset?.empty ?? "Nothing here")}>
+              <EmptyState
+                icon={<CheckCircle2 className="size-5" />}
+                title={spec.query !== baseSpec.query ? "Nothing matches this filter" : (preset?.empty ?? "Nothing here")}
+                action={
+                  spec.query !== baseSpec.query ? (
+                    <Button size="sm" variant="secondary" onClick={() => setSpec({ ...spec, query: baseSpec.query })}>
+                      Clear the filter
+                    </Button>
+                  ) : preset?.id !== "done" ? (
+                    <Button size="sm" variant="secondary" onClick={() => quickRef.current?.focus()}>
+                      Add a task
+                    </Button>
+                  ) : undefined
+                }
+              >
                 {preset?.id === "done" ? "Completed tasks show up here." : "Add one above. Try “Renew passport fri p2 #admin”."}
               </EmptyState>
             ) : spec.layout === "table" ? (
@@ -507,12 +531,86 @@ export function TasksScreen() {
   );
 }
 
+// ── Filter chips: the common filters one click away; they edit the same query ─
+const CHIPS: { token: string; label: string }[][] = [
+  [
+    { token: "is:overdue", label: "Overdue" },
+    { token: "due:today", label: "Due today" },
+    { token: "due:<7d", label: "Next 7 days" },
+    { token: "no:due", label: "No date" },
+  ],
+  [
+    { token: "p:1", label: "Priority 1" },
+    { token: "is:doing", label: "Doing" },
+    { token: "is:blocked", label: "Blocked" },
+  ],
+];
+
+function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className="inline-flex h-7 items-center gap-1 rounded-full border border-a-line bg-a-panel px-2.5 text-[12.5px] text-a-muted transition-colors hover:border-a-line-strong hover:text-a-text aria-pressed:border-transparent aria-pressed:bg-a-text aria-pressed:text-a-bg pointer-coarse:h-9"
+    >
+      {children}
+      {on && <X className="size-3" aria-hidden />}
+    </button>
+  );
+}
+
+function FilterChips({ query, projects, tags, onQuery }: { query: string; projects: Project[]; tags: string[]; onQuery: (q: string) => void }) {
+  const picked = pickedProject(query, projects);
+  return (
+    <div role="group" aria-label="Quick filters" className="flex flex-wrap items-center gap-1.5" data-testid="filter-chips">
+      {CHIPS.map((row, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="mx-1 h-4 w-px bg-a-line" aria-hidden />}
+          {row.map((c) => (
+            <FilterChip key={c.token} on={hasToken(query, c.token)} onClick={() => onQuery(toggleToken(query, c.token))}>
+              {c.label}
+            </FilterChip>
+          ))}
+        </Fragment>
+      ))}
+      {(projects.length > 0 || tags.length > 0) && <span className="mx-1 h-4 w-px bg-a-line" aria-hidden />}
+      {projects.length > 0 && (
+        <Select
+          aria-label="Project"
+          value={picked?.id ?? ""}
+          onChange={(e) => {
+            const next = projects.find((p) => p.id === e.target.value);
+            const without = picked ? toggleToken(query, projectToken(picked.name)) : query;
+            onQuery(next ? toggleToken(without, projectToken(next.name)) : without);
+          }}
+          className={cx("h-7 w-auto rounded-full py-0 text-[12.5px] pointer-coarse:h-9", picked && "border-transparent bg-a-text text-a-bg")}
+        >
+          <option value="">Any project</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </Select>
+      )}
+      {tags.map((t) => (
+        <FilterChip key={t} on={hasToken(query, `#${t}`)} onClick={() => onQuery(toggleToken(query, `#${t}`))}>
+          #{t}
+        </FilterChip>
+      ))}
+    </div>
+  );
+}
+
 // ── Toolbar ──────────────────────────────────────────────────────────────────
 function Toolbar({
   spec,
   onSpec,
   groupChoices,
   fields,
+  projects,
+  tags,
   unknown,
   dirty,
   canSave,
@@ -524,6 +622,10 @@ function Toolbar({
   onSpec: (s: ViewSpec) => void;
   groupChoices: TaskGroupBy[];
   fields: TaskField[];
+  /** For the project chip; empty on a project's own page. */
+  projects: Project[];
+  /** The most used tags, for one-click tag chips. */
+  tags: string[];
   unknown: string[];
   dirty: boolean;
   canSave: boolean;
@@ -583,7 +685,7 @@ function Toolbar({
               }}
             >
               <Input id="view-name" autoFocus aria-label="View name" placeholder="View name" className="h-8 w-40 text-[13px]" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
-              <Button type="submit" size="sm" disabled={!name.trim()}>
+              <Button type="submit" size="sm" disabled={!name.trim()} reason="Type a name first">
                 Save
               </Button>
               <IconButton label="Cancel" onClick={() => setNaming(false)}>
@@ -622,6 +724,7 @@ function Toolbar({
           <Filter className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" aria-hidden />
           <Input id="task-filter" aria-label="Filter" placeholder="Filter: is:open p:1 #tag +project due:<7d" value={spec.query} onChange={(e) => onSpec({ ...spec, query: e.target.value })} className="h-8 pl-8 text-[13px]" spellCheck={false} />
         </div>
+        <FilterChips query={spec.query} projects={projects} tags={tags} onQuery={(query) => onSpec({ ...spec, query })} />
       {unknown.length > 0 && (
         <p className="text-[12px] text-a-warn" role="status">
           Not understood: {unknown.join(" ")}. Filters are words or is:, p:, #tag, +project, due:, start:, no: and your own fields (name:value).
@@ -787,7 +890,7 @@ function ProjectList({
               />
             ))}
           </div>
-          <Button type="submit" size="sm" className="w-full" disabled={!name.trim()}>
+          <Button type="submit" size="sm" className="w-full" disabled={!name.trim()} reason="Type a name first">
             Create project
           </Button>
         </form>

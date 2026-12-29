@@ -157,7 +157,7 @@ export function ImportTab({ api, onDone }: { api: MoneyApi; onDone: (accountId: 
               className="ml-auto"
               icon={<Upload className="size-3.5" />}
               busy={busy}
-              disabled={!ready.length}
+              disabled={!ready.length} reason="No rows are ready to import"
               onClick={async () => {
                 setBusy(true);
                 const saved: Txn[] = [];

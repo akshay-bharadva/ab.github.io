@@ -72,7 +72,7 @@ function WorryTime() {
       <OsProblem error={error ?? loadError} />
       <form onSubmit={park} className="flex gap-2" aria-label="Park a worry">
         <Input id="worry-text" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} placeholder="What’s the worry? Park it here…" aria-label="Worry" />
-        <Button type="submit" disabled={!text.trim()} className="shrink-0">
+        <Button type="submit" disabled={!text.trim()} reason="Write the worry first" className="shrink-0">
           Park it
         </Button>
       </form>

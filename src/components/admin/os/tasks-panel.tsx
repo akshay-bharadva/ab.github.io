@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { Priority, Project, Task, TaskDep, TaskField, TaskSection, TaskStatus } from "@/lib/os/db";
 import { blocking, canBlock, datePatch, fieldValue, mergeFields, STATUS_LABEL, subtaskProgress, subtasksOf } from "@/lib/os/task-query";
 import { isOpen } from "@/lib/os/tasks";
-import { Button, cx, Drawer, IconButton, Input, Select, Textarea } from "../admin-ui";
+import { Button, cx, Drawer, IconButton, Input, SaveState, Select, Textarea, useSaveStatus } from "../admin-ui";
 import { PRIORITY } from "./shared";
 import { FieldInput } from "./tasks-fields";
 
@@ -19,7 +19,7 @@ export type PanelProps = {
   deps: TaskDep[] | null;
   /** Your own fields (schema v26). */
   fields: TaskField[];
-  onPatch: (c: Partial<Task>) => void;
+  onPatch: (c: Partial<Task>) => Promise<boolean>;
   onToggle: (t: Task) => void;
   onOpen: (id: string) => void;
   onClose: () => void;
@@ -35,9 +35,12 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
   const [tags, setTags] = useState(task.tags.join(", "));
   const [confirm, setConfirm] = useState(false);
   const [sub, setSub] = useState("");
+  const { status, track } = useSaveStatus(task.id);
+  // Every change in the panel goes through here, so the header can say how saving went.
+  const save = (c: Partial<Task>) => track(onPatch(c));
   const commit = (changes: Partial<Task>) => {
     const real = Object.fromEntries(Object.entries(changes).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(task[k as keyof Task]))) as Partial<Task>;
-    if (Object.keys(real).length) onPatch(real);
+    if (Object.keys(real).length) save(real);
   };
   const core = sections !== null && deps !== null;
   const projectSections = (sections ?? []).filter((s) => s.project_id === task.project_id).sort((a, b) => a.sort_key - b.sort_key);
@@ -49,7 +52,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
   const candidates = deps ? canBlock(task.id, deps, all).sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || a.title.localeCompare(b.title)) : [];
 
   return (
-    <Drawer label="Task details" onClose={onClose}>
+    <Drawer label="Task details" onClose={onClose} status={status}>
       <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
         {parent ? (
           <button type="button" onClick={() => onOpen(parent.id)} className="inline-flex min-w-0 items-center gap-1 text-[12px] text-a-muted hover:text-a-text">
@@ -57,11 +60,14 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
             <span className="truncate">Subtask of {parent.title}</span>
           </button>
         ) : (
-          <p className="text-[12px] text-a-faint">Edits save as you go</p>
+          <span />
         )}
-        <IconButton label="Close details" onClick={onClose}>
-          <X className="size-4" />
-        </IconButton>
+        <div className="flex shrink-0 items-center gap-1">
+          <SaveState />
+          <IconButton label="Close details" onClick={onClose}>
+            <X className="size-4" />
+          </IconButton>
+        </div>
       </div>
       <div className="space-y-4 p-4">
         <div>
@@ -84,7 +90,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
             <label htmlFor="task-status">Status</label>
           </dt>
           <dd>
-            <Select id="task-status" value={task.status} onChange={(e) => (e.target.value === "done" && isOpen(task) ? onToggle(task) : onPatch({ status: e.target.value as TaskStatus }))}>
+            <Select id="task-status" value={task.status} onChange={(e) => (e.target.value === "done" && isOpen(task) ? onToggle(task) : save({ status: e.target.value as TaskStatus }))}>
               {(["todo", "doing", "done", "cancelled"] as TaskStatus[]).map((s) => (
                 <option key={s} value={s}>
                   {STATUS_LABEL[s]}
@@ -98,7 +104,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
                 <label htmlFor="task-project">Project</label>
               </dt>
               <dd>
-                <Select id="task-project" value={task.project_id ?? ""} onChange={(e) => onPatch({ project_id: e.target.value || null, ...(core ? { section_id: null } : {}) })}>
+                <Select id="task-project" value={task.project_id ?? ""} onChange={(e) => save({ project_id: e.target.value || null, ...(core ? { section_id: null } : {}) })}>
                   <option value="">No project</option>
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -115,7 +121,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
                 <label htmlFor="task-section">Section</label>
               </dt>
               <dd>
-                <Select id="task-section" value={task.section_id ?? ""} onChange={(e) => onPatch({ section_id: e.target.value || null })}>
+                <Select id="task-section" value={task.section_id ?? ""} onChange={(e) => save({ section_id: e.target.value || null })}>
                   <option value="">No section</option>
                   {projectSections.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -127,7 +133,8 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
             </>
           )}
           <dt className="text-a-muted">Priority</dt>
-          <dd role="radiogroup" aria-label="Priority" className="flex gap-1">
+          <dd>
+            <div role="radiogroup" aria-label="Priority" className="flex gap-1">
             {([1, 2, 3, 4] as Priority[]).map((p) => (
               <button
                 key={p}
@@ -136,12 +143,13 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
                 aria-checked={task.priority === p}
                 aria-label={PRIORITY[p].label}
                 title={PRIORITY[p].label}
-                onClick={() => onPatch({ priority: p })}
+                onClick={() => save({ priority: p })}
                 className="flex h-8 flex-1 items-center justify-center rounded-md border border-a-line hover:bg-a-hover aria-checked:border-a-text aria-checked:bg-a-sunken"
               >
                 <Flag className={cx("size-3.5", PRIORITY[p].text)} />
               </button>
             ))}
+            </div>
           </dd>
           {core && (
             <>
@@ -149,7 +157,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
                 <label htmlFor="task-start">Start</label>
               </dt>
               <dd>
-                <Input id="task-start" type="date" value={task.start_on ?? ""} onChange={(e) => onPatch(datePatch(task, "start_on", e.target.value || null))} />
+                <Input id="task-start" type="date" value={task.start_on ?? ""} onChange={(e) => save(datePatch(task, "start_on", e.target.value || null))} />
               </dd>
             </>
           )}
@@ -157,8 +165,8 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
             <label htmlFor="task-due">Due</label>
           </dt>
           <dd className="flex gap-1.5">
-            <Input id="task-due" type="date" value={task.due_on ?? ""} onChange={(e) => onPatch(core ? datePatch(task, "due_on", e.target.value || null) : e.target.value ? { due_on: e.target.value } : { due_on: null, due_time: null })} />
-            <Input aria-label="Due time" type="time" value={task.due_time?.slice(0, 5) ?? ""} disabled={!task.due_on} onChange={(e) => onPatch({ due_time: e.target.value || null })} className="w-28" />
+            <Input id="task-due" type="date" value={task.due_on ?? ""} onChange={(e) => save(core ? datePatch(task, "due_on", e.target.value || null) : e.target.value ? { due_on: e.target.value } : { due_on: null, due_time: null })} />
+            <Input aria-label="Due time" type="time" value={task.due_time?.slice(0, 5) ?? ""} disabled={!task.due_on} title={task.due_on ? undefined : "Set a due date first"} onChange={(e) => save({ due_time: e.target.value || null })} className="w-28" />
           </dd>
           <dt className="text-a-muted">
             <label htmlFor="task-tags">Tags</label>
@@ -198,7 +206,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
             <span className="text-a-faint">minutes</span>
           </dd>
           {fields.map((f) => (
-            <FieldRow key={f.id} field={f} task={task} onPatch={onPatch} />
+            <FieldRow key={f.id} field={f} task={task} onPatch={save} />
           ))}
         </dl>
 

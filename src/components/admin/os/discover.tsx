@@ -7,7 +7,7 @@ import { ago, byNewest, pick, TRY_KINDS, type Feed, type FeedItem, type TryItem,
 import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import { Shell } from "../admin-shell";
-import { Badge, Button, Card, cx, Drawer, DrawerHead, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
+import { Badge, Button, Card, cx, Drawer, DrawerHead, EmptyState, Field, focusField, IconButton, Input, PageHead, Select, Skeleton, Textarea, useSaveStatus } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -142,7 +142,7 @@ function Feeds() {
         <aside className="space-y-3">
           <form onSubmit={add} className="flex gap-1.5" aria-label="Follow a feed">
             <Input aria-label="Feed or website address" placeholder="Feed or blog address" value={url} onChange={(e) => setUrl(e.target.value)} inputMode="url" />
-            <IconButton label="Follow" type="submit" disabled={!url.trim()}>
+            <IconButton label="Follow" type="submit" disabled={!url.trim()} reason="Paste a feed or site address first">
               <Plus className="size-4" />
             </IconButton>
           </form>
@@ -222,7 +222,7 @@ function Feeds() {
                   <option value="unread">Unread</option>
                   <option value="all">Everything</option>
                 </Select>
-                <Button size="sm" variant="secondary" icon={<CheckCheck className="size-3.5" />} onClick={markAll} disabled={!shown.some((i) => !i.read_at)}>
+                <Button size="sm" variant="secondary" icon={<CheckCheck className="size-3.5" />} onClick={markAll} disabled={!shown.some((i) => !i.read_at)} reason="Everything here is already read">
                   Mark all read
                 </Button>
               </>
@@ -232,7 +232,7 @@ function Feeds() {
             <p className="mb-3 text-[12.5px] text-a-warn">Last fetch: {byFeed.get(view.id)!.error}</p>
           )}
           {shown.length === 0 ? (
-            <EmptyState icon={<Rss className="size-5" />} title={feeds.length === 0 ? "Follow something you enjoy" : view.kind === "saved" ? "Nothing saved" : "All caught up"}>
+            <EmptyState icon={<Rss className="size-5" />} title={feeds.length === 0 ? "Follow something you enjoy" : view.kind === "saved" ? "Nothing saved" : "All caught up"} action={feeds.length === 0 ? <Button size="sm" variant="secondary" onClick={() => focusField('[aria-label="Feed or website address"]')}>Paste an address</Button> : view.kind !== "saved" && unreadOnly ? <Button size="sm" variant="secondary" onClick={() => setUnreadOnly(false)}>Show read items too</Button> : undefined}>
               {feeds.length === 0 ? "Paste a blog's address or its feed. Newsletters often have a feed too (look for RSS)." : view.kind === "saved" ? "Star an item to keep it here; saved items are never cleared out." : "Nothing new since you last looked."}
             </EmptyState>
           ) : (
@@ -328,6 +328,7 @@ function TryList() {
   const [picked, setPicked] = useState<string | null>(null);
   const [only, setOnly] = useState<TryKind | "">("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const saving = useSaveStatus(openId ?? undefined);
 
   useEffect(() => {
     let live = true;
@@ -345,8 +346,10 @@ function TryList() {
     try {
       const row = (await updateRow("try_list", id, change)) as TryItem;
       setList((xs) => xs?.map((t) => (t.id === id ? row : t)) ?? null);
+      return true;
     } catch (e) {
       setError(e);
+      return false;
     }
   };
   const add = async (e: React.FormEvent) => {
@@ -386,7 +389,7 @@ function TryList() {
           ))}
         </Select>
         <Input aria-label="Where" placeholder="Where (optional)" value={where} maxLength={200} onChange={(e) => setWhere(e.target.value)} className="max-w-[12rem]" />
-        <Button type="submit" icon={<Plus className="size-3.5" />} disabled={!title.trim()}>
+        <Button type="submit" icon={<Plus className="size-3.5" />} disabled={!title.trim()} reason="Type what you want to try first">
           Add
         </Button>
       </form>
@@ -400,7 +403,7 @@ function TryList() {
             </option>
           ))}
         </Select>
-        <Button size="sm" variant="secondary" icon={<Dices className="size-3.5" />} disabled={!want.length} onClick={() => setPicked(pick(list, only || undefined)?.id ?? null)}>
+        <Button size="sm" variant="secondary" icon={<Dices className="size-3.5" />} disabled={!want.length} reason="Nothing left to pick from" onClick={() => setPicked(pick(list, only || undefined)?.id ?? null)}>
           Pick one for me
         </Button>
       </div>
@@ -426,7 +429,7 @@ function TryList() {
       )}
 
       {want.length === 0 && done.length === 0 ? (
-        <EmptyState icon={<MapPin className="size-5" />} title="Nothing on the list yet">
+        <EmptyState icon={<MapPin className="size-5" />} title="Nothing on the list yet" action={<Button size="sm" variant="secondary" onClick={() => focusField('[aria-label="Something to try"]')}>Add the first one</Button>}>
           The café you keep walking past, a dish you’ve never cooked, a hobby you’re curious about. Write it down here.
         </EmptyState>
       ) : (
@@ -448,10 +451,10 @@ function TryList() {
                   </Button>
                 </div>
                 {openId === t.id && (
-                  <Drawer label={`${t.title} details`} onClose={() => setOpenId(null)}>
+                  <Drawer label={`${t.title} details`} onClose={() => setOpenId(null)} status={saving.status}>
                     <DrawerHead title={t.title} onClose={() => setOpenId(null)} />
                     <div className="p-4">
-                      <TryEditor t={t} onPatch={(c) => patch(t.id, c)} onDelete={async () => {
+                      <TryEditor t={t} onPatch={(c) => saving.track(patch(t.id, c))} onDelete={async () => {
                         try {
                           await deleteRow("try_list", t.id);
                           setList((xs) => xs?.filter((x) => x.id !== t.id) ?? null);

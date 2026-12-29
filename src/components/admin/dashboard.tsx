@@ -360,8 +360,7 @@ export function SecurityScreen() {
                   variant="ghost"
                   size="sm"
                   busy={busyId === f.id}
-                  disabled={onlyOne}
-                  title={onlyOne ? "Add another authenticator before removing this one" : undefined}
+                  disabled={onlyOne} reason="Add another authenticator before removing this one"
                   icon={<Trash2 className="size-3.5" />}
                   onClick={async () => {
                     setBusyId(f.id);

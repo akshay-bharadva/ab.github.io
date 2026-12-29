@@ -217,7 +217,7 @@ export function FocusScreen() {
                 </p>
                 <Input id="focus-note" aria-label="What are you working on?" placeholder="What are you working on?" className="max-w-sm" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
                 <div className="flex gap-2">
-                  <Button variant="secondary" icon={<Plus className="size-3.5" />} disabled={running.planned_min >= 235} onClick={async () => {
+                  <Button variant="secondary" icon={<Plus className="size-3.5" />} disabled={running.planned_min >= 235} reason="A session tops out at 4 hours" onClick={async () => {
                     try {
                       const saved = (await updateRow("focus_sessions", running.id, { planned_min: running.planned_min + 5 })) as FocusSession;
                       setSessions((xs) => xs?.map((x) => (x.id === saved.id ? saved : x)) ?? null);

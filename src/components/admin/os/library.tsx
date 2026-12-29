@@ -1,12 +1,12 @@
 "use client";
 
-import { BookOpen, ExternalLink, GraduationCap, Headphones, Newspaper, Plus, Quote, Search, Star, Trash2, Video, X } from "lucide-react";
+import { BookOpen, ExternalLink, GraduationCap, Headphones, Newspaper, Plus, Quote, Search, Star, Trash2, Video } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { deleteRow, insertRow, listAll, listRows, updateRow } from "@/lib/os/db";
 import { todayIso } from "@/lib/os/dates";
 import { finishCheer, goalPace, hostOf, KINDS, matches, parseTags, safeUrl, shelf, STATUSES, YEAR_GOALS, yearStats, type Highlight, type Source, type SourceKind, type SourceStatus } from "@/lib/os/library";
 import { Shell } from "../admin-shell";
-import { Button, cx, Drawer, EmptyState, ErrorText, Field, IconButton, Input, PageHead, Select, Skeleton, Tabs, Textarea } from "../admin-ui";
+import { Button, CloseButton, cx, Drawer, DrawerActions, EmptyState, ErrorText, Field, focusField, Input, PageHead, Select, Skeleton, Tabs, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -193,8 +193,26 @@ export function LibraryScreen() {
               const list = shelf(visible, tab);
               if (!list.length)
                 return (
-                  <EmptyState icon={<BookOpen className="size-5" />} title={query ? "Nothing matches" : tab === "reading" ? "Nothing in progress" : tab === "want" ? "Nothing up next" : tab === "done" ? "Nothing finished yet" : "Nothing dropped"}>
-                    {!query && (tab === "want" ? "Add a book, article, video, course or podcast above." : tab === "reading" ? "Start something from Up next." : null)}
+                  <EmptyState
+                    icon={<BookOpen className="size-5" />}
+                    title={query ? "Nothing matches" : tab === "reading" ? "Nothing in progress" : tab === "want" ? "Nothing up next" : tab === "done" ? "Nothing finished yet" : "Nothing dropped"}
+                    action={
+                      query ? (
+                        <Button size="sm" variant="secondary" onClick={() => setQuery("")}>
+                          Clear the search
+                        </Button>
+                      ) : tab === "want" ? (
+                        <Button size="sm" variant="secondary" onClick={() => focusField("#source-title")}>
+                          Add something
+                        </Button>
+                      ) : tab === "reading" ? (
+                        <Button size="sm" variant="secondary" onClick={() => setTab("want")}>
+                          See Up next
+                        </Button>
+                      ) : undefined
+                    }
+                  >
+                    {!query && (tab === "want" ? "Add a book, article, video, course or podcast above." : tab === "reading" ? "Pick something from Up next and mark it as started." : null)}
                   </EmptyState>
                 );
               return (
@@ -401,9 +419,22 @@ function SourcePanel({
     setProblem(null);
     setD((x) => ({ ...x, ...p }));
   };
+  // Compared as they would be saved, so a save that tidies the text (trimmed, tags lower-cased) leaves nothing unsaved.
+  const dirty =
+    !busy &&
+    (d.title.trim() !== source.title ||
+      d.author.trim() !== source.author ||
+      d.kind !== source.kind ||
+      (safeUrl(d.url) ?? d.url.trim()) !== (source.url ?? "") ||
+      d.status !== source.status ||
+      d.rating !== source.rating ||
+      d.started_on !== (source.started_on ?? "") ||
+      d.finished_on !== (source.finished_on ?? "") ||
+      parseTags(d.tags).join(" ") !== source.tags.join(" ") ||
+      d.notes_md !== source.notes_md);
 
   return (
-    <Drawer label={`${source.title} details`} onClose={onClose}>
+    <Drawer label={`${source.title} details`} onClose={onClose} dirty={dirty}>
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[14px] font-semibold">{source.title}</p>
         <div className="flex items-center">
@@ -412,9 +443,7 @@ function SourcePanel({
               <ExternalLink className="size-4" />
             </a>
           )}
-          <IconButton label="Close details" onClick={onClose}>
-            <X className="size-4" />
-          </IconButton>
+          <CloseButton label="Close details" onClose={onClose} />
         </div>
       </div>
 
@@ -490,7 +519,7 @@ function SourcePanel({
           <Textarea id="lib-notes" rows={4} value={d.notes_md} onChange={(e) => set({ notes_md: e.target.value })} />
         </Field>
         {problem && <ErrorText>{problem}</ErrorText>}
-        <div className="flex flex-wrap gap-2">
+        <DrawerActions dirty={dirty}>
           <Button type="submit" busy={busy}>
             Save
           </Button>
@@ -508,7 +537,7 @@ function SourcePanel({
               Delete…
             </Button>
           )}
-        </div>
+        </DrawerActions>
       </form>
 
       <section aria-label="Highlights" className="space-y-3 border-t border-a-line p-4">
@@ -531,7 +560,7 @@ function SourcePanel({
           <div className="flex gap-2">
             <Input id="hl-location" aria-label="Where" placeholder="p. 42, 12:30…" className="w-28" value={location} maxLength={60} onChange={(e) => setLocation(e.target.value)} />
             <Input id="hl-note" aria-label="Your note" placeholder="Your thought (optional)" className="min-w-0 flex-1" value={note} maxLength={5000} onChange={(e) => setNote(e.target.value)} />
-            <Button type="submit" variant="secondary" disabled={!quote.trim()}>
+            <Button type="submit" variant="secondary" disabled={!quote.trim()} reason="Paste or type the quote first">
               Keep
             </Button>
           </div>

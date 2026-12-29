@@ -227,7 +227,7 @@ function MemoryForm({ draft, today, onSaved, onCancel, onError }: { draft: Draft
           <Button type="submit" disabled={!title.trim()} busy={Boolean(progress)} icon={<Plus className="size-3.5" />}>
             Save memory
           </Button>
-          <Button type="button" variant="secondary" icon={<ImagePlus className="size-3.5" />} onClick={() => picker.current?.click()} disabled={photos.length >= MAX_PHOTOS || Boolean(progress)}>
+          <Button type="button" variant="secondary" icon={<ImagePlus className="size-3.5" />} onClick={() => picker.current?.click()} disabled={photos.length >= MAX_PHOTOS || Boolean(progress)} reason="That’s the most photos one memory holds">
             Add photos
           </Button>
           <input
@@ -313,7 +313,7 @@ function MemoryCard({ memory: m, today, urls, onSaved, onRemoved, onError }: { m
           </div>
           <Textarea aria-label="Memory" rows={3} maxLength={20000} value={body} onChange={(e) => setBody(e.target.value)} />
           <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={!title.trim()}>
+            <Button type="submit" size="sm" disabled={!title.trim()} reason="Give the memory a title first">
               Save
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
@@ -395,7 +395,7 @@ function LookingForwardCard({ items, memories, today, onChange, onMakeMemory, on
         <Input aria-label="Looking forward to" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="Dinner with Sam, the new album…" />
         <div className="flex gap-2">
           <Input type="date" aria-label="When (optional)" value={day} onChange={(e) => setDay(e.target.value)} className="flex-1" />
-          <Button type="submit" variant="secondary" disabled={!title.trim()} icon={<Plus className="size-3.5" />}>
+          <Button type="submit" variant="secondary" disabled={!title.trim()} reason="Give the memory a title first" icon={<Plus className="size-3.5" />}>
             Add
           </Button>
         </div>
@@ -412,7 +412,7 @@ function LookingForwardCard({ items, memories, today, onChange, onMakeMemory, on
                 aria-checked={Boolean(x.done_at)}
                 aria-label={`${x.title} happened`}
                 onClick={() => patch(x, { done_at: x.done_at ? null : new Date().toISOString() })}
-                className={cx("mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full border pointer-coarse:size-6", x.done_at ? "border-a-ok bg-a-ok text-white" : "border-a-line-strong")}
+                className={cx("mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full border pointer-coarse:size-6", x.done_at ? "border-a-ok bg-a-ok text-a-panel" : "border-a-line-strong")}
               >
                 {x.done_at && <Check className="size-3" />}
               </button>

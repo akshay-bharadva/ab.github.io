@@ -11,7 +11,7 @@ import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import type { Person } from "@/lib/os/people";
 import { Shell } from "../admin-shell";
-import { Badge, Button, Card, cx, Drawer, DrawerHead, EmptyState, Field, IconButton, Input, PageHead, Select, Skeleton, Textarea } from "../admin-ui";
+import { Badge, Button, Card, cx, Drawer, DrawerHead, EmptyState, Field, focusField, IconButton, Input, PageHead, Select, Skeleton, Textarea, useSaveStatus } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -38,8 +38,7 @@ export function InventoryScreen() {
   const [query, setQuery] = useState("");
   const [where, setWhere] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [addTo, setAddTo] = useState("");
+  const saving = useSaveStatus(openId ?? undefined);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -109,19 +108,24 @@ export function InventoryScreen() {
     try {
       const row = (await updateRow("items", id, change)) as Item;
       setItems((xs) => xs?.map((i) => (i.id === id ? row : i)) ?? null);
+      return true;
     } catch (e) {
       if (before) setItems((xs) => xs?.map((i) => (i.id === id ? before : i)) ?? null);
       setError(e);
+      return false;
     }
   };
 
+  // One bar finds and adds: typing filters the list; Enter adds what was typed,
+  // into the place being shown (if it's a place), and opens it.
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const name = query.trim();
+    if (!name) return;
     try {
-      const row = (await insertRow("items", { name: name.trim().slice(0, 200), place_id: addTo || null })) as Item;
+      const row = (await insertRow("items", { name: name.slice(0, 200), place_id: where && where !== NO_PLACE ? where : null })) as Item;
       setItems((xs) => [...(xs ?? []), row]);
-      setName("");
+      setQuery("");
       setOpenId(row.id);
     } catch (err) {
       setError(err);
@@ -150,22 +154,6 @@ export function InventoryScreen() {
     <Shell title="Inventory" crumbs={[{ label: "Life" }]}>
       <PageHead title="Inventory" lede="What you own and where it is. Set a minimum to get a shopping list, keep receipts and warranty dates, and remember what you lent and to whom." />
       <OsProblem error={error} />
-
-      <form onSubmit={add} className="mb-5 flex flex-wrap gap-2" aria-label="Add an item">
-        <Input aria-label="New item" placeholder="Add something, e.g. Drill" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} className="max-w-xs" />
-        <Select aria-label="Where it goes" value={addTo} onChange={(e) => setAddTo(e.target.value)} className="max-w-[14rem]">
-          <option value="">No place yet</option>
-          {tree.map(({ place, depth }) => (
-            <option key={place.id} value={place.id}>
-              {"  ".repeat(depth)}
-              {place.name}
-            </option>
-          ))}
-        </Select>
-        <Button type="submit" icon={<Plus className="size-3.5" />} disabled={!name.trim()}>
-          Add
-        </Button>
-      </form>
 
       {!loaded ? (
         !error && <Skeleton className="h-60" />
@@ -257,12 +245,12 @@ export function InventoryScreen() {
 
           <div className="grid gap-5 lg:grid-cols-[1fr_18rem]">
             <div className="min-w-0">
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <div className="relative max-w-xs flex-1">
+              <form onSubmit={add} aria-label="Find or add an item" className="mb-3 flex flex-wrap items-center gap-2">
+                <div className="relative min-w-48 max-w-sm flex-1">
                   <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-a-faint" />
-                  <Input aria-label="Search items" placeholder="Search names, notes, places" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
+                  <Input aria-label="Find or add an item" placeholder="Find or add, e.g. Drill" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
                 </div>
-                <Select aria-label="Show place" value={where} onChange={(e) => setWhere(e.target.value)} className="max-w-[14rem]">
+                <Select aria-label="Place" title="Shows what's in this place; new things go here too" value={where} onChange={(e) => setWhere(e.target.value)} className="max-w-[14rem]">
                   <option value="">Everywhere</option>
                   {tree.map(({ place, depth }) => (
                     <option key={place.id} value={place.id}>
@@ -272,18 +260,27 @@ export function InventoryScreen() {
                   ))}
                   <option value={NO_PLACE}>No place</option>
                 </Select>
+                <Button type="submit" variant="secondary" icon={<Plus className="size-3.5" />} disabled={!query.trim()} reason="Type what the thing is first">
+                  {query.trim() ? `Add “${query.trim().length > 24 ? query.trim().slice(0, 24) + "…" : query.trim()}”` : "Add"}
+                </Button>
                 <span className="ml-auto text-[12px] text-a-muted tabular-nums" data-testid="inventory-total">
                   {items.length} item{items.length === 1 ? "" : "s"}
                   {value.length > 0 && ` · paid ${value.map((v) => money(v.total, v.currency)).join(" + ")}`}
                 </span>
-              </div>
+              </form>
 
-              {items.length === 0 ? (
-                <EmptyState icon={<Package className="size-5" />} title="Nothing here yet">
+              {items.length === 0 && !query.trim() ? (
+                <EmptyState icon={<Package className="size-5" />} title="Nothing here yet" action={<Button size="sm" variant="secondary" onClick={() => focusField('input[aria-label="Find or add an item"]')}>Add the first thing</Button>}>
                   Start with things you look for, lend, or run out of: tools, chargers, spare bulbs, coffee.
                 </EmptyState>
               ) : shown.length === 0 ? (
-                <p className="py-8 text-center text-[13px] text-a-muted">Nothing matches.</p>
+                <p className="py-8 text-center text-[13px] text-a-muted" data-testid="no-match">
+                  {query.trim() ? <>Nothing called “{query.trim()}” yet. Press Enter to add it, or </> : <>Nothing here. </>}
+                  <button type="button" className="font-medium text-a-text underline underline-offset-2" onClick={() => { setQuery(""); setWhere(""); }}>
+                    show everything
+                  </button>
+                  .
+                </p>
               ) : (
                 <div className="space-y-4" data-testid="items">
                   {groups.map((g) => (
@@ -329,7 +326,7 @@ export function InventoryScreen() {
                             </li>
                             {openId === i.id && (
                               <li className="contents">
-                                <Drawer label={`${i.name} details`} onClose={() => setOpenId(null)}>
+                                <Drawer label={`${i.name} details`} onClose={() => setOpenId(null)} status={saving.status}>
                                 <DrawerHead title={i.name} onClose={() => setOpenId(null)} />
                                 <div className="p-4">
                                 <ItemEditor
@@ -339,7 +336,7 @@ export function InventoryScreen() {
                                   people={people}
                                   today={today}
                                   thumb={i.photo_id ? thumbs[i.photo_id] : undefined}
-                                  onPatch={(c) => patch(i.id, c)}
+                                  onPatch={(c) => saving.track(patch(i.id, c))}
                                   onError={setError}
                                   onDelete={async () => {
                                     try {
@@ -670,7 +667,7 @@ function Places({ places, items, onChange, onItems, onError }: { places: Place[]
                 }}
               >
                 <Input autoFocus aria-label={`New place inside ${place.name}`} placeholder="Shelf, box…" value={childName} maxLength={80} onChange={(e) => setChildName(e.target.value)} />
-                <Button size="sm" type="submit" disabled={!childName.trim()}>
+                <Button size="sm" type="submit" disabled={!childName.trim()} reason="Type a name for the new place first">
                   Add
                 </Button>
               </form>
@@ -687,7 +684,7 @@ function Places({ places, items, onChange, onItems, onError }: { places: Place[]
         }}
       >
         <Input aria-label="New room" placeholder="Add a room, e.g. Kitchen" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-        <Button size="sm" type="submit" variant="secondary" disabled={!name.trim()}>
+        <Button size="sm" type="submit" variant="secondary" disabled={!name.trim()} reason="Type a name for the place first">
           Add
         </Button>
       </form>

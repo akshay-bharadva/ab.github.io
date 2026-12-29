@@ -6,7 +6,7 @@ import { deleteRow, insertRow, listRows, updateRow } from "@/lib/os/db";
 import { FREE_STORAGE, folderPath, formatBytes, kindOf, matchesFile, MAX_FILE, uniqueName, usage, type DriveFile, type FileKind, type Folder } from "@/lib/os/drive";
 import { fileUrl, fileUrls, prepare, removeFile, upload } from "@/lib/os/drive-store";
 import { Shell } from "../admin-shell";
-import { Button, cx, Drawer, EmptyState, IconButton, Input, PageHead, Select, Skeleton, Textarea, Toggle } from "../admin-ui";
+import { Button, cx, Drawer, EmptyState, IconButton, Input, PageHead, SaveState, Select, Skeleton, Textarea, Toggle, useSaveStatus } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -183,7 +183,7 @@ export function DriveScreen() {
                 New folder
               </Button>
             )}
-            <Button size="sm" icon={<Upload className="size-3.5" />} onClick={() => picker.current?.click()} disabled={searching}>
+            <Button size="sm" icon={<Upload className="size-3.5" />} onClick={() => picker.current?.click()} disabled={searching} reason="Clear the search to upload into this folder">
               Upload
             </Button>
             <input
@@ -220,7 +220,7 @@ export function DriveScreen() {
           {files === null ? (
             <Skeleton className="h-48" />
           ) : visibleFolders.length + visibleFiles.length === 0 ? (
-            <EmptyState icon={<Upload className="size-5" />} title={searching ? "No files match" : here ? "This folder is empty" : "Nothing here yet"}>
+            <EmptyState icon={<Upload className="size-5" />} title={searching ? "No files match" : here ? "This folder is empty" : "Nothing here yet"} action={searching ? <Button size="sm" variant="secondary" onClick={() => setQuery("")}>Clear the search</Button> : <Button size="sm" variant="secondary" icon={<Upload className="size-3.5" />} onClick={() => picker.current?.click()}>Upload files</Button>}>
               {!searching && "Upload files, or drag them onto this page. Up to 50 MB each."}
             </EmptyState>
           ) : (
@@ -378,23 +378,32 @@ function Preview({ file, folders, onClose, onSaved, onRemoved, onError }: { file
     };
   }, [file, kind, ready, onError]);
 
-  const save = async (patch: Partial<DriveFile>) => {
-    try {
-      onSaved((await updateRow("files", file.id, patch)) as DriveFile);
-    } catch (e) {
-      onError(e);
-    }
-  };
+  const { status, track } = useSaveStatus(file.id);
+  const save = (patch: Partial<DriveFile>) =>
+    track(
+      (async () => {
+        try {
+          onSaved((await updateRow("files", file.id, patch)) as DriveFile);
+          return true;
+        } catch (e) {
+          onError(e);
+          return false;
+        }
+      })(),
+    );
 
   const moveTargets = folders.filter((f) => f.id !== file.folder_id).map((f) => ({ id: f.id, label: folderPath(folders, f.id).map((x) => x.name).join(" / ") })).sort((a, b) => a.label.localeCompare(b.label));
 
   return (
-    <Drawer label={`${file.name} details`} onClose={onClose} testId="preview">
+    <Drawer label={`${file.name} details`} onClose={onClose} testId="preview" status={status}>
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[13.5px] font-semibold">{file.name}</p>
-        <IconButton label="Close preview" onClick={onClose}>
-          <X className="size-4" />
-        </IconButton>
+        <div className="flex shrink-0 items-center gap-1">
+          <SaveState />
+          <IconButton label="Close preview" onClick={onClose}>
+            <X className="size-4" />
+          </IconButton>
+        </div>
       </div>
       <div className="space-y-4 p-4">
         <div className="grid min-h-32 place-items-center overflow-hidden rounded-lg bg-a-sunken" data-kind={kind}>
@@ -469,7 +478,7 @@ function Preview({ file, folders, onClose, onSaved, onRemoved, onError }: { file
           }}
         >
           <Input aria-label="File name" value={name} maxLength={255} onChange={(e) => setName(e.target.value)} />
-          <Button type="submit" variant="secondary" size="sm" disabled={!name.trim() || name.trim() === file.name}>
+          <Button type="submit" variant="secondary" size="sm" disabled={!name.trim() || name.trim() === file.name} reason="Type a different name first">
             Rename
           </Button>
         </form>

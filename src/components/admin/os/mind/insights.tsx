@@ -144,7 +144,7 @@ function Insights() {
         {view.urges.total < MIN_URGES ? (
           <p className="text-[13px] text-a-muted" data-testid="urge-times">
             Shown after {MIN_URGES} logged urges in this time; there {view.urges.total === 1 ? "is" : "are"} {view.urges.total}.{" "}
-            <Link href="/admin/mind/urges/" className="text-a-accent hover:underline">
+            <Link href="/admin/mind/urges/" className="text-a-accent underline decoration-a-accent/40 underline-offset-2 hover:decoration-a-accent">
               Open Urges
             </Link>
           </p>

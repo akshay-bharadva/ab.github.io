@@ -704,17 +704,18 @@ export function TimelineLayout(p: LayoutProps) {
   );
 }
 
+// Bar fill and the ink for the title on it: dark ink reads on every one of these fills (at least 4.5:1).
 const BAR_COLOR: Record<string, string> = {
-  none: "bg-a-accent",
-  gray: "bg-zinc-400",
-  red: "bg-red-500",
-  orange: "bg-orange-500",
-  amber: "bg-amber-500",
-  green: "bg-green-600",
-  teal: "bg-teal-600",
-  blue: "bg-blue-500",
-  violet: "bg-violet-500",
-  pink: "bg-pink-500",
+  none: "bg-a-accent text-a-on-accent",
+  gray: "bg-zinc-400 text-zinc-950",
+  red: "bg-red-500 text-zinc-950",
+  orange: "bg-orange-500 text-zinc-950",
+  amber: "bg-amber-500 text-zinc-950",
+  green: "bg-green-500 text-zinc-950",
+  teal: "bg-teal-500 text-zinc-950",
+  blue: "bg-blue-500 text-zinc-950",
+  violet: "bg-violet-400 text-zinc-950",
+  pink: "bg-pink-500 text-zinc-950",
 };
 
 /**
@@ -768,7 +769,7 @@ function TimelineBar({ t, bar, color, onOpen, onPatch }: { t: Task; bar: ReturnT
       }}
       style={{ left: offset * DAY + (bar.point ? DAY / 2 - 7 : 2), width: bar.point ? 14 : span * DAY - 4 }}
       className={cx(
-        "absolute top-1/2 -translate-y-1/2 cursor-grab touch-none text-[11px] font-medium text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-a-text active:cursor-grabbing",
+        "absolute top-1/2 -translate-y-1/2 cursor-grab touch-none text-[11px] font-medium shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-a-text active:cursor-grabbing",
         bar.point ? "size-3.5 rotate-45 rounded-[3px]" : "h-6 truncate rounded-md px-2 leading-6",
         BAR_COLOR[color ?? "none"],
         !isOpen(t) && "opacity-50",

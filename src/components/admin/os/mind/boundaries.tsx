@@ -178,7 +178,7 @@ function NewBoundary({ onAdd }: { onAdd: (row: Pick<Boundary, "title" | "script"
     >
       <Input aria-label="Boundary" placeholder="My boundary" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
       <Input aria-label="What I'll say" placeholder="What I’ll say" value={script} maxLength={1000} onChange={(e) => setScript(e.target.value)} />
-      <Button type="submit" variant="secondary" disabled={!title.trim()} icon={<Plus className="size-3.5" />}>
+      <Button type="submit" variant="secondary" disabled={!title.trim()} reason="Write the boundary first" icon={<Plus className="size-3.5" />}>
         Add
       </Button>
     </form>
@@ -330,7 +330,7 @@ function LogMoment({ boundaries, people, today, onLogged, onError }: { boundarie
           </div>
         </div>
         <Input aria-label="Next time I’ll" placeholder="Next time I’ll… (optional)" maxLength={1000} value={next} onChange={(e) => setNext(e.target.value)} />
-        <Button type="submit" disabled={!boundary || !response}>
+        <Button type="submit" disabled={!boundary || !response} reason="Pick the boundary and how it went first">
           Log it
         </Button>
       </form>

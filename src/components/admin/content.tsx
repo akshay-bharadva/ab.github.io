@@ -216,7 +216,7 @@ type Bind = (key: string) => {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3 border-b border-a-line px-4 py-4 last:border-b-0">
-      <h3 className="text-[11.5px] font-medium tracking-wide text-a-faint uppercase">{title}</h3>
+      <h2 className="text-[11.5px] font-medium tracking-wide text-a-faint uppercase">{title}</h2>
       {children}
     </section>
   );
@@ -442,6 +442,7 @@ export function ContentEditor({ kind }: { kind: Kind }) {
         className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]"
       >
         <div className="min-w-0 space-y-4">
+          <h1 className="sr-only">{isNew ? `New ${l.one}` : `Edit ${l.one}: ${form.title || "Untitled"}`}</h1>
           {problem && <Notice tone="bad">{problem}</Notice>}
           <div className="flex items-center gap-2 text-[12.5px] text-a-muted">
             {isNew ? <span>Draft · not saved yet</span> : <StatusBadge status={savedStatus} />}

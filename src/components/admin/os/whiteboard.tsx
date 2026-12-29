@@ -104,7 +104,7 @@ function Boards() {
       {boards === null ? (
         !error && <Skeleton className="h-40" />
       ) : boards.length === 0 ? (
-        <EmptyState icon={<PenTool className="size-5" />} title="No boards yet">
+        <EmptyState icon={<PenTool className="size-5" />} title="No boards yet" action={<Button size="sm" variant="secondary" icon={<Plus className="size-3.5" />} onClick={create}>New board</Button>}>
           Start one for a plan, a diagram, or just to think with a pen.
         </EmptyState>
       ) : (

@@ -223,6 +223,7 @@ export function ReviewScreen() {
                 label="Next week"
                 onClick={() => setMonday((m) => addDaysIso(m, 7))}
                 disabled={thisWeek}
+                reason="This is the current week"
               >
                 <ChevronRight className="size-4" />
               </IconButton>
@@ -918,7 +919,7 @@ function WheelCard({
           Not rated yet.{" "}
           <Link
             href="/admin/mind/wheel/"
-            className="text-a-accent hover:underline"
+            className="text-a-accent underline decoration-a-accent/40 underline-offset-2 hover:decoration-a-accent"
           >
             Rate the areas of your life
           </Link>{" "}

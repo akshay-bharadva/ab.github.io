@@ -77,14 +77,15 @@ export async function analyticsSuite(ctx) {
   await b.waitFor(`!!document.querySelector('[data-testid=views-chart]')`);
   const expected30 = past.filter((_, k) => k + 1 <= 29).reduce((a, v) => a + v.views, 0) + 2; // + today's two visits
   const stats = await text("[data-testid=site-stats]");
-  const views = (t) => Number(/([\d,]+)\s+views/.exec(t)?.[1].replace(/,/g, ""));
-  ctx.check("analytics: the report adds up the last 30 days", views(stats) === expected30, `${expected30} expected: ${stats.replace(/\n/g, " | ")}`);
+  // The figure whose label says "views": its value is the <dd> after that <dt>.
+  const viewsNow = () => b.eval(`Number(([...document.querySelectorAll('[data-testid=site-stats] dt')].find(d => / views|^views/.test(d.textContent))?.nextElementSibling?.textContent.match(/[\\d,]+/)?.[0] ?? '').replace(/,/g, ''))`);
+  ctx.check("analytics: the report adds up the last 30 days", (await viewsNow()) === expected30, `${expected30} expected: ${stats.replace(/\n/g, " | ")}`);
   ctx.check("analytics: a column per day", (await b.eval(`document.querySelectorAll('[data-testid=views-chart] .group').length`)) === 30);
   ctx.check("analytics: top pages, posts and referrers", (await text("[data-testid=top-pages]")).includes("/blog/first-post/") && (await text("[data-testid=top-posts]")).includes("first-post") && (await text("[data-testid=top-referrers]")).includes("news.ycombinator.com") && (await text("[data-testid=top-referrers]")).includes("google.com"));
   await b.eval(`(() => { const s = document.querySelector('select[aria-label=Range]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '7'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   const expected7 = past.filter((_, k) => k + 1 <= 6).reduce((a, v) => a + v.views, 0) + 2;
   await b.waitFor(`document.querySelectorAll('[data-testid=views-chart] .group').length === 7`);
-  ctx.check("analytics: the range can be changed", views(await text("[data-testid=site-stats]")) === expected7, `${expected7} expected: ${await text("[data-testid=site-stats]")}`);
+  ctx.check("analytics: the range can be changed", (await viewsNow()) === expected7, `${expected7} expected: ${await text("[data-testid=site-stats]")}`);
   await b.eval(`document.querySelector('[data-testid=ignore-me]').click()`);
 
   // ── Life insights ──
