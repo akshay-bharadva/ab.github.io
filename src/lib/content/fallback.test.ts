@@ -55,6 +55,14 @@ describe("withFallback", () => {
     expect(await r.post("local-post")).toMatchObject({ html: "local" });
   });
 
+  it("with emptyIsReal, an empty table means none, never the repo files", async () => {
+    const onFallback = vi.fn();
+    const r = withFallback(repo({}, "db"), local, { emptyIsReal: true, onFallback });
+    expect(await r.posts()).toEqual([]);
+    expect(await r.post("local-post")).toBeNull();
+    expect(onFallback).not.toHaveBeenCalled();
+  });
+
   it("keeps list and detail on the same source", async () => {
     const db = repo(
       {

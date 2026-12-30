@@ -7,7 +7,7 @@
   "scripts": {
     "predev": "node scripts/copy-excalidraw-assets.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/copy-excalidraw-assets.mjs",
+    "prebuild": "node scripts/copy-excalidraw-assets.mjs && node scripts/clear-fetch-cache.mjs",
     "build": "next build && node scripts/fix-export-segments.mjs",
     "preview": "npx serve out",
     "lint": "eslint",

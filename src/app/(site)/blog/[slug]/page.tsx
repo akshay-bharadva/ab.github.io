@@ -5,13 +5,13 @@ import { Container } from "@/components/site-chrome";
 import { PostArticle } from "@/components/articles";
 import { LiveArticle } from "@/components/live-article";
 import { getRepo } from "@/lib/content";
+import { slugParams } from "@/lib/content/static-params";
 import { absoluteUrl } from "@/lib/site-url";
 
 export const dynamicParams = false;
 
 export async function generateStaticParams() {
-  const posts = await getRepo().posts();
-  return posts.map((p) => ({ slug: p.slug }));
+  return slugParams(await getRepo().posts());
 }
 
 export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): Promise<Metadata> {
