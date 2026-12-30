@@ -3,6 +3,9 @@
 //
 //   npm run seed:supabase            (or npm run supabase:seed)
 //   npm run seed:supabase -- --dry-run   shows what would be written
+//   npm run seed:supabase -- --from seed/content   reads another folder laid out
+//       like content/: keep your real content out of git (seed/ is ignored)
+//       and build with CONTENT_SOURCE=database (README → Keep your content private)
 //
 // Reads SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SECRET_KEY
 // from the environment, .env.local or .env, in that order of priority.
@@ -12,13 +15,9 @@
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import matter from "gray-matter";
-import { about } from "../content/about";
-import { home } from "../content/home";
-import { now } from "../content/now";
-import { site } from "../content/site";
-import { uses } from "../content/uses";
 
 import {
   aboutSchema,
@@ -31,8 +30,7 @@ import {
   usesSchema,
 } from "../src/lib/content/schemas";
 
-/** Highest version in supabase/migrations/ (app.schema_version). */
-const LATEST_SCHEMA = 24;
+import { LATEST_SCHEMA_VERSION as LATEST_SCHEMA } from "../src/lib/schema-version";
 
 const root = path.resolve(import.meta.dirname, "..");
 
@@ -47,6 +45,16 @@ for (const file of [".env.local", ".env"]) {
 // Node on Windows (libuv "UV_HANDLE_CLOSING" assertion).
 async function main(): Promise<number> {
   const dryRun = process.argv.includes("--dry-run");
+  const fromAt = process.argv.indexOf("--from");
+  const contentDir = path.resolve(root, fromAt > 0 && process.argv[fromAt + 1] ? process.argv[fromAt + 1] : "content");
+  const missingFile = ["site.ts", "home.ts", "about.ts", "now.ts", "uses.ts"].find((f) => !existsSync(path.join(contentDir, f)));
+  if (missingFile) {
+    console.error(`✗ ${path.relative(root, contentDir) || "."} has no ${missingFile}: --from needs a folder laid out like content/.`);
+    return 1;
+  }
+  const load = async <T,>(file: string, name: string): Promise<T> => (await import(pathToFileURL(path.join(contentDir, file)).href))[name] as T;
+  const [site, home, about, now, uses] = await Promise.all([load("site.ts", "site"), load("home.ts", "home"), load("about.ts", "about"), load("now.ts", "now"), load("uses.ts", "uses")]);
+  console.log(`Reading ${path.relative(root, contentDir) || "content"}/`);
   const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.trim();
   const key = process.env.SUPABASE_SECRET_KEY?.trim();
   if (!url || !key) {
@@ -84,7 +92,7 @@ async function main(): Promise<number> {
   }
 
   async function collection(dir: string) {
-    const full = path.join(root, "content", dir);
+    const full = path.join(contentDir, dir);
     const names = (await readdir(full)).filter((n) => n.endsWith(".md"));
     return Promise.all(
       names.map(async (n) => {

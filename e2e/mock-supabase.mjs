@@ -829,7 +829,7 @@ http
         messages_total: db.messages.length,
         last_heartbeat: "2026-12-09T06:17:00+00:00",
         last_backup: lastBackup,
-        schema_version: 5,
+        schema_version: 26, // = LATEST_SCHEMA_VERSION (src/lib/schema-version.ts; a test keeps them equal)
         security_problems: [],
       });
     }
@@ -845,7 +845,7 @@ http
     }
     if (url.pathname === "/rest/v1/rpc/site_health") {
       return send(res, 200, {
-        schema_version: 5,
+        schema_version: 26, // = LATEST_SCHEMA_VERSION (src/lib/schema-version.ts; a test keeps them equal)
         modules: { documents: [], projects: db.projects.length > 0, posts: db.posts.length > 0 },
       });
     }

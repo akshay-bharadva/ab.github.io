@@ -13,22 +13,41 @@ function logOnce(message: string) {
   console.info(`[content] ${message}`);
 }
 
+/**
+ * CONTENT_SOURCE=database: your content lives only in Supabase and content/
+ * holds the example files. Then a build that would fall back to them (the
+ * database paused, unreachable, out of date or empty) stops with the reason,
+ * instead of publishing someone else's example site over yours. The site
+ * already deployed stays up.
+ */
+const databaseOnly = () => process.env.CONTENT_SOURCE === "database";
+
+function refuse(what: string): never {
+  throw new Error(`[content] CONTENT_SOURCE=database, but ${what}. Stopping rather than publishing the example files in content/. Wake or fix the database (or unset CONTENT_SOURCE) and build again.`);
+}
+
 function createRepo(): ContentRepository {
   const local = createLocalRepo();
   const env = readSupabaseEnv();
   if (!env) {
+    if (databaseOnly()) refuse("Supabase is not configured for this build");
     logOnce("static mode: Supabase is not configured, using content/ files");
     return local;
   }
   return lazyRepo(async () => {
     const probe = await probeSupabase(env);
     if (!probe.ok) {
+      if (databaseOnly()) refuse(`the database can't be used (${probe.reason})`);
       logOnce(`static mode: ${probe.reason}. Using content/ files.`);
       return local;
     }
     logOnce(`live mode: Supabase schema v${probe.schemaVersion}, falling back to content/ per item`);
     return withFallback(createSupabaseRepo(env), local, {
-      onFallback: (method, reason) => logOnce(`${method}: using content/ (${reason instanceof Error ? reason.message : String(reason)})`),
+      onFallback: (method, reason) => {
+        const why = reason instanceof Error ? reason.message : String(reason);
+        if (databaseOnly()) refuse(`"${method}" couldn't be read from the database (${why})`);
+        logOnce(`${method}: using content/ (${why})`);
+      },
     });
   });
 }

@@ -39,6 +39,16 @@ Everything is placeholder content. Edit these files; the build validates them an
 
 Frontmatter fields are defined in `src/lib/content/schemas.ts`. Put images in `public/media/` and reference them as `/media/name.png`; the base path is added for you.
 
+### Keep your content private
+
+Forked the repo publicly but don't want your own content in it? Keep it in the database instead:
+
+1. Copy `content/` to `seed/content/` (`seed/` is gitignored) and make it yours there.
+2. Set up Supabase (below), then load it: `npm run seed:supabase -- --from seed/content`.
+3. In the repository, **Settings → Secrets and variables → Actions → Variables**, add `CONTENT_SOURCE` = `database`.
+
+`content/` keeps the examples. With `CONTENT_SOURCE=database`, a deploy that can't read your content from the database (paused, unreachable, empty) stops with the reason instead of publishing the examples, and the site already online stays as it was.
+
 ## Themes
 
 Four themes share the same content: **Minimal**, **Field Notes**, **Cyber** and **Aurora**.

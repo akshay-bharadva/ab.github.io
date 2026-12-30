@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { adminClient, friendlyAuthError } from "@/lib/admin/client";
 import { listItems, listMessages, type ListRow, type Message } from "@/lib/admin/content";
 import { daysSince, timeAgo } from "@/lib/admin/time";
+import { LATEST_SCHEMA_VERSION, missingMigrations } from "@/lib/schema-version";
 import { Shell } from "./admin-shell";
 import { Badge, Button, buttonClass, Card, cx, EmptyState, Figures, Notice, PageHead, Skeleton, StatusBadge } from "./admin-ui";
 import { CAPTURED, CaptureBox } from "./os/capture";
@@ -67,6 +68,7 @@ export function DashboardScreen() {
 
   if (screen !== "ready") return <GateNotice screen={screen} error={gateError} />;
   const stale = data ? daysSince(data.last_heartbeat) > 4 : false;
+  const behind = data ? missingMigrations(data.schema_version) : [];
 
   return (
     <Shell title="Site overview" crumbs={[{ label: "Site" }]}>
@@ -116,8 +118,9 @@ export function DashboardScreen() {
                 Keep-alive {data.last_heartbeat ? timeAgo(data.last_heartbeat) : "has never run"}
               </span>
               <BackupStatus backup={data.last_backup} />
-              <span className="flex items-center gap-2 text-a-muted">
+              <span className={cx("flex items-center gap-2", behind.length ? "text-a-warn" : "text-a-muted")}>
                 <Database className="size-4" /> Schema v{data.schema_version}
+                {behind.length > 0 && `, ${behind.length} update${behind.length > 1 ? "s" : ""} to run`}
               </span>
             </>
           )}
@@ -125,6 +128,13 @@ export function DashboardScreen() {
       </PageHead>
 
       <Notice tone="bad">{error}</Notice>
+      {behind.length > 0 && (
+        <div className="mb-4">
+          <Notice tone="warn" title={`The database is behind this version of the app (v${data?.schema_version}, needs v${LATEST_SCHEMA_VERSION})`}>
+            Open the Supabase SQL Editor and run the newer files in <code>supabase/migrations/</code>, oldest first (they set versions {behind.join(", ")}). Until then some screens may not work.
+          </Notice>
+        </div>
+      )}
       {data && data.security_problems.length > 0 && (
         <div className="mb-4">
           <Notice tone="bad" title="Fix before adding private data">
