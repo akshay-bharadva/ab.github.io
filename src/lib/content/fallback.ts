@@ -5,6 +5,11 @@ type Options = {
   timeoutMs?: number;
   /** Told about every fallback, so builds can log why. */
   onFallback?: (method: string, reason: unknown) => void;
+  /**
+   * An empty table is the real answer (none yet), not a reason to use the
+   * repo files. For CONTENT_SOURCE=database, where those files are examples.
+   */
+  emptyIsReal?: boolean;
 };
 
 function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
@@ -24,10 +29,11 @@ function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
  *  - Singletons (site, home, …): primary if it answers with valid data, else fallback.
  *  - Collections (projects, posts): one source per collection, decided on the
  *    first call. Primary wins if it answers AND has at least one item; an empty
- *    or failing table means the repo files are used. List and detail pages then
- *    always agree, so every listed slug has a page.
+ *    or failing table means the repo files are used (with emptyIsReal, only a
+ *    failing one). List and detail pages then always agree, so every listed
+ *    slug has a page.
  */
-export function withFallback(primary: ContentRepository, fallback: ContentRepository, { timeoutMs = 8000, onFallback }: Options = {}): ContentRepository {
+export function withFallback(primary: ContentRepository, fallback: ContentRepository, { timeoutMs = 8000, onFallback, emptyIsReal = false }: Options = {}): ContentRepository {
   async function attempt<T>(method: string, run: (r: ContentRepository) => Promise<T>): Promise<T> {
     try {
       return await withTimeout(run(primary), timeoutMs, method);
@@ -47,7 +53,7 @@ export function withFallback(primary: ContentRepository, fallback: ContentReposi
       (source ??= (async () => {
         try {
           const items = await withTimeout(list(primary), timeoutMs, name);
-          if (items.length > 0) return { repo: primary, items };
+          if (items.length > 0 || emptyIsReal) return { repo: primary, items };
           onFallback?.(name, new Error("no published items in the database"));
         } catch (e) {
           onFallback?.(name, e);

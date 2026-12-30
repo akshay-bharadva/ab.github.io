@@ -5,13 +5,13 @@ import { Container } from "@/components/site-chrome";
 import { ProjectArticle } from "@/components/articles";
 import { LiveArticle } from "@/components/live-article";
 import { getRepo } from "@/lib/content";
+import { slugParams } from "@/lib/content/static-params";
 
 // Static export: every slug is known at build time (tier 1 in docs/ARCHITECTURE.md §2).
 export const dynamicParams = false;
 
 export async function generateStaticParams() {
-  const projects = await getRepo().projects();
-  return projects.map((p) => ({ slug: p.slug }));
+  return slugParams(await getRepo().projects());
 }
 
 export async function generateMetadata({ params }: PageProps<"/work/[slug]">): Promise<Metadata> {

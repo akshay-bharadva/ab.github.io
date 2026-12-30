@@ -16,9 +16,9 @@ function logOnce(message: string) {
 /**
  * CONTENT_SOURCE=database: your content lives only in Supabase and content/
  * holds the example files. Then a build that would fall back to them (the
- * database paused, unreachable, out of date or empty) stops with the reason,
+ * database paused, unreachable or out of date) stops with the reason,
  * instead of publishing someone else's example site over yours. The site
- * already deployed stays up.
+ * already deployed stays up. An empty table is fine: no posts yet means none.
  */
 const databaseOnly = () => process.env.CONTENT_SOURCE === "database";
 
@@ -43,6 +43,8 @@ function createRepo(): ContentRepository {
     }
     logOnce(`live mode: Supabase schema v${probe.schemaVersion}, falling back to content/ per item`);
     return withFallback(createSupabaseRepo(env), local, {
+      // No posts in the database means no posts, not the example ones.
+      emptyIsReal: databaseOnly(),
       onFallback: (method, reason) => {
         const why = reason instanceof Error ? reason.message : String(reason);
         if (databaseOnly()) refuse(`"${method}" couldn't be read from the database (${why})`);

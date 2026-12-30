@@ -47,7 +47,7 @@ Forked the repo publicly but don't want your own content in it? Keep it in the d
 2. Set up Supabase (below), then load it: `npm run seed:supabase -- --from seed/content`.
 3. In the repository, **Settings → Secrets and variables → Actions → Variables**, add `CONTENT_SOURCE` = `database`.
 
-`content/` keeps the examples. With `CONTENT_SOURCE=database`, a deploy that can't read your content from the database (paused, unreachable, empty) stops with the reason instead of publishing the examples, and the site already online stays as it was.
+`content/` keeps the examples. With `CONTENT_SOURCE=database`, a deploy that can't read your content from the database (paused, unreachable, out of date) stops with the reason instead of publishing the examples, and the site already online stays as it was. A table with nothing published yet (no posts, say) is fine: the site shows none.
 
 ## Themes
 

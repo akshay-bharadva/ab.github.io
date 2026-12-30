@@ -81,7 +81,7 @@ const env = {
 try {
   if (!process.argv.includes("--no-build")) {
     console.log("building in live mode…");
-    const build = spawnSync("node scripts/copy-excalidraw-assets.mjs && npx next build && node scripts/fix-export-segments.mjs", {
+    const build = spawnSync("node scripts/copy-excalidraw-assets.mjs && node scripts/clear-fetch-cache.mjs && npx next build && node scripts/fix-export-segments.mjs", {
       cwd: root,
       shell: true,
       encoding: "utf8",

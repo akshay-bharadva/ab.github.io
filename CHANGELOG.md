@@ -16,6 +16,8 @@ Notable changes, newest first. Database changes say which schema version they br
 
 - `npm run typecheck` works on a fresh clone: it generates Next's route types first (CI and deploy failed without them).
 - Money suggests a bill paid every 30 days, even when two payments fall in one calendar month.
+- Builds no longer replay weeks-old database answers from Next's fetch cache (`.next/cache/fetch-cache`), which could show an old schema version, miss new documents or list archived posts. It's emptied before each build.
+- A site with no published posts (or projects) builds: the export used to fail on an empty `/blog/[slug]`. With `CONTENT_SOURCE=database`, an empty table means none, not the example files.
 
 ## 0.1.0
 
