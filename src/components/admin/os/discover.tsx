@@ -451,10 +451,10 @@ function TryList() {
                   </Button>
                 </div>
                 {openId === t.id && (
-                  <Drawer label={`${t.title} details`} onClose={() => setOpenId(null)} status={saving.status}>
+                  <Drawer label={`${t.title} details`} onClose={() => setOpenId(null)} status={saving.status} onRetry={saving.retry}>
                     <DrawerHead title={t.title} onClose={() => setOpenId(null)} />
                     <div className="p-4">
-                      <TryEditor t={t} onPatch={(c) => saving.track(patch(t.id, c))} onDelete={async () => {
+                      <TryEditor t={t} onPatch={(c) => saving.track(() => patch(t.id, c))} onDelete={async () => {
                         try {
                           await deleteRow("try_list", t.id);
                           setList((xs) => xs?.filter((x) => x.id !== t.id) ?? null);

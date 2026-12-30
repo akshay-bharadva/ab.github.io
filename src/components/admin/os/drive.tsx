@@ -6,7 +6,7 @@ import { deleteRow, insertRow, listRows, updateRow } from "@/lib/os/db";
 import { FREE_STORAGE, folderPath, formatBytes, kindOf, matchesFile, MAX_FILE, uniqueName, usage, type DriveFile, type FileKind, type Folder } from "@/lib/os/drive";
 import { fileUrl, fileUrls, prepare, removeFile, upload } from "@/lib/os/drive-store";
 import { Shell } from "../admin-shell";
-import { Button, cx, Drawer, EmptyState, IconButton, Input, PageHead, SaveState, Select, Skeleton, Textarea, Toggle, useSaveStatus } from "../admin-ui";
+import { Button, CloseButton, cx, Drawer, EmptyState, IconButton, Input, PageHead, SaveState, Select, Skeleton, Textarea, Toggle, useSaveStatus } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -378,31 +378,27 @@ function Preview({ file, folders, onClose, onSaved, onRemoved, onError }: { file
     };
   }, [file, kind, ready, onError]);
 
-  const { status, track } = useSaveStatus(file.id);
+  const { status, track, retry } = useSaveStatus(file.id);
   const save = (patch: Partial<DriveFile>) =>
-    track(
-      (async () => {
-        try {
-          onSaved((await updateRow("files", file.id, patch)) as DriveFile);
-          return true;
-        } catch (e) {
-          onError(e);
-          return false;
-        }
-      })(),
-    );
+    track(async () => {
+      try {
+        onSaved((await updateRow("files", file.id, patch)) as DriveFile);
+        return true;
+      } catch (e) {
+        onError(e);
+        return false;
+      }
+    });
 
   const moveTargets = folders.filter((f) => f.id !== file.folder_id).map((f) => ({ id: f.id, label: folderPath(folders, f.id).map((x) => x.name).join(" / ") })).sort((a, b) => a.label.localeCompare(b.label));
 
   return (
-    <Drawer label={`${file.name} details`} onClose={onClose} testId="preview" status={status}>
+    <Drawer label={`${file.name} details`} onClose={onClose} testId="preview" status={status} onRetry={retry}>
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[13.5px] font-semibold">{file.name}</p>
         <div className="flex shrink-0 items-center gap-1">
           <SaveState />
-          <IconButton label="Close preview" onClick={onClose}>
-            <X className="size-4" />
-          </IconButton>
+          <CloseButton label="Close preview" onClose={onClose} />
         </div>
       </div>
       <div className="space-y-4 p-4">

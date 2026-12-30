@@ -425,34 +425,57 @@ export function OtpInput({ value, onChange, onComplete, autoFocus = true, invali
 /** Where a drawer's changes stand. "auto" drawers save each change as it is made. */
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
-type DrawerCtx = { status?: SaveStatus; close: () => void; setDirty: (d: boolean) => void };
+type DrawerCtx = { status?: SaveStatus; retry?: () => void; close: () => void; setDirty: (d: boolean) => void };
 const DrawerContext = createContext<DrawerCtx | null>(null);
 
 /**
- * For a drawer that saves as you go: wrap each save in track(), pass status to
- * the Drawer, and its header shows "Saving…", "Saved" or "Not saved". A save
- * that resolves to false (it caught its own error) counts as not saved. `key`
- * is the record's id: open another record and the status starts over.
+ * For a drawer that saves as you go: wrap each save in track(), pass status
+ * and retry to the Drawer, and its header shows "Saving…", "Saved" or "Not
+ * saved". A save that resolves to false (it caught its own error) counts as
+ * not saved. `key` is the record's id: open another record and the status
+ * starts over.
+ *
+ * Give track() a function rather than a promise and a failed save is kept:
+ * the header offers Try again, the save is tried again by itself when the
+ * browser comes back online, and the status stays "Not saved" until every
+ * kept save has gone through, so a later success can't hide an earlier loss.
  */
 export function useSaveStatus(key?: string) {
   const [st, setSt] = useState<{ key?: string; status: SaveStatus }>({ key, status: "idle" });
   const last = useRef(0);
+  const failed = useRef<{ key?: string; jobs: (() => unknown)[] }>({ key, jobs: [] });
   const track = useCallback(
-    async <T,>(work: Promise<T> | T): Promise<T> => {
+    async <T,>(work: Promise<T> | T | (() => Promise<T> | T)): Promise<T> => {
       const id = ++last.current;
+      if (failed.current.key !== key) failed.current = { key, jobs: [] };
+      const jobs = failed.current.jobs;
+      const job = typeof work === "function" ? (work as () => Promise<T> | T) : null;
       setSt({ key, status: "saving" });
+      let ok = false;
       try {
-        const r = await work;
-        if (id === last.current) setSt({ key, status: r === false ? "error" : "saved" });
+        const r = (await (job ? job() : work)) as T;
+        ok = r !== false;
         return r;
-      } catch (e) {
-        if (id === last.current) setSt({ key, status: "error" });
-        throw e;
+      } finally {
+        if (job) {
+          const at = jobs.indexOf(job);
+          if (ok && at >= 0) jobs.splice(at, 1);
+          if (!ok && at < 0) jobs.push(job);
+        }
+        if (id === last.current) setSt({ key, status: ok && jobs.length === 0 ? "saved" : "error" });
       }
     },
     [key],
   );
-  return { status: st.key === key ? st.status : ("idle" as SaveStatus), track };
+  const retry = useCallback(async () => {
+    for (const job of [...failed.current.jobs]) await track(job).catch(() => undefined);
+  }, [track]);
+  useEffect(() => {
+    const back = () => void (failed.current.jobs.length && retry());
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, [retry]);
+  return { status: st.key === key ? st.status : ("idle" as SaveStatus), track, retry };
 }
 
 /** A form inside a drawer reports unsaved edits, so closing asks first. */
@@ -489,12 +512,15 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * clicking away into another row) and asks before throwing the edits away.
  * As a sheet, or while holding edits, it is a modal dialog: Tab stays inside.
  */
-export function Drawer({ label, onClose, children, testId, status, dirty: dirtyProp = false }: { label: string; onClose: () => void; children: React.ReactNode; testId?: string; status?: SaveStatus; dirty?: boolean }) {
+export function Drawer({ label, onClose, children, testId, status, onRetry, dirty: dirtyProp = false }: { label: string; onClose: () => void; children: React.ReactNode; testId?: string; status?: SaveStatus; onRetry?: () => void; dirty?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [childDirty, setChildDirty] = useState(false);
   const [asking, setAsking] = useState(false);
   const wide = useWide();
-  const dirty = dirtyProp || childDirty;
+  const edited = dirtyProp || childDirty;
+  // A change that didn't save holds the drawer just like an unsaved form.
+  const lost = status === "error";
+  const dirty = edited || lost;
   const modal = !wide || dirty;
   const close = useCallback(() => (dirty ? setAsking(true) : onClose()), [dirty, onClose]);
   useEffect(() => {
@@ -516,7 +542,14 @@ export function Drawer({ label, onClose, children, testId, status, dirty: dirtyP
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [close, asking]);
-  const value = useMemo<DrawerCtx>(() => ({ status, close, setDirty: setChildDirty }), [status, close]);
+  useEffect(() => {
+    if (!dirty) return;
+    // Closing or reloading the tab asks too (the browser words it).
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  const value = useMemo<DrawerCtx>(() => ({ status, retry: onRetry, close, setDirty: setChildDirty }), [status, onRetry, close]);
   // Rendered straight into <main> (still the page's main region, and inside the
   // admin theme), so no screen's own layout can box it in or draw over it.
   const host = typeof document === "undefined" ? null : (document.querySelector<HTMLElement>("main#main") ?? document.querySelector<HTMLElement>(".admin-app"));
@@ -557,20 +590,20 @@ export function Drawer({ label, onClose, children, testId, status, dirty: dirtyP
       >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-a-line-strong lg:hidden" aria-hidden />
         {children}
-        {asking && <DiscardBar onKeep={() => setAsking(false)} onDiscard={onClose} />}
+        {asking && <DiscardBar lost={lost && !edited} onKeep={() => setAsking(false)} onDiscard={onClose} />}
       </div>
     </DrawerContext.Provider>,
     host,
   );
 }
 
-function DiscardBar({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
+function DiscardBar({ lost, onKeep, onDiscard }: { lost: boolean; onKeep: () => void; onDiscard: () => void }) {
   const keep = useRef<HTMLButtonElement>(null);
   useEffect(() => keep.current?.focus(), []);
   return (
     <div role="alertdialog" aria-label="Unsaved changes" aria-describedby="drawer-discard-text" className="a-fade sticky bottom-0 z-20 mt-auto flex flex-wrap items-center gap-2 border-t border-a-line bg-a-panel px-4 py-3 shadow-a-lg">
       <p id="drawer-discard-text" className="mr-auto text-[13px] font-medium">
-        Discard your changes?
+        {lost ? "A change didn’t save. Close and lose it?" : "Discard your changes?"}
       </p>
       <Button ref={keep} size="sm" variant="secondary" onClick={onKeep}>
         Keep editing
@@ -589,12 +622,20 @@ export function useDrawerClose(fallback: () => void) {
 
 /** "Saves as you go" in a drawer that does, then how the last save went. */
 export function SaveState() {
-  const status = useContext(DrawerContext)?.status;
+  const ctx = useContext(DrawerContext);
+  const status = ctx?.status;
   if (status === undefined) return null;
   const text = { idle: "Saves as you go", saving: "Saving…", saved: "Saved", error: "Not saved" }[status];
   return (
-    <span role="status" className={cx("shrink-0 text-[12px]", status === "error" ? "font-medium text-a-bad" : "text-a-faint")} data-save-state={status}>
-      {text}
+    <span className="flex shrink-0 items-center gap-1.5">
+      <span role="status" className={cx("text-[12px]", status === "error" ? "font-medium text-a-bad" : "text-a-faint")} data-save-state={status}>
+        {text}
+      </span>
+      {status === "error" && ctx?.retry && (
+        <Button size="sm" variant="secondary" onClick={ctx.retry}>
+          Try again
+        </Button>
+      )}
     </span>
   );
 }

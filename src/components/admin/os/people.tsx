@@ -1,13 +1,13 @@
 "use client";
 
-import { Cake, Mail, MessageCircle, Phone, Plus, Search, Trash2, UserPlus, Users, X } from "lucide-react";
+import { Cake, Mail, MessageCircle, Phone, Plus, Search, Trash2, UserPlus, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { deleteRow, insertRow, listAll, listRows, updateRow } from "@/lib/os/db";
 import { daysBetween, formatDay, fromNow } from "@/lib/os/memories";
 import { contactHref, dayKey, type MindEntry } from "@/lib/os/mind";
 import { dueToReach, energy, ENERGY_LABEL, FEELINGS, KINDS, lastContact, mutuality, MUTUAL_LABEL, nextBirthday, REACH_OPTIONS, upcomingBirthdays, type Initiated, type Interaction, type InteractionKind, type Person } from "@/lib/os/people";
 import { Shell } from "../admin-shell";
-import { Button, Card, cx, Drawer, EmptyState, Field, focusField, IconButton, Input, PageHead, SaveState, Select, Skeleton, Textarea, useSaveStatus } from "../admin-ui";
+import { Button, CloseButton, Card, cx, Drawer, EmptyState, Field, focusField, Input, PageHead, SaveState, Select, Skeleton, Textarea, useSaveStatus } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { QuickLog } from "./reach";
@@ -235,20 +235,18 @@ function PersonPanel({ person: p, log, folp, today, onClose, onSaved, onRemoved,
   const answered = folp.filter((x) => x.data.outcome === "happened" || x.data.outcome === "didnt").length;
   const sorted = [...log].sort((a, b) => b.day.localeCompare(a.day) || b.created_at.localeCompare(a.created_at));
 
-  const { status, track } = useSaveStatus(p.id);
+  const { status, track, retry } = useSaveStatus(p.id);
   const save = (patch: Partial<Person>) =>
-    track(
-      (async () => {
-        try {
-          onSaved((await updateRow("people", p.id, patch)) as Person);
-          return true;
-        } catch (err) {
-          setDraft(p);
-          onError(err);
-          return false;
-        }
-      })(),
-    );
+    // What was typed stays in the field when a save fails: Try again sends it.
+    track(async () => {
+      try {
+        onSaved((await updateRow("people", p.id, patch)) as Person);
+        return true;
+      } catch (err) {
+        onError(err);
+        return false;
+      }
+    });
   // Reads the field itself: state from the last keystroke may not have rendered yet.
   const saveText = (k: "name" | "relation" | "contact" | "notes") => (ev: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const v = ev.currentTarget.value.trim();
@@ -257,14 +255,12 @@ function PersonPanel({ person: p, log, folp, today, onClose, onSaved, onRemoved,
   };
 
   return (
-    <Drawer label={`${p.name}`} onClose={onClose} testId="person-panel" status={status}>
+    <Drawer label={`${p.name}`} onClose={onClose} testId="person-panel" status={status} onRetry={retry}>
       <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
         <p className="truncate text-[14px] font-semibold">{p.name}</p>
         <div className="flex shrink-0 items-center gap-1">
           <SaveState />
-          <IconButton label="Close" onClick={onClose}>
-            <X className="size-4" />
-          </IconButton>
+          <CloseButton label="Close" onClose={onClose} />
         </div>
       </div>
       <div className="space-y-5 p-4">

@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, ChartPie, BellRing, Sparkles, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Pin, PinOff, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, Wind, X } from "lucide-react";
+import { BarChart3, ChartPie, BellRing, Sparkles, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Pin, PinOff, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, WifiOff, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -938,6 +938,7 @@ export function Shell({
           // room for the bottom bar (and the home indicator on phones).
           className="a-main flex-1 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:py-8"
         >
+          <OfflineLine />
           {children}
         </main>
       </div>
@@ -949,6 +950,30 @@ export function Shell({
       {capture && <CaptureSheet onClose={() => setCapture(false)} />}
       {palette && <CommandPalette open onClose={() => setPalette(false)} />}
     </div>
+  );
+}
+
+// ── Offline ──────────────────────────────────────────────────────────────────
+const subscribeOnline = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+
+/** Said once, at the top of every screen, while the browser has no connection. */
+function OfflineLine() {
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  if (online) return null;
+  return (
+    <p role="status" data-offline className="mb-4 flex items-center gap-2 rounded-lg border border-a-line bg-a-sunken px-3 py-2 text-[13px]">
+      <WifiOff className="size-4 shrink-0 text-a-muted" aria-hidden />
+      <span>
+        <span className="font-medium">You’re offline.</span> <span className="text-a-muted">Changes won’t save until the connection is back; ones that fail are tried again then.</span>
+      </span>
+    </p>
   );
 }
 

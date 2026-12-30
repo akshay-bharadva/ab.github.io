@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { Priority, Project, Task, TaskDep, TaskField, TaskSection, TaskStatus } from "@/lib/os/db";
 import { blocking, canBlock, datePatch, fieldValue, mergeFields, STATUS_LABEL, subtaskProgress, subtasksOf } from "@/lib/os/task-query";
 import { isOpen } from "@/lib/os/tasks";
-import { Button, cx, Drawer, IconButton, Input, SaveState, Select, Textarea, useSaveStatus } from "../admin-ui";
+import { Button, CloseButton, cx, Drawer, Input, SaveState, Select, Textarea, useSaveStatus } from "../admin-ui";
 import { PRIORITY } from "./shared";
 import { FieldInput } from "./tasks-fields";
 
@@ -35,9 +35,9 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
   const [tags, setTags] = useState(task.tags.join(", "));
   const [confirm, setConfirm] = useState(false);
   const [sub, setSub] = useState("");
-  const { status, track } = useSaveStatus(task.id);
+  const { status, track, retry } = useSaveStatus(task.id);
   // Every change in the panel goes through here, so the header can say how saving went.
-  const save = (c: Partial<Task>) => track(onPatch(c));
+  const save = (c: Partial<Task>) => track(() => onPatch(c));
   const commit = (changes: Partial<Task>) => {
     const real = Object.fromEntries(Object.entries(changes).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(task[k as keyof Task]))) as Partial<Task>;
     if (Object.keys(real).length) save(real);
@@ -52,7 +52,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
   const candidates = deps ? canBlock(task.id, deps, all).sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || a.title.localeCompare(b.title)) : [];
 
   return (
-    <Drawer label="Task details" onClose={onClose} status={status}>
+    <Drawer label="Task details" onClose={onClose} status={status} onRetry={retry}>
       <div className="flex items-center justify-between border-b border-a-line px-4 py-2">
         {parent ? (
           <button type="button" onClick={() => onOpen(parent.id)} className="inline-flex min-w-0 items-center gap-1 text-[12px] text-a-muted hover:text-a-text">
@@ -64,9 +64,7 @@ export function TaskPanel({ task, all, projects, sections, deps, fields, onPatch
         )}
         <div className="flex shrink-0 items-center gap-1">
           <SaveState />
-          <IconButton label="Close details" onClick={onClose}>
-            <X className="size-4" />
-          </IconButton>
+          <CloseButton label="Close details" onClose={onClose} />
         </div>
       </div>
       <div className="space-y-4 p-4">

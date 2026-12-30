@@ -326,7 +326,7 @@ export function InventoryScreen() {
                             </li>
                             {openId === i.id && (
                               <li className="contents">
-                                <Drawer label={`${i.name} details`} onClose={() => setOpenId(null)} status={saving.status}>
+                                <Drawer label={`${i.name} details`} onClose={() => setOpenId(null)} status={saving.status} onRetry={saving.retry}>
                                 <DrawerHead title={i.name} onClose={() => setOpenId(null)} />
                                 <div className="p-4">
                                 <ItemEditor
@@ -336,7 +336,7 @@ export function InventoryScreen() {
                                   people={people}
                                   today={today}
                                   thumb={i.photo_id ? thumbs[i.photo_id] : undefined}
-                                  onPatch={(c) => saving.track(patch(i.id, c))}
+                                  onPatch={(c) => saving.track(() => patch(i.id, c))}
                                   onError={setError}
                                   onDelete={async () => {
                                     try {

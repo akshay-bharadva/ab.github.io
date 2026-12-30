@@ -91,10 +91,26 @@ export async function osSuite(ctx) {
   await b.eval(`document.querySelector('[role=radio][aria-label="Priority 2"]').click()`);
   await fill("#task-tags", "home, money", { blur: true });
   ctx.check("os: the task drawer says its edits are saved", Boolean(await b.waitFor(`document.querySelector('[data-drawer] [data-save-state]')?.dataset.saveState === 'saved'`, 5000)));
+
+  // ── Offline: a failed save is said, kept, guarded, and sent when back online ──
+  const saveState = () => b.eval(`document.querySelector('[data-drawer] [data-save-state]')?.dataset.saveState`);
+  const network = (offline) => b.send("Network.emulateNetworkConditions", { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await b.send("Network.enable");
+  await network(true);
+  ctx.check("os: going offline says so at the top of the screen", Boolean(await b.waitFor(`!!document.querySelector('[data-offline]')`, 3000)));
+  await fill("#task-tags", "home, money, bills", { blur: true });
+  ctx.check("os: a save that fails offline says Not saved, with Try again", Boolean(await b.waitFor(`document.querySelector('[data-drawer] [data-save-state]')?.dataset.saveState === 'error'`, 8000)) && (await b.eval(`[...document.querySelectorAll('[data-drawer] button')].some(x => x.textContent.trim() === 'Try again')`)), await saveState());
+  ctx.check("…and keeps what was typed", (await b.eval(`document.querySelector('#task-tags').value`)) === "home, money, bills");
+  await press("Close details");
+  ctx.check("…and closing asks before losing it", await has("A change didn’t save. Close and lose it?", 3000));
+  await press("Keep editing");
+  await network(false);
+  ctx.check("os: back online, the kept save goes through by itself", Boolean(await b.waitFor(`document.querySelector('[data-drawer] [data-save-state]')?.dataset.saveState === 'saved' && !document.querySelector('[data-offline]')`, 8000)), await saveState());
+  await b.send("Network.disable");
   await sleep(500);
   await open("/admin/tasks/");
   const row = await b.waitFor(`document.querySelector('[data-task="Pay rent and bills"]')?.innerText`);
-  ctx.check("os: task edits persist", Boolean(row) && row.includes("#money"), row?.replace(/\s+/g, " ") ?? (await b.eval(`[...document.querySelectorAll('[data-task]')].map(x => x.dataset.task + ':' + x.innerText.replace(/\\s+/g,' ')).join(' | ')`)));
+  ctx.check("os: task edits persist", Boolean(row) && row.includes("#money") && row.includes("#bills"), row?.replace(/\s+/g, " ") ?? (await b.eval(`[...document.querySelectorAll('[data-task]')].map(x => x.dataset.task + ':' + x.innerText.replace(/\\s+/g,' ')).join(' | ')`)));
 
   // ── Board: sticky notes in To do / Doing / Done ──
   const P = "Pay rent and bills";
