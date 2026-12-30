@@ -62,6 +62,9 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           # Optional: Web Push public key for reminders (docs/REMINDERS.md). Public by design.
           NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+          # Optional: "database" when your content lives only in Supabase. The
+          # build then stops instead of publishing the example files in content/.
+          CONTENT_SOURCE: ${{ vars.CONTENT_SOURCE }}
 
       - uses: actions/upload-pages-artifact@v3
         with:
