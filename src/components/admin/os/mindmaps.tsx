@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createContext, memo, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ConflictError } from "@/lib/admin/content";
+import { dropKept, keepUnsaved, peekKept } from "@/lib/admin/kept";
 import { deleteRow, getRow, insertRow, listTitles, updateRow } from "@/lib/os/db";
 import { addTask } from "@/lib/os/task-automation";
 import { useRuleNotice } from "./rule-notice";
@@ -14,7 +15,7 @@ import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import { addChild, addSibling, childrenOf, descendantCounts, kidsIndex, layout, MAX_NODES, neighbour, nodeWidth, outline, remove, reparent, repair, rootOf, shift, update, visible, type MapNode, type MindMap, type Placed, type Side } from "@/lib/os/mindmap";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, focusField, IconButton, Input, Notice, PageHead, Skeleton } from "../admin-ui";
+import { Button, cx, EmptyState, focusField, IconButton, Input, Notice, PageHead, Skeleton, useUnsavedGuard } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -268,7 +269,7 @@ function EditBox({ id, initial, replace, ctx }: { id: string; initial: string; r
   );
 }
 
-type Status = "saved" | "saving" | "unsaved" | "conflict";
+type Status = "saved" | "saving" | "unsaved" | "failed" | "conflict";
 type Editing = { id: string; initial: string | null } | null;
 
 /**
@@ -301,6 +302,7 @@ function Editor({ id }: { id: string }) {
   const [measured, setMeasured] = useState<Map<string, { width: number; height: number }>>(() => new Map());
   const [error, setError] = useState<unknown>(null);
   const [status, setStatus] = useState<Status>("saved");
+  const [restored, setRestored] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const past = useRef<MapNode[][]>([]);
   const future = useRef<MapNode[][]>([]);
@@ -321,13 +323,17 @@ function Editor({ id }: { id: string }) {
     getRow("mindmaps", id).then((m) => {
       if (!live) return;
       if (!m) return setError(new Error("That map isn’t there any more."));
-      const fixed = repair(Array.isArray(m.nodes) ? m.nodes : [], m.title);
+      // Changes that couldn't be saved when this map was last left come back.
+      const kept = peekKept<{ nodes: MapNode[]; title: string }>(`map:${id}`);
+      dropKept(`map:${id}`);
+      const fixed = kept?.nodes ?? repair(Array.isArray(m.nodes) ? m.nodes : [], m.title);
       updatedAt.current = m.updated_at;
-      latest.current = { nodes: fixed, title: m.title };
+      latest.current = { nodes: fixed, title: kept?.title ?? m.title };
       setMap(m);
       setNodes(fixed);
-      setTitle(m.title);
+      setTitle(latest.current.title);
       setSelected(rootOf(fixed).id);
+      if (kept) setRestored(true);
     }, (e) => live && setError(e));
     return () => {
       live = false;
@@ -358,7 +364,7 @@ function Editor({ id }: { id: string }) {
         } catch (e) {
           if (e instanceof ConflictError) setStatusOnce("conflict");
           else {
-            setStatusOnce("unsaved"); // the next change (or leaving the page) tries again
+            setStatusOnce("failed"); // Try again, the next change, coming back online or leaving tries again
             setError(e);
           }
           return;
@@ -382,6 +388,14 @@ function Editor({ id }: { id: string }) {
     pending.current = setTimeout(() => void save(), 800);
   }, [save, setStatusOnce]);
 
+  const retry = useCallback(() => void save(), [save]);
+  useUnsavedGuard(status === "unsaved" || status === "saving" || status === "failed", retry);
+  useEffect(() => {
+    if (restored) schedule();
+  }, [restored, schedule]);
+
+  // Save before the page goes away. Leaving the map with changes that still
+  // won't save holds them for this tab (see kept.ts).
   useEffect(() => {
     const flush = () => {
       if (pending.current) void save();
@@ -389,9 +403,15 @@ function Editor({ id }: { id: string }) {
     window.addEventListener("pagehide", flush);
     return () => {
       window.removeEventListener("pagehide", flush);
-      flush();
+      const s = statusRef.current as Status;
+      if (!pending.current && s !== "unsaved" && s !== "failed") return;
+      const held = async () => {
+        await save();
+        return (statusRef.current as Status) === "saved";
+      };
+      void held().then((ok) => !ok && (statusRef.current as Status) !== "conflict" && keepUnsaved(`map:${id}`, latest.current, held));
     };
-  }, [save]);
+  }, [save, id]);
 
   /** Every change goes through here: undo history, autosave. */
   const change = (next: MapNode[] | null, select?: string | null) => {
@@ -665,9 +685,14 @@ function Editor({ id }: { id: string }) {
             {sel?.note_id ? "Is a note" : "Make note"}
           </Button>
         </div>
-        <span className="ml-auto text-[12px] text-a-muted" aria-live="polite" data-testid="map-status" data-status={status}>
-          {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : status === "unsaved" ? "Not saved yet" : ""}
+        <span className={cx("ml-auto text-[12px]", status === "failed" ? "font-medium text-a-bad" : "text-a-muted")} aria-live="polite" data-testid="map-status" data-status={status}>
+          {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : status === "unsaved" ? "Not saved yet" : status === "failed" ? "Not saved" : ""}
         </span>
+        {status === "failed" && (
+          <Button size="sm" variant="secondary" onClick={retry}>
+            Try again
+          </Button>
+        )}
       </div>
       {status === "conflict" && (
         <div className="mb-3">

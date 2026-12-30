@@ -93,6 +93,16 @@ export async function canvasSuite(ctx) {
   await b.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   const slow = (await api(`boards?id=eq.${board.id}`))[0];
   ctx.check("whiteboard: saves on a slow connection queue up instead of clashing", (await b.eval(`document.querySelector('[data-testid=board-status]').dataset.status`)) === "saved" && slow.scene.elements.filter((e) => e.type === "rectangle" && !e.isDeleted).length === 3);
+  // Offline: a drawing that can't save says so, and goes once back online.
+  await b.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await key("r");
+  await mouse("mousePressed", box.x + 640, box.y + 300);
+  await mouse("mouseMoved", box.x + 720, box.y + 380);
+  await mouse("mouseReleased", box.x + 720, box.y + 380);
+  ctx.check("whiteboard: a drawing that can't save offline says Not saved, with Try again", !!(await b.waitFor(`document.querySelector('[data-testid=board-status]').dataset.status === 'failed' && [...document.querySelectorAll('main button')].some((x) => x.textContent.trim() === 'Try again')`, 10000)));
+  await b.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await b.waitFor(`document.querySelector('[data-testid=board-status]').dataset.status === 'saved'`, 10000);
+  ctx.check("…and saves by itself once back online", (await api(`boards?id=eq.${board.id}`))[0].scene.elements.filter((e) => e.type === "rectangle" && !e.isDeleted).length === 4);
   // Someone else saves: this tab stops instead of overwriting.
   await api(`boards?id=eq.${board.id}`, { method: "PATCH", body: JSON.stringify({ title: "Plans (phone)" }) });
   await key("r");
@@ -221,6 +231,28 @@ export async function canvasSuite(ctx) {
   await b.waitFor(`document.querySelector('[data-testid=map-status]').dataset.status === 'saved'`, 20000);
   await b.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   ctx.check("mindmaps: saves on a slow connection queue up instead of clashing", (await b.eval(`document.querySelector('[data-testid=map-status]').dataset.status`)) === "saved" && (await api(`mindmaps?id=eq.${mapId}`))[0].nodes.some((n) => n.text === "Porto town"));
+
+  // Offline: a rename that can't save says so; leaving the map holds it, and it saves once back online.
+  await b.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await b.eval(`document.querySelector('[data-idea="Porto town"]').closest('.react-flow__node').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+  await b.waitFor(`document.querySelector('.react-flow__node.selected [data-idea]')?.dataset.idea === 'Porto town'`);
+  await key("F2");
+  await b.waitFor(`document.activeElement?.getAttribute('aria-label') === 'Idea'`);
+  await typeText("Porto old");
+  await key("Enter");
+  ctx.check("mindmaps: a change that can't save offline says Not saved, with Try again", !!(await b.waitFor(`document.querySelector('[data-testid=map-status]').dataset.status === 'failed' && [...document.querySelectorAll('main button')].some((x) => x.textContent.trim() === 'Try again')`, 8000)));
+  await b.eval(`document.querySelector('a[aria-label="All maps"]').click()`);
+  await b.waitFor(`location.pathname === '/admin/mindmaps/' && !location.search`);
+  await b.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  let held = false;
+  for (let i = 0; i < 40 && !held; i++) {
+    held = (await api(`mindmaps?id=eq.${mapId}`))[0].nodes.some((n) => n.text === "Porto old");
+    if (!held) await sleep(200);
+  }
+  ctx.check("…and leaving holds it, saving by itself once back online", held);
+  await b.goto(`${ctx.base}/admin/mindmaps/?id=${mapId}`, 300);
+  await b.waitFor(`!!document.querySelector('[data-idea="Lisbon"]') && !!document.querySelector('[data-idea="Porto old"]')`, 15000);
+  await sleep(400);
 
   // Drag Lisbon onto the central idea: its branch moves there.
   const centre = (t) => b.eval(`(() => { const r = document.querySelector('[data-idea="${t}"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);

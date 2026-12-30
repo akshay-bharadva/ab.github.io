@@ -327,12 +327,33 @@ export async function osSuite(ctx) {
   await sleep(500);
   ctx.check("…and opening it again doesn't make another", (await b.eval(`document.querySelectorAll('[data-note]').length`)) === count);
 
+  // Offline: a note that won't save says so, survives being left, and saves once back online.
+  const noteState = () => b.eval(`document.querySelector('[data-save-state]')?.dataset.saveState`);
+  const openNote = async (t) => {
+    await b.eval(`[...document.querySelectorAll('[data-note]')].find(x => x.dataset.note === ${JSON.stringify(t)}).click()`);
+    await b.waitFor(`document.querySelector('#note-title')?.value === ${JSON.stringify(t)}`);
+  };
+  await sleep(1200);
+  await openNote("Trips");
+  await b.send("Network.enable");
+  await network(true);
+  await fill("input[list=note-folders]", "Travel");
+  ctx.check("os: a note that can't save offline says Not saved, with Try again", Boolean(await b.waitFor(`document.querySelector('[data-save-state]')?.dataset.saveState === 'failed'`, 8000)) && (await b.eval(`[...document.querySelectorAll('article header button')].some(x => x.textContent.trim() === 'Try again')`)), await noteState());
+  await openNote("Ideas");
+  await openNote("Trips");
+  ctx.check("…and leaving it keeps the edit for when it's opened again", (await b.eval(`document.querySelector('input[list=note-folders]').value`)) === "Travel");
+  await network(false);
+  ctx.check("…which saves by itself once back online", Boolean(await b.waitFor(`document.querySelector('[data-save-state]')?.dataset.saveState === 'saved'`, 8000)), await noteState());
+  await b.send("Network.disable");
+
   // Everything survives a reload.
   await sleep(1200);
   await open("/admin/notes/");
   const persisted = await b.eval(`[...document.querySelectorAll('[data-note]')].map(x => x.dataset.note).sort().join(',')`);
   // Each title on its own: the journal's date-based title sorts anywhere among them.
   ctx.check("os: notes persist", ["Ideas", "Reading list", "Trips"].every((t) => persisted.split(",").includes(t)), persisted);
+  const trips = await b.eval(`[...document.querySelectorAll('[data-note]')].find(x => x.dataset.note === 'Trips')?.innerText ?? ''`);
+  ctx.check("…including the edit made offline", trips.includes("Travel"), trips.replace(/\s+/g, " "));
 }
 
 // Backup status on Security and the site overview (the workflow writes app.backups).

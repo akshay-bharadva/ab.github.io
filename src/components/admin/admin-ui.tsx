@@ -478,6 +478,24 @@ export function useSaveStatus(key?: string) {
   return { status: st.key === key ? st.status : ("idle" as SaveStatus), track, retry };
 }
 
+/**
+ * While an editor holds work that isn't saved: closing or reloading the tab
+ * asks first (the browser words it), and coming back online tries again.
+ */
+export function useUnsavedGuard(unsaved: boolean, retry?: () => void) {
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const back = () => retry?.();
+    window.addEventListener("beforeunload", warn);
+    window.addEventListener("online", back);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("online", back);
+    };
+  }, [unsaved, retry]);
+}
+
 /** A form inside a drawer reports unsaved edits, so closing asks first. */
 export function useDrawerDirty(dirty: boolean) {
   const ctx = useContext(DrawerContext);
@@ -542,13 +560,7 @@ export function Drawer({ label, onClose, children, testId, status, onRetry, dirt
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [close, asking]);
-  useEffect(() => {
-    if (!dirty) return;
-    // Closing or reloading the tab asks too (the browser words it).
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsavedGuard(dirty); // closing the tab asks too
   const value = useMemo<DrawerCtx>(() => ({ status, retry: onRetry, close, setDirty: setChildDirty }), [status, onRetry, close]);
   // Rendered straight into <main> (still the page's main region, and inside the
   // admin theme), so no screen's own layout can box it in or draw over it.

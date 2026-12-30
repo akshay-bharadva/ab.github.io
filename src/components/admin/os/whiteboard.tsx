@@ -9,13 +9,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ConflictError } from "@/lib/admin/content";
+import { dropKept, keepUnsaved, peekKept } from "@/lib/admin/kept";
 import { deleteRow, getRow, insertRow, listTitles, updateRow } from "@/lib/os/db";
 import { fileUrls, removeFile, topFolder, upload } from "@/lib/os/drive-store";
 import { formatDay } from "@/lib/os/memories";
 import { dayKey } from "@/lib/os/mind";
 import { boardFiles, sceneToSave, type Board } from "@/lib/os/mindmap";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, Input, Notice, PageHead, Skeleton } from "../admin-ui";
+import { Button, cx, EmptyState, Input, Notice, PageHead, Skeleton, useUnsavedGuard } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { OsProblem } from "./shared";
@@ -160,7 +161,10 @@ function Boards() {
   );
 }
 
-type Status = "saved" | "saving" | "unsaved" | "conflict";
+type Status = "saved" | "saving" | "unsaved" | "failed" | "conflict";
+
+/** A board left while its changes wouldn't save, held for this tab (see kept.ts). */
+type KeptBoard = { elements: readonly ExcalidrawElement[]; appState: Record<string, unknown>; files: BinaryFiles; title: string };
 
 const toDataURL = (blob: Blob) =>
   new Promise<string>((res, rej) => {
@@ -199,17 +203,25 @@ function Editor({ id }: { id: string }) {
 function Canvas({ board }: { board: Board }) {
   const dark = useSyncExternalStore(darkMode.subscribe, darkMode.get, () => false);
   const [error, setError] = useState<unknown>(null);
+  const keepKey = `board:${board.id}`;
+  // Changes that couldn't be saved when this board was last left come back.
+  const [kept] = useState(() => peekKept<KeptBoard>(keepKey));
   const [status, setStatus] = useState<Status>("saved");
-  const [title, setTitle] = useState(board.title);
+  const [title, setTitle] = useState(kept?.title ?? board.title);
   const [focus, setFocus] = useState(false);
   // Captured once: later renders must not hand Excalidraw a "new" scene.
-  const [initialData] = useState(() => ({ elements: board.scene.elements as never, appState: { ...board.scene.appState, theme: dark ? "dark" : "light" } as never, scrollToContent: true }));
+  const [initialData] = useState(() => {
+    const scene = kept ?? board.scene;
+    return { elements: scene.elements as never, appState: { ...scene.appState, theme: dark ? "dark" : "light" } as never, ...(kept ? { files: kept.files } : {}), scrollToContent: true };
+  });
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
-  const saved = useRef<{ updatedAt: string; version: number; files: Board["files"] }>({ updatedAt: board.updated_at, version: -1, files: board.files });
+  // version -1: the first onChange is the board as loaded; -2: a held board, unsaved from the start.
+  const saved = useRef<{ updatedAt: string; version: number; files: Board["files"] }>({ updatedAt: board.updated_at, version: kept ? -2 : -1, files: board.files });
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const uploading = useRef(new Set<string>());
   const statusRef = useRef<Status>("saved");
-  const titleRef = useRef(board.title);
+  const titleRef = useRef(kept?.title ?? board.title);
+  useEffect(() => dropKept(keepKey), [keepKey]); // this canvas has it now
   // The scene as Excalidraw last reported it. Saving reads this rather than
   // the API handle: in development React mounts twice and the first handle
   // goes stale, which made saves read an empty, abandoned canvas.
@@ -270,7 +282,7 @@ function Canvas({ board }: { board: Board }) {
             } catch (e) {
               if (e instanceof ConflictError) mark("conflict");
               else {
-                mark("unsaved"); // the next change (or leaving the page) tries again
+                mark("failed"); // Try again, the next change, coming back online or leaving tries again
                 setError(e);
               }
               break;
@@ -328,7 +340,12 @@ function Canvas({ board }: { board: Board }) {
     [board.files],
   );
 
-  // Save once drawing pauses, and before the page goes away.
+  // A retry sends the title too, in case it was the title that didn't save.
+  const retry = useCallback(() => void save({ title: titleRef.current }), [save]);
+  useUnsavedGuard(status === "unsaved" || status === "saving" || status === "failed", retry);
+
+  // Save once drawing pauses, and before the page goes away. Leaving the
+  // board with changes that still won't save holds them for this tab.
   useEffect(() => {
     const flush = () => {
       if (pending.current) void save();
@@ -338,9 +355,20 @@ function Canvas({ board }: { board: Board }) {
     return () => {
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", flush);
-      flush();
+      const s = statusRef.current as Status;
+      if (!pending.current && s !== "unsaved" && s !== "failed") return;
+      const held = async () => {
+        await save({ title: titleRef.current });
+        return (statusRef.current as Status) === "saved";
+      };
+      void held().then((ok) => {
+        const now = latest.current;
+        if (ok || !now || (statusRef.current as Status) === "conflict") return;
+        const kept: KeptBoard = { elements: now.elements.filter((e) => !e.isDeleted), appState: sceneToSave([], now.appState as unknown as Record<string, unknown>).appState, files: now.files, title: titleRef.current };
+        keepUnsaved(keepKey, kept, held);
+      });
     };
-  }, [save]);
+  }, [save, keepKey]);
 
   useEffect(() => {
     if (!focus) return;
@@ -358,7 +386,7 @@ function Canvas({ board }: { board: Board }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [focus]);
 
-  const statusText = status === "saved" ? "Saved" : status === "saving" ? "Saving…" : status === "unsaved" ? "Not saved yet" : "";
+  const statusText = status === "saved" ? "Saved" : status === "saving" ? "Saving…" : status === "unsaved" ? "Not saved yet" : status === "failed" ? "Not saved" : "";
 
   return (
     <Shell title={title || "Whiteboard"} crumbs={[{ label: "Grow" }, { label: "Whiteboard", href: "/admin/whiteboard/" }]} wide>
@@ -384,9 +412,14 @@ function Canvas({ board }: { board: Board }) {
         <Button size="sm" variant="secondary" icon={<Maximize2 className="size-3.5" />} onClick={() => setFocus(true)}>
           Focus mode
         </Button>
-        <span className="ml-auto text-[12px] text-a-muted" aria-live="polite" data-testid="board-status" data-status={status}>
+        <span className={cx("ml-auto text-[12px]", status === "failed" ? "font-medium text-a-bad" : "text-a-muted")} aria-live="polite" data-testid="board-status" data-status={status}>
           {statusText}
         </span>
+        {status === "failed" && (
+          <Button size="sm" variant="secondary" onClick={retry}>
+            Try again
+          </Button>
+        )}
       </div>
       {status === "conflict" && (
         <div className="mb-3">

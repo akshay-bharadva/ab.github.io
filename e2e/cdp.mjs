@@ -52,8 +52,15 @@ export async function launch() {
     } else if (msg.method === "Log.entryAdded") {
       logs.push(`${msg.params.entry.level}: ${msg.params.entry.text} ${msg.params.entry.url ?? ""}`);
     }
+    // A page holding unsaved work asks before it is left; the checks navigate
+    // on purpose, so say yes (and count it) rather than hang on the prompt.
+    if (msg.method === "Page.javascriptDialogOpening" && msg.params.type === "beforeunload") {
+      leaveAsks.count++;
+      ws.send(JSON.stringify({ id: ++id, method: "Page.handleJavaScriptDialog", params: { accept: true } }));
+    }
     if (msg.method) for (const l of listeners) l(msg);
   });
+  const leaveAsks = { count: 0 };
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
       const n = ++id;
@@ -66,6 +73,8 @@ export async function launch() {
 
   return {
     logs,
+    /** How many times a page asked before being left (beforeunload). */
+    leaveAsks,
     /** Raw DevTools protocol call, for things like network emulation. */
     send,
     /** Calls `fn` with every protocol event; returns a function that stops it. */

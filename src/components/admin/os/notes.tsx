@@ -3,13 +3,14 @@
 import { ArrowLeft, BookOpen, CalendarHeart, Folder, Link2, NotebookPen, Pin, PinOff, Plus, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConflictError } from "@/lib/admin/content";
+import { dropKept, keepUnsaved, peekKept } from "@/lib/admin/kept";
 import { timeAgo } from "@/lib/admin/time";
 import { todayIso } from "@/lib/os/dates";
 import { deleteRow, insertRow, listAll, updateRow, type Note } from "@/lib/os/db";
 import { dayRun } from "@/lib/os/cheer";
 import { backlinks, filterNotes, findByTitle, folders, journalLookback, journalPrompt, journalTitle, snippet, type NoteFilter } from "@/lib/os/notes";
 import { Shell } from "../admin-shell";
-import { Button, cx, EmptyState, IconButton, Input, Kbd, Notice, Skeleton } from "../admin-ui";
+import { Button, cx, EmptyState, IconButton, Input, Kbd, Notice, Skeleton, useUnsavedGuard } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -226,20 +227,23 @@ function NoteEditor({
   onError: (e: unknown) => void;
   onDelete: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(() => draftOf(note));
-  const [tagsText, setTagsText] = useState(note.tags.join(", "));
-  const [state, setState] = useState<"saved" | "dirty" | "saving" | "conflict">("saved");
+  // Edits that couldn't be saved when this note was last left come back.
+  const keepKey = `note:${note.id}`;
+  const [draft, setDraft] = useState<Draft>(() => peekKept<Draft>(keepKey) ?? draftOf(note));
+  const [tagsText, setTagsText] = useState(() => draft.tags.join(", "));
+  const [state, setState] = useState<"saved" | "dirty" | "saving" | "failed" | "conflict">(() => (peekKept(keepKey) ? "dirty" : "saved"));
   const [confirm, setConfirm] = useState(false);
   // The latest values, for saves started by timers and on leaving the note.
   const live = useRef({ draft, loadedAt: note.updated_at, saved: JSON.stringify(draftOf(note)) });
   useEffect(() => {
     live.current.draft = draft;
   }, [draft]);
+  useEffect(() => dropKept(keepKey), [keepKey]); // this editor has it now
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (): Promise<"saved" | "failed" | "conflict"> => {
     const l = live.current;
     const body = JSON.stringify(l.draft);
-    if (body === l.saved) return;
+    if (body === l.saved) return "saved";
     setState("saving");
     try {
       const saved = await updateRow("notes", note.id, l.draft, l.loadedAt);
@@ -247,22 +251,33 @@ function NoteEditor({
       l.saved = body;
       onSaved(saved);
       setState(JSON.stringify(live.current.draft) === body ? "saved" : "dirty");
+      return "saved";
     } catch (e) {
-      if (e instanceof ConflictError) setState("conflict");
-      else {
-        setState("dirty");
-        onError(e);
+      if (e instanceof ConflictError) {
+        setState("conflict");
+        return "conflict";
       }
+      setState("failed");
+      onError(e);
+      return "failed";
     }
   }, [note.id, onSaved, onError]);
+  const retry = useCallback(() => void save(), [save]);
+  useUnsavedGuard(state === "dirty" || state === "saving" || state === "failed", retry);
 
-  // Autosave 800 ms after typing stops, and when leaving the note.
+  // Autosave 800 ms after typing stops, and when leaving the note. A save
+  // that still fails on leaving is held for this tab (see kept.ts).
   useEffect(() => {
-    if (JSON.stringify(draft) === live.current.saved || state === "conflict") return;
+    if (JSON.stringify(draft) === live.current.saved || state === "conflict" || state === "failed") return;
     const t = setTimeout(save, 800);
     return () => clearTimeout(t);
   }, [draft, save, state]);
-  useEffect(() => () => void save(), [save]);
+  useEffect(
+    () => () => {
+      void save().then((r) => r === "failed" && keepUnsaved(keepKey, live.current.draft, async () => (await save()) === "saved"));
+    },
+    [save, keepKey],
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
@@ -288,9 +303,14 @@ function NoteEditor({
         <IconButton label="Back to the list" className="lg:hidden" onClick={onBack}>
           <ArrowLeft className="size-4" />
         </IconButton>
-        <span className="ml-2 text-[12px] text-a-faint" aria-live="polite" data-save-state={state}>
-          {state === "saving" ? "Saving…" : state === "dirty" ? "Unsaved" : state === "conflict" ? "Not saved" : "Saved"}
+        <span className={cx("ml-2 text-[12px]", state === "failed" || state === "conflict" ? "font-medium text-a-bad" : "text-a-faint")} aria-live="polite" data-save-state={state}>
+          {state === "saving" ? "Saving…" : state === "dirty" ? "Unsaved" : state === "failed" || state === "conflict" ? "Not saved" : "Saved"}
         </span>
+        {state === "failed" && (
+          <Button size="sm" variant="secondary" className="ml-1.5" onClick={retry}>
+            Try again
+          </Button>
+        )}
         <div className="ml-auto flex items-center gap-0.5">
           <IconButton label={draft.pinned ? "Unpin" : "Pin"} onClick={() => edit({ pinned: !draft.pinned })}>
             {draft.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
