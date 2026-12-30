@@ -266,7 +266,7 @@ function Ledger({ rows }: { rows: LedgerRow[] }) {
               <Link href={r.href} className={cx("text-[14px] hover:underline", r.quiet ? "text-a-muted" : "font-medium")}>
                 {r.name}
               </Link>
-              <span className={r.quiet ? "text-[14px] text-a-faint" : "a-serif text-[22px] leading-tight tabular-nums"}>
+              <span className={r.quiet ? "text-[14px] text-a-faint" : cx("a-serif text-[22px] leading-tight tabular-nums", r.tone === "bad" && "text-a-bad", r.tone === "ok" && "text-a-ok")}>
                 <span className="sr-only">This week: </span>
                 {r.now}
               </span>
@@ -297,6 +297,7 @@ function Ledger({ rows }: { rows: LedgerRow[] }) {
                 )}
               </p>
               {r.alert && <p className="mt-0.5 text-[13px] text-a-bad">{r.alert}</p>}
+              {r.hint && <p className="mt-0.5 text-[12.5px] text-a-muted">{r.hint}</p>}
               <p className="mt-1 text-[12.5px] text-a-muted md:hidden">Last week: {r.before}</p>
             </div>
           </li>
@@ -520,5 +521,3 @@ const isoOf = (ts: string) => {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-
-/** The life wheel at a glance: the latest average and lowest area, and a nudge when it's been a month. */

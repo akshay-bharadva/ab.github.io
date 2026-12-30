@@ -44,6 +44,13 @@ describe("text that looks like a heading", () => {
   });
 });
 
+describe("indentation", () => {
+  it("keeps the first line's indent, so indented Markdown survives a save", () => {
+    const parts = { well: "    code block\nnext", notWell: "", other: "" };
+    expect(splitReflection(joinReflection(parts)).well).toBe("    code block\nnext");
+  });
+});
+
 describe("REFLECTION_FIELDS", () => {
   it("labels the three fields, each with its own id", () => {
     expect(REFLECTION_FIELDS.map((f) => [f.key, f.label, f.id])).toEqual([

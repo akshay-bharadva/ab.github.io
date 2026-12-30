@@ -17,6 +17,8 @@ const KEY_OF: Record<string, keyof ReflectionParts> = {
   "what didn't": "notWell",
   "anything else": "other",
 };
+/** Drops blank lines around a field's text but keeps its first line's indent (Markdown code). */
+const tidy = (text: string) => text.replace(/^(?:[ \t]*\n)+/, "").trimEnd();
 const normal = (heading: string) => heading.trim().toLowerCase().replace(/’/g, "'");
 /** The old template's last section: kept, under Anything else, with its heading. */
 const LEGACY = new Set(["next week's focus"]);
@@ -33,7 +35,7 @@ export function splitReflection(md: string): ReflectionParts {
     else sections.at(-1)!.lines.push(line);
   }
   for (const { heading, lines } of sections) {
-    const body = lines.join("\n").trim();
+    const body = tidy(lines.join("\n"));
     const key = heading === null ? undefined : KEY_OF[normal(heading)];
     if (key) {
       if (body) parts[key].push(body);
@@ -48,5 +50,5 @@ export function splitReflection(md: string): ReflectionParts {
 }
 
 export function joinReflection(p: ReflectionParts): string {
-  return REFLECTION_FIELDS.map((f) => `## ${f.label}\n\n${p[f.key].trim()}`).join("\n\n") + "\n";
+  return REFLECTION_FIELDS.map((f) => `## ${f.label}\n\n${tidy(p[f.key])}`).join("\n\n") + "\n";
 }

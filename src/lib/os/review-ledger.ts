@@ -18,6 +18,10 @@ export type LedgerRow = {
   /** The same measure last week, or "—" when there's nothing to compare. */
   before: string;
   details: string[];
+  /** Colours "This week": a negative net, or every goal met. */
+  tone?: "ok" | "bad";
+  /** A muted prompt under the details. */
+  hint?: string;
   /** Something to act on, shown in the warning colour. */
   alert?: string;
   link?: { label: string; href: string };
@@ -69,7 +73,7 @@ export function ledgerRows(week: Week, prev: Week, opts: { thisWeek: boolean; wh
       href: "/admin/tasks/",
       now: tasksNow(week),
       before: was(prev, prev.tasks, tasksNow),
-      details: [...shown, `${t.added} added`],
+      details: t.done.length ? [...shown, `${t.added} added`] : [t.added ? `${t.added} added, none finished yet` : "Nothing finished or added"],
       alert: opts.thisWeek && t.carried.length ? `${t.carried.length} still open and due: ${carried.join(", ")}${t.carried.length > 5 ? "…" : ""}` : undefined,
       // None finished is quiet even if some were added: never a big zero.
       quiet: t.done.length === 0,
@@ -87,6 +91,7 @@ export function ledgerRows(week: Week, prev: Week, opts: { thisWeek: boolean; wh
       now: habitsNow(week),
       before: was(prev, prev.habits?.length, habitsNow),
       details: week.habits.map((h) => `${h.habit.name} ${h.done}/${h.goal}`),
+      tone: week.habits.every((h) => h.goal > 0 && h.done >= h.goal) ? "ok" : undefined,
       quiet: habitTotals(week).done === 0,
     });
   }
@@ -109,6 +114,7 @@ export function ledgerRows(week: Week, prev: Week, opts: { thisWeek: boolean; wh
       name: "Money",
       href: "/admin/money/",
       now: m.length ? net(week, m[0].currency) : NONE,
+      tone: m.length && m[0].income - m[0].spending < 0 ? "bad" : undefined,
       before: m.length ? net(prev, m[0].currency) : was(prev, prev.money?.length, (p) => net(p, p.money![0].currency)),
       details: m.length
         ? [...m.map((x) => `${x.currency} in ${formatMoney(x.income, x.currency)}, out ${formatMoney(x.spending, x.currency)}`), "Transfers between your own accounts aren’t counted."]
@@ -149,6 +155,8 @@ export function ledgerRows(week: Week, prev: Week, opts: { thisWeek: boolean; wh
       now: `${onTrack} of ${ids.length} on track`,
       before: DASH,
       details: ids.map((i) => `I’m someone who ${i.identity.statement}${i.habit ? ` · ${i.habit.name} ${i.habit.done}/${i.habit.goal}` : ""}`),
+      tone: onTrack === ids.length ? "ok" : undefined,
+      hint: "Did this week look like the person you want to be? A line under Anything else is enough.",
       quiet: onTrack === 0,
     });
   }

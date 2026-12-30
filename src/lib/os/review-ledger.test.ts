@@ -89,6 +89,25 @@ describe("ledgerRows", () => {
     expect(row(rows, "identities").quiet).toBe(true);
   });
 
+  it("says a quiet week's tasks in words, not zeros", () => {
+    const none = { ...base(), tasks: { done: [], added: 0, carried: [] } };
+    expect(row(ledgerRows(none, base(), { thisWeek: true }), "tasks").details).toEqual(["Nothing finished or added"]);
+    const added = { ...base(), tasks: { done: [], added: 3, carried: [] } };
+    expect(row(ledgerRows(added, base(), { thisWeek: true }), "tasks").details).toEqual(["3 added, none finished yet"]);
+  });
+
+  it("colours what needs it: a negative net red, goals all met green", () => {
+    const w = { ...full(), money: [{ currency: "EUR", income: 0, spending: 500 }], habits: [{ habit: { id: "h", name: "Gym" } as never, done: 3, goal: 3, byDay: [] }] };
+    const rows = ledgerRows(w, base(), { thisWeek: true });
+    expect(row(rows, "money").tone).toBe("bad");
+    expect(row(rows, "habits").tone).toBe("ok");
+    expect(row(ledgerRows(full(), base(), { thisWeek: true }), "habits").tone).toBeUndefined();
+  });
+
+  it("asks whether the week looked like the person you want to be", () => {
+    expect(row(ledgerRows(full(), base(), { thisWeek: true }), "identities").hint).toBe("Did this week look like the person you want to be? A line under Anything else is enough.");
+  });
+
   it("uses the singular for one", () => {
     const w = { ...full(), mind: { checkins: 0, average: null, feelings: [], good: 1, wins: [], lettingGo: 0 }, learning: { reviews: 1, remembered: null, minutes: 0 } };
     const rows = ledgerRows(w, base(), { thisWeek: true });
