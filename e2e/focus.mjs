@@ -83,8 +83,10 @@ export async function focusSuite(ctx) {
   await click("Skip the break");
   await waitState("idle");
 
-  // Left running for hours with the tab closed: ends at the plan, not now.
-  await api("focus_sessions", { method: "POST", body: JSON.stringify({ planned_min: 25, kind: "pomodoro", started_at: new Date(Date.now() - 3 * 3600_000).toISOString() }) });
+  // Left running with the tab closed: ends at the plan, not now. 50 minutes
+  // back, not hours: started yesterday, it wouldn't count today (a run soon
+  // after midnight failed that way).
+  await api("focus_sessions", { method: "POST", body: JSON.stringify({ planned_min: 25, kind: "pomodoro", started_at: new Date(Date.now() - 50 * 60_000).toISOString() }) });
   await open();
   ctx.check("focus: a session left running while away ends at its planned time", (await waitState("finished")) && (await has("while you were away")) && (await has("25 min of focus")));
   ctx.check("focus: the week adds up only focused time", (await b.eval(`document.querySelector('[data-testid=week-total]').textContent`)) === "55 min");

@@ -161,9 +161,10 @@ export function spendingByCategory(txns: Txn[], categories: Category[], month: s
 export type Suggestion = { payee: string; account_id: string; category_id: string | null; amount: number; next_on: string; start_on: string };
 
 /**
- * Payments that look monthly but have no rule yet: the same payee in at
- * least three different months, about a month apart, amounts within 10%,
- * the latest in the last 45 days. Suggested at the latest amount.
+ * Payments that look monthly but have no rule yet: the same payee's latest
+ * three payments 25–35 days apart (a bill every 30 days can put two in one
+ * calendar month), amounts within 10%, the latest in the last 45 days.
+ * Suggested at the latest amount.
  */
 export function suggestRecurring(txns: Txn[], rules: Recurring[], today: string): Suggestion[] {
   const known = new Set(rules.map((r) => normPayee(r.payee)));
@@ -177,7 +178,7 @@ export function suggestRecurring(txns: Txn[], rules: Recurring[], today: string)
   for (const list of groups.values()) {
     const ts = [...list].sort((a, b) => a.date.localeCompare(b.date));
     const last = ts.at(-1)!;
-    if (new Set(ts.map((t) => t.date.slice(0, 7))).size < 3 || daysBetween(last.date, today) > 45) continue;
+    if (ts.length < 3 || daysBetween(last.date, today) > 45) continue;
     const recent = ts.slice(-3);
     const gaps = recent.slice(1).map((t, i) => daysBetween(recent[i].date, t.date));
     const amounts = recent.map((t) => cents(t.amount));
