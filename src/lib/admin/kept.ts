@@ -8,6 +8,7 @@ type Held = { value: unknown; flush: () => Promise<boolean> };
 
 const held = new Map<string, Held>();
 let listening = false;
+const watchers = new Set<() => void>();
 
 const warn = (e: BeforeUnloadEvent) => e.preventDefault();
 
@@ -29,6 +30,7 @@ export async function flushKept(): Promise<void> {
 const onOnline = () => void flushKept();
 
 function sync() {
+  for (const w of watchers) w();
   if (typeof window === "undefined") return;
   const want = held.size > 0;
   if (want === listening) return;
@@ -61,4 +63,10 @@ export function dropKept(key: string): void {
 
 export function keptCount(): number {
   return held.size;
+}
+
+/** For useSyncExternalStore: told whenever something is held or let go. */
+export function subscribeKept(cb: () => void): () => void {
+  watchers.add(cb);
+  return () => void watchers.delete(cb);
 }

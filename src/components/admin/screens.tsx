@@ -3,7 +3,8 @@
 import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, ShieldCheck, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { adminClient, currentScreen, friendlyAuthError } from "@/lib/admin/client";
+import { adminClient, currentScreen, friendlyAuthError, signOutOnPurpose, takeReturn } from "@/lib/admin/client";
+import { keptCount, subscribeKept } from "@/lib/admin/kept";
 import { SCREEN_PATH, normalizeTotp, type AdminScreen } from "@/lib/admin/flow";
 import { basePath } from "@/lib/site-url";
 import { Button, cx, Field, Input, Notice, OtpInput, Select, Spinner } from "./admin-ui";
@@ -114,8 +115,7 @@ export function SignOutButton({ scope = "local", className }: { scope?: "local" 
       className={className}
       onClick={async () => {
         setBusy(true);
-        const db = await adminClient();
-        await db.auth.signOut({ scope });
+        await signOutOnPurpose(scope);
         router.replace(SCREEN_PATH.login);
       }}
     >
@@ -127,7 +127,10 @@ export function SignOutButton({ scope = "local", className }: { scope?: "local" 
 /** Move to wherever the session now belongs. Screens without a page are shown by `onStay`. */
 async function go(router: ReturnType<typeof useRouter>, onStay?: () => void) {
   const s = await currentScreen();
-  if (s in SCREEN_PATH) router.replace(SCREEN_PATH[s as keyof typeof SCREEN_PATH]);
+  // Signed in again after a session ended: back to the page that was open.
+  const back = s === "ready" ? takeReturn() : null;
+  if (back) router.replace(back);
+  else if (s in SCREEN_PATH) router.replace(SCREEN_PATH[s as keyof typeof SCREEN_PATH]);
   else onStay?.();
   return s;
 }
@@ -141,11 +144,18 @@ export function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
-  const idle = useSyncExternalStore(noSubscribe, () => new URLSearchParams(location.search).get("reason") === "idle", () => false);
+  const reason = useSyncExternalStore(noSubscribe, () => new URLSearchParams(location.search).get("reason"), () => null);
+  const held = useSyncExternalStore(subscribeKept, keptCount, () => 0);
+  const intro =
+    reason === "idle"
+      ? "You were signed out after 30 minutes of inactivity."
+      : reason === "ended"
+        ? `Your session ended: you were signed out on another device, or it couldn’t be renewed. Sign in again to carry on where you were.${held ? " Changes that hadn’t saved are kept in this tab; they come back when you open them again." : ""}`
+        : "Owner access only.";
 
   if (screen !== "login") return <GateNotice screen={screen} error={gateError} />;
   return (
-    <AuthLayout step={1} title="Sign in to the admin" intro={idle ? "You were signed out after 30 minutes of inactivity." : "Owner access only."}>
+    <AuthLayout step={1} title="Sign in to the admin" intro={intro}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -279,8 +289,7 @@ function SignOutLink() {
       type="button"
       className="hover:text-a-text"
       onClick={async () => {
-        const db = await adminClient();
-        await db.auth.signOut({ scope: "local" });
+        await signOutOnPurpose("local");
         router.replace(SCREEN_PATH.login);
       }}
     >

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { dropKept, flushKept, keepUnsaved, keptCount, peekKept } from "./kept";
+import { dropKept, flushKept, keepUnsaved, keptCount, peekKept, subscribeKept } from "./kept";
 
 afterEach(() => {
   for (const k of ["a", "b"]) dropKept(k);
@@ -39,5 +39,17 @@ describe("kept unsaved work", () => {
     release();
     await flushing;
     expect(peekKept("a")).toBe("new");
+  });
+});
+
+describe("watching what is kept", () => {
+  it("tells watchers when something is held or let go", () => {
+    let calls = 0;
+    const stop = subscribeKept(() => calls++);
+    keepUnsaved("a", 1, async () => true);
+    dropKept("a");
+    stop();
+    keepUnsaved("b", 2, async () => true);
+    expect(calls).toBe(2);
   });
 });

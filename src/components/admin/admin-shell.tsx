@@ -11,7 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { adminClient } from "@/lib/admin/client";
+import { adminClient, signOutOnPurpose } from "@/lib/admin/client";
 import { listItems, type ListRow } from "@/lib/admin/content";
 import { SCREEN_PATH } from "@/lib/admin/flow";
 import { DOCS } from "@/lib/admin/doc-specs";
@@ -387,8 +387,7 @@ const useEmail = () =>
   );
 
 async function signOut(router: ReturnType<typeof useRouter>) {
-  const db = await adminClient();
-  await db.auth.signOut({ scope: "local" });
+  await signOutOnPurpose("local");
   router.replace(SCREEN_PATH.login);
 }
 

@@ -378,6 +378,27 @@ export async function osSuite(ctx) {
     ctx.check("…and Try again brings the screen back once the cause is gone", Boolean(await b.waitFor(`!document.querySelector('[data-crash]') && !!document.querySelector('nav[aria-label="Task views"]')`, 10000)), await b.eval(`document.querySelector('main')?.innerText.slice(0, 160)`));
   }
   await rest(`tasks?id=eq.${broken.id}`, { method: "DELETE" });
+
+  // ── The session ends while a page is open ("sign out everywhere" on another device) ──
+  await open("/admin/notes/");
+  await openNote("Ideas");
+  const live = await b.eval(`JSON.parse(sessionStorage.getItem('admin-auth')).access_token`);
+  await fetch("http://localhost:8787/auth/v1/logout?scope=global", { method: "POST", headers: { apikey: "x", Authorization: `Bearer ${live}` } });
+  await fill("input[list=note-folders]", "Later");
+  const ended = await b.waitFor(`location.pathname === '/admin/login/' && location.search.includes('reason=ended') && document.body.innerText.includes('Your session ended')`, 12000);
+  ctx.check("os: a session that ends mid-edit goes to the login, saying why", Boolean(ended), await b.eval(`location.pathname + location.search + ' ' + (document.querySelector('main')?.innerText.slice(0, 120) ?? '')`));
+  ctx.check("…and says the unsaved change is kept in the tab", await has("Changes that hadn’t saved are kept in this tab", 3000));
+  await b.eval(`(() => {
+    const set = (sel, v) => { const el = document.querySelector(sel); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+    set('input[name="email"]', 'owner@example.com');
+    set('input[name="password"]', 'correct horse battery');
+    [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Continue').click();
+  })()`);
+  await b.waitFor(`!!document.querySelector('input[autocomplete="one-time-code"]')`, 10000);
+  await b.eval(`(() => { const el = document.querySelector('input[autocomplete="one-time-code"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '246810'); el.dispatchEvent(new Event('input', { bubbles: true })); el.form.requestSubmit(); })()`);
+  ctx.check("…signing in again goes back to the page that was open", Boolean(await b.waitFor(`location.pathname === '/admin/notes/' && !!document.querySelector('[data-note]')`, 12000)), await b.eval(`location.pathname`));
+  await openNote("Ideas");
+  ctx.check("…where the unsaved change is back, and saves", (await b.eval(`document.querySelector('input[list=note-folders]').value`)) === "Later" && Boolean(await b.waitFor(`document.querySelector('[data-save-state]')?.dataset.saveState === 'saved'`, 8000)), await noteState());
 }
 
 // Backup status on Security and the site overview (the workflow writes app.backups).

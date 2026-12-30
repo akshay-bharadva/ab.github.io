@@ -18,6 +18,46 @@ export const adminConfigured = ENV !== null;
 
 let clientPromise: Promise<SupabaseClient> | undefined;
 
+/** Said on window when the database answers a request from this tab with 401. */
+export const SESSION_REJECTED = "admin-session-rejected";
+
+// A sign-out the person asked for (the button, the idle lock), so the gate
+// doesn't treat it as a session that ended on its own.
+let deliberate = false;
+export const signingOutOnPurpose = () => deliberate;
+
+/** Signs this tab (or every device) out, on purpose. */
+export async function signOutOnPurpose(scope: "local" | "global" = "local"): Promise<void> {
+  deliberate = true;
+  try {
+    const db = await adminClient();
+    await db.auth.signOut({ scope });
+  } finally {
+    // The SIGNED_OUT event is sent during signOut; after that, back to normal.
+    setTimeout(() => (deliberate = false), 0);
+  }
+}
+
+// Where the person was when their session ended, to go back after signing in.
+const RETURN_KEY = "admin-return";
+
+/** Remembers an admin page to return to after signing in again. */
+export function rememberReturn(path: string): void {
+  if (isReturnPath(path)) sessionStorage.setItem(RETURN_KEY, path);
+}
+
+/** The page to return to after signing in, once; null if none (or not an admin page). */
+export function takeReturn(): string | null {
+  const path = sessionStorage.getItem(RETURN_KEY);
+  sessionStorage.removeItem(RETURN_KEY);
+  return path && isReturnPath(path) ? path : null;
+}
+
+/** Only an admin page past the sign-in steps: never another site, never a loop. */
+export function isReturnPath(path: string): boolean {
+  return /^\/admin\/(?!login\/|mfa\/)[\w\-/]*(\?[\w\-=&%.]*)?(#[\w\-]*)?$/.test(path) && !path.includes("//");
+}
+
 /** How long a database request may take before it counts as failed. */
 export const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -32,7 +72,12 @@ export function timedFetch(input: RequestInfo | URL, init?: RequestInit): Promis
   const limit = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   // AbortSignal.any is missing on older Safari: there, a caller's own signal wins.
   const signal = !init?.signal ? limit : typeof AbortSignal.any === "function" ? AbortSignal.any([init.signal, limit]) : init.signal;
-  return fetch(input, { ...init, signal });
+  return fetch(input, { ...init, signal }).then((res) => {
+    // The database refused this tab's session: the gate checks it and, if it
+    // has really ended, takes the tab to the login (use-admin-gate.ts).
+    if (res.status === 401 && url.includes("/rest/v1/") && typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_REJECTED));
+    return res;
+  });
 }
 
 export function adminClient(): Promise<SupabaseClient> {
