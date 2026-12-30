@@ -16,6 +16,10 @@ Notable changes, newest first. Database changes say which schema version they br
 
 - `content/` holds example content for a fictional person; replace it with yours (README → Make it yours).
 
+### Changed
+
+- `content/` holds example content for a fictional person; replace it with yours (README → Make it yours).
+
 ## 0.1.0
 
 First version: the static site with four themes, optional Supabase live mode, and the admin (site CMS and PersonalOS) up to schema v26.
