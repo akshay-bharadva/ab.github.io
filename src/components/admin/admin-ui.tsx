@@ -652,6 +652,25 @@ export function SaveState() {
   );
 }
 
+// While a Save-button form is open in a drawer, the page's problem (a save
+// that failed, the database away) is said in the form's action row, where the
+// eye is after pressing Save, not at the top of a page the sheet may cover.
+let actionSlot: HTMLElement | null = null;
+const slotListeners = new Set<() => void>();
+const setActionSlot = (el: HTMLElement | null) => {
+  if (actionSlot === el) return;
+  actionSlot = el;
+  for (const f of slotListeners) f();
+};
+const subscribeSlot = (cb: () => void) => {
+  slotListeners.add(cb);
+  return () => void slotListeners.delete(cb);
+};
+/** The open form's action row, if a Save-button form is open in a drawer. */
+export function useActionSlot() {
+  return useSyncExternalStore(subscribeSlot, () => actionSlot, () => null);
+}
+
 /**
  * A Save-button form's buttons. In a drawer they stay in view at the bottom
  * while the form scrolls, with a note while there are unsaved edits; elsewhere
@@ -661,6 +680,7 @@ export function DrawerActions({ children, dirty }: { children: React.ReactNode; 
   const inDrawer = useContext(DrawerContext) !== null;
   return (
     <div className={cx("flex flex-wrap items-center gap-2", inDrawer && "sticky bottom-0 z-10 -mx-4 border-t border-a-line bg-a-panel px-4 py-3")} data-drawer-actions>
+      {inDrawer && <div ref={setActionSlot} className="w-full empty:hidden" data-drawer-problem />}
       {children}
       {dirty && <span className="ml-auto text-[12px] text-a-muted">Unsaved changes</span>}
     </div>

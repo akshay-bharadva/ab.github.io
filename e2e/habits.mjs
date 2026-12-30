@@ -41,6 +41,24 @@ export async function habitsSuite(ctx) {
   await open();
   ctx.check("habits: an empty list invites the first habit", await has("No habits yet"));
 
+  // Offline: a Save that fails says why beside the button, and the form keeps what was typed.
+  await click("New habit");
+  await b.waitFor(`!!document.querySelector('#habit-name')`);
+  await fill("#habit-name", "Offline habit");
+  await b.send("Network.enable");
+  await b.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await click("Create habit");
+  ctx.check("habits: a save that fails offline is explained beside the Save button", !!(await b.waitFor(`document.querySelector('[data-drawer] [data-drawer-problem]')?.innerText.includes('Couldn’t reach the database')`, 8000)), await b.eval(`document.querySelector('[data-drawer-problem]')?.innerText ?? document.querySelector('main [role=alert]')?.innerText ?? 'nothing shown'`));
+  ctx.check("…and the form stays open with what was typed", (await b.eval(`document.querySelector('#habit-name')?.value`)) === "Offline habit");
+  await b.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await b.send("Network.disable");
+  await b.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+  ctx.check("…and closing it asks before throwing the habit away", await has("Discard your changes?", 3000));
+  await click("Discard");
+  await b.waitFor(`!document.querySelector('[data-drawer]')`);
+  ctx.check("…and once closed, the problem is back at the top of the page", !!(await b.waitFor(`document.querySelector('main [role=alert], main [role=status]')?.innerText.includes('Couldn’t reach the database')`, 3000)));
+  await open();
+
   // A yes/no daily habit: tick today, survives a reload, streak shows.
   await create("Read 20 pages");
   await click("Done “Read 20 pages” today");

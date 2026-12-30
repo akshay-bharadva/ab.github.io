@@ -455,8 +455,8 @@ function Dial({ label, time, progress, live }: { label: string; time: string; pr
           <circle cx="140" cy="140" r={r} fill="none" stroke="var(--a-accent)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${progress * c} ${c}`} className="transition-[stroke-dasharray] duration-1000 ease-linear" />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <p className="line-clamp-2 max-w-40 text-[12.5px] font-medium text-a-muted">{label}</p>
-          <p className="a-serif mt-1 text-[68px] leading-none tabular-nums" role="timer" aria-live="off" data-testid={live ? "clock" : undefined}>
+          <p className="line-clamp-2 max-w-40 shrink-0 text-[12.5px] font-medium text-a-muted">{label}</p>
+          <p className="a-serif mt-1 shrink-0 text-[68px] leading-none tabular-nums" role="timer" aria-live="off" data-testid={live ? "clock" : undefined}>
             {time}
           </p>
         </div>

@@ -499,18 +499,26 @@ function WeekView({
               ))}
               {layoutDay(occ, d).map((p) => {
                 const color = colorOf(p.occ);
+                // The block's height is the event's length, so what fits is planned for
+                // text a reader has spaced out too: a short event is one line with an
+                // ellipsis, the place only shows with room for three lines, and the
+                // whole of it is in the tooltip (and the drawer it opens).
                 const short = p.height < 36;
+                const roomy = p.height >= 75;
+                const when = `${hhmm(p.occ.start!)}–${hhmm(p.occ.end!)}`;
                 return (
                   <button
                     key={p.occ.key}
                     type="button"
                     data-event={p.occ.event.title}
+                    title={[p.occ.event.title, when, p.occ.event.location].filter(Boolean).join(" · ")}
                     onClick={(e) => {
                       e.stopPropagation();
                       onPick({ kind: "edit", occ: p.occ });
                     }}
                     className={cx(
                       "absolute overflow-hidden rounded-md border bg-a-panel px-1.5 py-0.5 text-left text-[11.5px] leading-tight shadow-a",
+                      short && "truncate",
                       p.occ.key === selectedKey ? "z-10 border-a-accent ring-1 ring-a-accent" : "border-a-line",
                     )}
                     style={{ top: (p.top / 60) * HOUR_PX, height: (p.height / 60) * HOUR_PX - 2, left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)` }}
@@ -518,10 +526,10 @@ function WeekView({
                     <span className={cx("absolute inset-0 opacity-15", COLOR_CLASS[color])} />
                     <span className={cx("absolute inset-y-0 left-0 w-[3px]", COLOR_CLASS[color])} />
                     <span className={cx("relative block truncate font-medium", short && "inline")}>{p.occ.event.title}</span>
-                    <span className={cx("relative text-a-muted tabular-nums", short ? "ml-1 inline" : "block")}>
-                      {hhmm(p.occ.start!)}–{hhmm(p.occ.end!)}
+                    <span className={cx("relative text-a-muted tabular-nums", short ? "ml-1 inline" : "block truncate")}>
+                      {when}
                     </span>
-                    {!short && p.occ.event.location && <span className="relative block truncate text-a-muted">{p.occ.event.location}</span>}
+                    {roomy && p.occ.event.location && <span className="relative block truncate text-a-muted">{p.occ.event.location}</span>}
                   </button>
                 );
               })}

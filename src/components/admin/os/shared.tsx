@@ -1,19 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { explainOsError } from "@/lib/os/db";
 import { basePath } from "@/lib/site-url";
-import { Notice, Spinner } from "../admin-ui";
+import { Notice, Spinner, useActionSlot } from "../admin-ui";
 
 /** A database problem on a PersonalOS screen, with the fix when we know it. */
 export function OsProblem({ error }: { error: unknown }) {
+  const slot = useActionSlot();
   if (!error) return null;
   const { message, fix } = explainOsError(error);
-  return (
+  const note = (
     <Notice tone={fix ? "warn" : "bad"} title={message}>
       {fix}
     </Notice>
   );
+  // With a Save-button form open, it's said beside its Save button instead.
+  return slot ? createPortal(note, slot) : note;
 }
 
 /** Markdown rendered with the site's sanitising pipeline, after a short pause in typing. */
