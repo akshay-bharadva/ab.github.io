@@ -333,6 +333,8 @@ function Reflection({
         ? await updateRow("notes", existing.id, { body_md: body }, existing.updated_at)
         : await insertRow("notes", { title: reviewTitle(monday), folder: REVIEW_FOLDER, body_md: body, tags: ["review"] });
       onSaved(saved);
+      // Show what was stored, so the fields and "Unsaved" agree with it.
+      setParts(splitReflection(body));
       toast({ tone: "ok", title: "Review saved", body: `In Notes, under ${REVIEW_FOLDER}.` });
     } catch (e) {
       onError(e);

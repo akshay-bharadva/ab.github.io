@@ -1,8 +1,8 @@
 // The weekly reflection is one note in Notes (folder Reviews), written in
 // Markdown under "## " headings. The review screen edits it as three fields
 // and joins them back, so reviews saved before the fields existed still open:
-// any section the fields don't name (an old "Next week’s focus", a heading
-// of your own, text above the first heading) is kept under Anything else.
+// the old template's "Next week’s focus" and any text above the first heading
+// are kept under Anything else. Other "## " lines are ordinary text.
 
 export type ReflectionParts = { well: string; notWell: string; other: string };
 
@@ -18,13 +18,18 @@ const KEY_OF: Record<string, keyof ReflectionParts> = {
   "anything else": "other",
 };
 const normal = (heading: string) => heading.trim().toLowerCase().replace(/’/g, "'");
+/** The old template's last section: kept, under Anything else, with its heading. */
+const LEGACY = new Set(["next week's focus"]);
+const isSection = (heading: string) => normal(heading) in KEY_OF || LEGACY.has(normal(heading));
 
 export function splitReflection(md: string): ReflectionParts {
   const parts: Record<keyof ReflectionParts, string[]> = { well: [], notWell: [], other: [] };
   // Sections in order: [heading or null for the preamble, body lines].
   const sections: { heading: string | null; lines: string[] }[] = [{ heading: null, lines: [] }];
   for (const line of md.replace(/\r\n/g, "\n").split("\n")) {
-    if (line.startsWith("## ")) sections.push({ heading: line.slice(3), lines: [] });
+    // Only the review's own headings start a section. Any other "## " line is
+    // text the person typed, and stays in the field it was typed in.
+    if (line.startsWith("## ") && isSection(line.slice(3))) sections.push({ heading: line.slice(3), lines: [] });
     else sections.at(-1)!.lines.push(line);
   }
   for (const { heading, lines } of sections) {

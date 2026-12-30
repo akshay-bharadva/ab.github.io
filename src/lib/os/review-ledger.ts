@@ -71,7 +71,8 @@ export function ledgerRows(week: Week, prev: Week, opts: { thisWeek: boolean; wh
       before: was(prev, prev.tasks, tasksNow),
       details: [...shown, `${t.added} added`],
       alert: opts.thisWeek && t.carried.length ? `${t.carried.length} still open and due: ${carried.join(", ")}${t.carried.length > 5 ? "…" : ""}` : undefined,
-      quiet: t.done.length === 0 && t.added === 0,
+      // None finished is quiet even if some were added: never a big zero.
+      quiet: t.done.length === 0,
     });
   }
   if (week.focus) {
@@ -148,7 +149,7 @@ export function ledgerRows(week: Week, prev: Week, opts: { thisWeek: boolean; wh
       now: `${onTrack} of ${ids.length} on track`,
       before: DASH,
       details: ids.map((i) => `I’m someone who ${i.identity.statement}${i.habit ? ` · ${i.habit.name} ${i.habit.done}/${i.habit.goal}` : ""}`),
-      quiet: false,
+      quiet: onTrack === 0,
     });
   }
   if (opts.wheel !== undefined) {

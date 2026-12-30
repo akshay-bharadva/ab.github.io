@@ -37,6 +37,13 @@ describe("joinReflection", () => {
   });
 });
 
+describe("text that looks like a heading", () => {
+  it("stays in the field it was typed in", () => {
+    const parts = { well: "## Big win\n\nShipped it", notWell: "", other: "## Ideas" };
+    expect(splitReflection(joinReflection(parts))).toEqual(parts);
+  });
+});
+
 describe("REFLECTION_FIELDS", () => {
   it("labels the three fields, each with its own id", () => {
     expect(REFLECTION_FIELDS.map((f) => [f.key, f.label, f.id])).toEqual([

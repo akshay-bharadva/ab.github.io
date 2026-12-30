@@ -82,6 +82,13 @@ describe("ledgerRows", () => {
     expect(rated.link?.label).toBe("Rate it again");
   });
 
+  it("never sets a zero in big type: none done or none on track is a quiet row", () => {
+    const w = { ...full(), tasks: { done: [], added: 3, carried: [] }, identities: [{ identity: { id: "i1", statement: "reads daily" } as never, value: null, habit: { name: "Read", done: 0, goal: 3 } }] };
+    const rows = ledgerRows(w, base(), { thisWeek: true });
+    expect(row(rows, "tasks").quiet).toBe(true);
+    expect(row(rows, "identities").quiet).toBe(true);
+  });
+
   it("uses the singular for one", () => {
     const w = { ...full(), mind: { checkins: 0, average: null, feelings: [], good: 1, wins: [], lettingGo: 0 }, learning: { reviews: 1, remembered: null, minutes: 0 } };
     const rows = ledgerRows(w, base(), { thisWeek: true });
