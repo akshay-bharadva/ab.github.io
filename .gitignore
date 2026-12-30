@@ -48,3 +48,6 @@ next-env.d.ts
 
 # Private seed data for PersonalOS (scripts/seed-personal.mts)
 /seed/
+
+# npm run db:sql output
+/supabase/migrations.bundle.sql

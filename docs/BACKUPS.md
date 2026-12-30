@@ -44,7 +44,7 @@ It prints `Public key: age1…`; that's the part GitHub gets. Put **`portfolio-b
 | `SUPABASE_DB_URL` | Secrets | the session pooler URI from step 4 |
 | `BACKUP_REPO_TOKEN` | Secrets | the token from step 3 |
 | `BACKUP_AGE_RECIPIENT` | Variables | `age1…` from step 1 (public, so it's a variable) |
-| `BACKUP_REPO` | Variables | `akshay-bharadva/ab-backups` |
+| `BACKUP_REPO` | Variables | `your-name/portfolio-backups` |
 
 **6. Run it once.** Open Actions → *Encrypted database backup* → *Run workflow*. When it's green, the backup repo has `backups/db-….dump.age` and the admin's Security page shows the time. If a run fails, GitHub emails you.
 
@@ -59,7 +59,7 @@ pg_restore --list db.dump | grep "TABLE os"     # quick look at what's inside
 ```
 
 **Into a new Supabase project** (the usual case, e.g. the old project was lost):
-1. Create the project and run `supabase/migrations/*.sql` in order in the SQL editor. This creates the schemas, functions and policies.
+1. Create the project, run `npm run db:sql` and run the file it writes (`supabase/migrations.bundle.sql`) in the SQL editor. This creates the schemas, functions and policies.
 2. Create your user (Authentication → Users), and expose the `os` schema (Settings → Data API).
 3. Load the data only:
    ```sh
