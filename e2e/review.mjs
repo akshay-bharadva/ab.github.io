@@ -15,7 +15,7 @@ export async function reviewSuite(ctx) {
   const card = (id) => b.eval(`document.querySelector('[data-testid=${id}]')?.innerText ?? ''`);
   const open = async () => {
     await b.goto(`${ctx.base}/admin/review/`, 200);
-    await b.waitFor(`!!document.querySelector('[data-testid=review-tasks]') && !!document.querySelector('#review-body')`, 15000);
+    await b.waitFor(`!!document.querySelector('[data-testid=review-tasks]') && !!document.querySelector('#review-well')`, 15000);
     await sleep(250);
   };
   const fill = (selector, value) =>
@@ -44,14 +44,14 @@ export async function reviewSuite(ctx) {
   ctx.check("review: can't move past this week", await b.eval(`document.querySelector('[aria-label="Next week"]').getAttribute('aria-disabled') === 'true'`));
 
   // Reflection is saved as a note.
-  await fill("#review-body", "## What went well\n\nWeekly review e2e works.\n");
+  await fill("#review-well", "Weekly review e2e works.");
   await click("Save review");
   await b.waitFor(`document.querySelector('[aria-label=Reflection]')?.innerText.includes('Saved in Notes')`);
   await open();
-  ctx.check("review: the reflection is kept", (await b.eval(`document.querySelector('#review-body').value`)).includes("Weekly review e2e works."));
+  ctx.check("review: the reflection is kept", (await b.eval(`document.querySelector('#review-well').value`)) === "Weekly review e2e works.");
   // The Reviews folder also keeps each week's focus goals; the reflection is the "Week of" note.
   const notes = (await api(`notes?folder=eq.Reviews&select=title,body_md`)).filter((n) => n.title.startsWith("Week of"));
-  ctx.check("…as a note in the Reviews folder", notes.length === 1 && notes[0].body_md.includes("Weekly review e2e works."), JSON.stringify(notes).slice(0, 160));
+  ctx.check("…as a note in the Reviews folder", notes.length === 1 && notes[0].body_md.includes("## What went well\n\nWeekly review e2e works.") && notes[0].body_md.includes("## Anything else"), JSON.stringify(notes).slice(0, 160));
 
   // Last week is its own review.
   const label = await b.eval(`document.querySelector('[data-testid=week-label]').textContent`);
@@ -59,8 +59,21 @@ export async function reviewSuite(ctx) {
   await sleep(200);
   ctx.check(
     "review: last week has its own numbers and a blank reflection",
-    (await b.eval(`document.querySelector('[data-testid=week-label]').textContent`)) !== label && !(await card("review-tasks")).includes("Review: shipped it") && !(await b.eval(`document.querySelector('#review-body').value`)).includes("e2e works"),
+    (await b.eval(`document.querySelector('[data-testid=week-label]').textContent`)) !== label && !(await card("review-tasks")).includes("Review: shipped it") && !(await b.eval(`document.querySelector('#review-well').value`)).includes("e2e works"),
   );
+  ctx.check("review: an area with nothing that week is a quiet row", await b.eval(`[...document.querySelectorAll('[data-quiet=true]')].some(r => /None|Not rated|—/.test(r.innerText))`));
+  await click("This week");
+
+  // A reflection saved before the three fields opens in them, nothing lost.
+  const mon = new Date();
+  mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7) - 7);
+  const lastMonday = iso(mon);
+  const oldTitle = `Week of ${new Date(`${lastMonday}T00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+  await post("notes", { title: oldTitle, folder: "Reviews", body_md: "## What went well\n\nOld\n\n## What didn’t\n\n\n## Next week’s focus\n\nRest\n", tags: ["review"] });
+  await open();
+  await click("Previous week");
+  await b.waitFor(`document.querySelector('#review-well')?.value === 'Old'`, 5000).catch(() => false);
+  ctx.check("review: an old reflection opens in the three fields", (await b.eval(`document.querySelector('#review-well').value === 'Old' && document.querySelector('#review-other').value.includes('Rest')`)) === true);
   await click("This week");
 
   // In-app navigation fetches each route's prefetch file; a 404 there means full page reloads

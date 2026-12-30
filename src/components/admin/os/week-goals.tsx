@@ -170,50 +170,53 @@ export function ReviewFocus({ monday, notes, onSaved, onError }: { monday: strin
   const carry = theseGoals.filter((g) => !g.done).map((g) => g.text);
 
   return (
-    <section aria-label="Week goals" data-testid="review-week-focus" className="a-card p-4 shadow-a">
-      <h2 className="mb-2 flex items-center gap-1.5 a-label">
-        <Target className="size-3.5" aria-hidden /> This week’s goals
-        {theseGoals.length > 0 && (
-          <span className="ml-auto font-normal tracking-normal normal-case tabular-nums">
-            {theseGoals.filter((g) => g.done).length} of {theseGoals.length} done
-          </span>
+    <section aria-label="Week goals" data-testid="review-week-focus" className="grid gap-6 md:grid-cols-2">
+      <div>
+        <h3 className="mb-2 flex items-center gap-1.5 a-label">
+          <Target className="size-3.5" aria-hidden /> This week’s goals
+          {theseGoals.length > 0 && (
+            <span className="ml-auto font-normal tracking-normal normal-case tabular-nums">
+              {theseGoals.filter((g) => g.done).length} of {theseGoals.length} done
+            </span>
+          )}
+        </h3>
+        {these && theseGoals.length ? <GoalTicks note={these} onSaved={onSaved} onError={onError} /> : <p className="text-[13px] text-a-muted">No goals were set for this week.</p>}
+      </div>
+      <div>
+        <h3 className="mb-2 flex items-center gap-1.5 a-label">
+          <Target className="size-3.5" aria-hidden /> Next week’s goals
+          {upcoming && !editing && (
+            <button type="button" onClick={() => setEditing(true)} className="ml-auto font-normal tracking-normal normal-case hover:text-a-text">
+              Edit
+            </button>
+          )}
+        </h3>
+        {editing ? (
+          <>
+            {!upcoming && carry.length > 0 && <p className="mb-1.5 text-[12px] text-a-muted">Filled in with what’s still open from this week. Keep it, change it, or start fresh.</p>}
+            <GoalEditor
+              monday={next}
+              note={upcoming}
+              suggest={carry}
+              onSaved={(n) => {
+                onSaved(n);
+                setEditing(false);
+              }}
+              onError={onError}
+              onCancel={upcoming ? () => setEditing(false) : undefined}
+            />
+          </>
+        ) : (
+          <ul className="space-y-0.5 text-[13px]" data-testid="next-focus">
+            {parseGoals(upcoming!.body_md).map((g, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="w-4 shrink-0 text-right text-a-faint tabular-nums">{i + 1}</span>
+                {g.text}
+              </li>
+            ))}
+          </ul>
         )}
-      </h2>
-      {these && theseGoals.length ? <GoalTicks note={these} onSaved={onSaved} onError={onError} /> : <p className="text-[13px] text-a-muted">No goals were set for this week.</p>}
-
-      <h2 className="mt-4 mb-2 flex items-center gap-1.5 a-label">
-        <Target className="size-3.5" aria-hidden /> Next week’s goals
-        {upcoming && !editing && (
-          <button type="button" onClick={() => setEditing(true)} className="ml-auto font-normal tracking-normal normal-case hover:text-a-text">
-            Edit
-          </button>
-        )}
-      </h2>
-      {editing ? (
-        <>
-          {!upcoming && carry.length > 0 && <p className="mb-1.5 text-[12px] text-a-muted">Filled in with what’s still open from this week. Keep it, change it, or start fresh.</p>}
-          <GoalEditor
-            monday={next}
-            note={upcoming}
-            suggest={carry}
-            onSaved={(n) => {
-              onSaved(n);
-              setEditing(false);
-            }}
-            onError={onError}
-            onCancel={upcoming ? () => setEditing(false) : undefined}
-          />
-        </>
-      ) : (
-        <ul className="space-y-0.5 text-[13px]" data-testid="next-focus">
-          {parseGoals(upcoming!.body_md).map((g, i) => (
-            <li key={i} className="flex gap-2">
-              <span className="w-4 shrink-0 text-right text-a-faint tabular-nums">{i + 1}</span>
-              {g.text}
-            </li>
-          ))}
-        </ul>
-      )}
+      </div>
     </section>
   );
 }
