@@ -354,6 +354,30 @@ export async function osSuite(ctx) {
   ctx.check("os: notes persist", ["Ideas", "Reading list", "Trips"].every((t) => persisted.split(",").includes(t)), persisted);
   const trips = await b.eval(`[...document.querySelectorAll('[data-note]')].find(x => x.dataset.note === 'Trips')?.innerText ?? ''`);
   ctx.check("…including the edit made offline", trips.includes("Travel"), trips.replace(/\s+/g, " "));
+
+  // ── A screen that breaks. The mock takes a row the real schema refuses
+  // (tasks.tags is not null), standing in for any bug that throws while drawing.
+  const rest = async (path, init = {}) =>
+    (
+      await fetch(`http://localhost:8787/rest/v1/${path}`, {
+        ...init,
+        headers: { apikey: "x", Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Accept-Profile": "os", "Content-Profile": "os", Prefer: "return=representation" },
+      })
+    )
+      .json()
+      .catch(() => null);
+  const [broken] = await rest("tasks", { method: "POST", body: JSON.stringify({ title: "Broken row", tags: null }) });
+  await b.goto(`${ctx.base}/admin/tasks/`, 300);
+  const crashed = await b.waitFor(`!!document.querySelector('main [data-crash]')`, 10000);
+  ctx.check("os: a screen that breaks says so in place, with Try again", Boolean(crashed) && (await has("This screen hit a problem")) && (await b.eval(`[...document.querySelectorAll('[data-crash] button')].some(x => x.textContent.trim() === 'Try again')`)), crashed ? "" : (await b.eval(`document.querySelector('main')?.innerText.slice(0, 200) ?? document.body.innerText.slice(0, 200)`)));
+  if (crashed) {
+    ctx.check("…keeps the sidebar working around it", await b.eval(`!!document.querySelector('a[href$="/admin/notes/"]')`));
+    ctx.check("…and moves focus to what happened", await b.eval(`document.activeElement?.id === 'crash-title'`));
+    await rest(`tasks?id=eq.${broken.id}`, { method: "PATCH", body: JSON.stringify({ tags: [] }) });
+    await b.eval(`[...document.querySelectorAll('[data-crash] button')].find(x => x.textContent.trim() === 'Try again').click()`);
+    ctx.check("…and Try again brings the screen back once the cause is gone", Boolean(await b.waitFor(`!document.querySelector('[data-crash]') && !!document.querySelector('nav[aria-label="Task views"]')`, 10000)), await b.eval(`document.querySelector('main')?.innerText.slice(0, 160)`));
+  }
+  await rest(`tasks?id=eq.${broken.id}`, { method: "DELETE" });
 }
 
 // Backup status on Security and the site overview (the workflow writes app.backups).

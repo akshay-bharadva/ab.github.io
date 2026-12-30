@@ -24,6 +24,7 @@ import { isoDay } from "@/lib/os/quick-add";
 import { CaptureBox, useSaveCapture } from "./os/capture";
 import { explainOsError } from "@/lib/os/db";
 import { useToast } from "./toast";
+import { ScreenBoundary } from "./screen-error";
 
 // ── Navigation model (also feeds the command palette) ────────────────────────
 type NavItem = {
@@ -939,7 +940,8 @@ export function Shell({
           className="a-main flex-1 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:py-8"
         >
           <OfflineLine />
-          {children}
+          {/* A bug in the screen leaves the sidebar and header working. */}
+          <ScreenBoundary>{children}</ScreenBoundary>
         </main>
       </div>
       <BottomBar
