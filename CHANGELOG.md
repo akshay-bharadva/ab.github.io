@@ -16,9 +16,10 @@ Notable changes, newest first. Database changes say which schema version they br
 
 - `content/` holds example content for a fictional person; replace it with yours (README → Make it yours).
 
-### Changed
+### Fixed
 
-- `content/` holds example content for a fictional person; replace it with yours (README → Make it yours).
+- `npm run typecheck` works on a fresh clone: it generates Next's route types first (CI and deploy failed without them).
+- Money suggests a bill paid every 30 days, even when two payments fall in one calendar month.
 
 ## 0.1.0
 
