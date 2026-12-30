@@ -1,12 +1,11 @@
 // The /now page (nownownow.com style) plus a stream of short updates.
 
 export const now = {
-  intro:
-    "Working as an AI Project Specialist, rebuilding this site, and starting a cybersecurity foundation: networking and Linux first, then a free Cisco course and a TryHackMe path. Gym most weekday evenings, and reading again every night.",
-  updatedAt: "2026-12-16",
+  intro: "Working on a habit tracker that stays out of the way, reading more on weekday evenings, and learning to cook one new dish a week.",
+  updatedAt: "2026-12-01",
   updates: [
-    { date: "2026-12-16", kind: "learning", body: "Started a cybersecurity learning plan built on free, recognised courses: Cisco Networking Academy, Fortinet's free certifications and TryHackMe." },
-    { date: "2026-12-16", kind: "shipped", body: "Rebuilt this portfolio as a static-first Next.js site, with a private workspace for tasks, money, habits and learning behind it." },
-    { date: "2026-11-23", kind: "shipped", body: "Published logi-sync kit: press Easy-Switch on a Logitech keyboard or mouse and the other one follows.", link: "https://github.com/akshay-bharadva/logi-sync-kit" },
+    { date: "2026-12-01", kind: "shipped", body: "Released version 1.0 of the habit tracker, with offline support." },
+    { date: "2026-11-15", kind: "reading", body: "Finished a book on writing clearly for the web, and rewrote this site's copy because of it." },
+    { date: "2026-11-02", kind: "learning", body: "Started learning about accessibility testing with real screen readers." },
   ],
 };

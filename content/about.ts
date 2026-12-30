@@ -1,17 +1,33 @@
 // The /about page: experience, education, skills and testimonials.
+// Example content: replace it with yours.
 
 export const about = {
-  // Add roles newest first, e.g.
-  // { company: "…", location: "Ontario, Canada", roles: [{ title: "AI Project Specialist", start: "2026-01" }],
-  //   summary: "…", highlights: ["…"], stack: ["Python", "TypeScript"] },
-  // The Experience section stays hidden while this list is empty.
-  experience: [],
+  // Newest first. The Experience section stays hidden while this list is empty.
+  experience: [
+    {
+      company: "Example Co.",
+      location: "Remote",
+      roles: [{ title: "Senior Product Engineer", start: "2023-03" }],
+      summary: "Lead engineer on the checkout and account teams.",
+      highlights: ["Rebuilt checkout: pages load in half the time", "Set up the design system the product team now uses"],
+      stack: ["TypeScript", "React", "PostgreSQL"],
+    },
+    {
+      company: "Sample Studio",
+      location: "Remote",
+      roles: [{ title: "Full-stack Developer", start: "2019-06", end: "2023-02" }],
+      summary: "Built web apps for small businesses, from first sketch to launch.",
+      highlights: ["Shipped twelve client projects", "Introduced automated tests and previews for every change"],
+      stack: ["JavaScript", "Node.js", "Python"],
+    },
+  ],
   education: [
     {
-      institution: "Durham College",
-      degree: "Ontario College Graduate Certificate",
-      field: "Artificial Intelligence Analysis, Design and Implementation",
-      start: "2025-09",
+      institution: "Example University",
+      degree: "BSc",
+      field: "Computer Science",
+      start: "2015-09",
+      end: "2019-05",
     },
   ],
   skills: [
@@ -19,44 +35,29 @@ export const about = {
       name: "Languages",
       skills: [
         { name: "TypeScript", level: "daily" },
-        { name: "JavaScript", level: "daily" },
-        { name: "Python", level: "daily" },
-        { name: "Java", level: "proficient" },
+        { name: "Python", level: "proficient" },
         { name: "SQL", level: "proficient" },
-        { name: "PowerShell", level: "familiar" },
-      ],
-    },
-    {
-      name: "AI & data",
-      skills: [
-        { name: "Scoping and delivering AI projects", level: "daily" },
-        { name: "LLM integration and prompt design", level: "proficient" },
-        { name: "Local models with Ollama", level: "proficient" },
-        { name: "Jupyter notebooks", level: "proficient" },
-        { name: "Web scraping (Requests, Beautiful Soup)", level: "proficient" },
       ],
     },
     {
       name: "Web",
       skills: [
-        { name: "React", level: "proficient" },
+        { name: "React", level: "daily" },
         { name: "Next.js", level: "proficient" },
-        { name: "Node.js & Express", level: "proficient" },
-        { name: "Tailwind CSS", level: "proficient" },
-        { name: "Spring MVC", level: "familiar" },
+        { name: "Node.js", level: "proficient" },
+        { name: "Accessibility", level: "proficient" },
       ],
     },
     {
-      name: "Data, infra & security",
+      name: "Data & infra",
       skills: [
-        { name: "PostgreSQL & Supabase", level: "proficient" },
-        { name: "MySQL", level: "proficient" },
-        { name: "MongoDB", level: "familiar" },
+        { name: "PostgreSQL", level: "proficient" },
         { name: "GitHub Actions", level: "proficient" },
         { name: "Docker", level: "familiar" },
-        { name: "Network scanning and monitoring", level: "familiar" },
       ],
     },
   ],
-  testimonials: [],
+  testimonials: [
+    { quote: "Jordan turns a vague idea into something we can ship, and explains every trade-off along the way.", author: "Sam Example", authorTitle: "Product Lead, Example Co." },
+  ],
 };

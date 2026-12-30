@@ -44,7 +44,7 @@ export async function pagesSuite(ctx) {
   await ctx.control("down");
   await fresh("/now/");
   await b.goto(`${ctx.base}/now/`, 4000);
-  ctx.check("pages: outage shows the built /now/", (await text("Working as an AI Project Specialist")) && !(await text("Live intro")));
+  ctx.check("pages: outage shows the built /now/", (await text("Working on a habit tracker")) && !(await text("Live intro")));
   await ctx.control("up");
   await b.eval(`sessionStorage.removeItem('live:down-until')`);
 

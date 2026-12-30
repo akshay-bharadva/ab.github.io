@@ -41,7 +41,7 @@ export async function documentsSuite(ctx) {
 
   // ── Now: starts from the repo file, edit, add an update, save ──
   await open("/admin/pages/now/");
-  ctx.check("pages: an unsaved page starts from its repo file", (await has("Showing content/now.ts")) && (await b.eval(`document.querySelector('#d-intro').value.startsWith('Working as an AI Project Specialist')`)));
+  ctx.check("pages: an unsaved page starts from its repo file", (await has("Showing content/now.ts")) && (await b.eval(`document.querySelector('#d-intro').value.startsWith('Working on a habit tracker')`)));
   await fill("#d-intro", "Edited in the admin editor.");
   ctx.check("…and notices unsaved changes", await has("Unsaved changes"));
   await press("Add update");
@@ -91,7 +91,7 @@ export async function documentsSuite(ctx) {
   ctx.check("pages: removing the database copy goes back to the repo file", await has("Showing content/now.ts"));
   await publicPage("/now/");
   await sleep(2500);
-  ctx.check("…and so does the public page", (await has("Working as an AI Project Specialist")) && !(await has("Saved somewhere else.", 500)));
+  ctx.check("…and so does the public page", (await has("Working on a habit tracker")) && !(await has("Saved somewhere else.", 500)));
 
   for (const key of ["site", "now", "uses"]) await ctx.control("doc", { key, data: null });
 }

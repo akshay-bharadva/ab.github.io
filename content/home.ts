@@ -2,19 +2,19 @@
 
 export const home = {
   hero: {
-    eyebrow: "AI Project Specialist · Ontario",
-    headline: "I turn *AI ideas* into software people can rely on.",
-    sub: "Full-stack developer working in Node.js, TypeScript, Python and Java. I build the product around the model, ship it, and I'm learning to secure it.",
+    eyebrow: "Product Engineer · Remote",
+    headline: "I build *calm, fast* products people come back to.",
+    sub: "Front end to database, with an eye for the details that make software feel effortless.",
     primaryCta: { label: "See my work", href: "/work" },
     secondaryCta: { label: "Get in touch", href: "/contact" },
   },
   proof: [
-    { value: "AI", label: "postgraduate studies, Durham College" },
-    { value: "19", label: "open-source projects on GitHub" },
-    { value: "4", label: "languages I ship in: TS, JS, Python, Java" },
+    { value: "8 yrs", label: "building for the web" },
+    { value: "30+", label: "products and features shipped" },
+    { value: "3", label: "open-source tools maintained" },
   ],
   // Slugs of files in content/projects. Up to three.
-  featuredProjects: ["foliokit", "portmapper", "bookmarkly"],
+  featuredProjects: ["habit-tracker", "checkout-rebuild", "release-notes-bot"],
   writingCount: 4,
   themeShowcase: true,
 };
