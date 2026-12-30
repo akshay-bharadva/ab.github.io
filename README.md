@@ -142,3 +142,10 @@ scripts/                 DB test runner, Supabase seed, personal seed → SQL
 e2e/                     end-to-end checks against a mock Supabase (`node e2e/run.mjs`)
 docs/ARCHITECTURE.md     the full plan
 ```
+
+## Contributing, security and licence
+
+- Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks CI runs and what a change needs.
+- Found a vulnerability? Report it privately as described in [SECURITY.md](SECURITY.md).
+- Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Released under the [MIT License](LICENSE).

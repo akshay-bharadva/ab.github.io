@@ -1,0 +1,57 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Found a security problem? Please don't file it here; see SECURITY.md.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Public site
+        - Admin (Site, Posts, Pages, Messages)
+        - Admin (PersonalOS screens)
+        - Setup, build or deploy
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      placeholder: I added a task in Today and it appeared under Inbox instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: |
+        1. Open /admin/tasks/
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details from the app
+      description: If the admin said "This screen hit a problem", open "What went wrong", press "Copy details for a bug report" and paste it here. Check it holds nothing private first.
+      render: text
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Safari on iPhone 15, iOS 18
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Running with
+      options:
+        - Static only (no Supabase)
+        - Supabase
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: main at abc1234

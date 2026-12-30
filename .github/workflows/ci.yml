@@ -1,0 +1,48 @@
+name: Checks
+
+# Every pull request, and every branch other than main (main runs the same
+# checks in deploy.yml before it publishes).
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Types
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Database migrations and security rules
+        run: npm run test:db
+
+      - name: End-to-end tests (against a mock Supabase)
+        run: npm run e2e
+
+      # Static mode, the way a fresh fork builds: no Supabase settings at all.
+      - name: Build static site
+        run: npm run build

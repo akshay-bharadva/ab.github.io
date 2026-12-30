@@ -1,6 +1,8 @@
 {
   "name": "ab.github.io",
   "version": "0.1.0",
+  "description": "A static-first portfolio on GitHub Pages with an optional Supabase-backed admin and personal planner.",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "predev": "node scripts/copy-excalidraw-assets.mjs",
