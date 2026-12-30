@@ -48,5 +48,6 @@ npm run build        # the static export in out/
 - One topic per pull request, with a description of what changed and why, and how you checked it.
 - Screenshots for visual changes, in light and dark.
 - Keep commits readable: say what changed and why.
+- Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) for anything a site owner would notice. Say which schema version a migration brings.
 
 By contributing you agree that your contribution is licensed under the [MIT License](LICENSE), and to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

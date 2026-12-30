@@ -61,14 +61,16 @@ Four themes share the same content: **Minimal**, **Field Notes**, **Cyber** and 
 
 ## Deploy (static)
 
-1. Push to `main`.
+1. Get your own copy: **Use this template** (or fork) on GitHub. Name the repository `<your-username>.github.io` for a site at `https://<your-username>.github.io/`; any other name serves it at `https://<your-username>.github.io/<repo>/`, and the base path is set for you.
 2. Repo **Settings → Pages → Source: GitHub Actions**.
-3. `.github/workflows/deploy.yml` tests, builds and deploys on every push.
+3. Push to `main`. `.github/workflows/deploy.yml` type-checks, lints, tests, builds and deploys on every push; pull requests run the same checks without deploying (`.github/workflows/ci.yml`).
+
+No secrets are needed for a static site. The scheduled workflows (keep-alive, feeds, backups) do nothing until you configure them.
 
 ## Add Supabase (optional)
 
 1. Create a free project at supabase.com.
-2. In the SQL editor, run the files in `supabase/migrations/` in order.
+2. Run `npm run db:sql`, then paste `supabase/migrations.bundle.sql` (every migration, in order) into the SQL editor and run it.
 3. Create your admin user (Authentication → Users → Add user), then in the SQL editor:
    `insert into app.owner (id) values ('<that user's id>');`
    Turn off sign-ups: Authentication → Sign In / Providers → disable "Allow new users to sign up".
@@ -91,7 +93,7 @@ Four themes share the same content: **Minimal**, **Field Notes**, **Cyber** and 
 
 `/admin/` is for you only: email + password, then a 6-digit code from an authenticator app.
 
-1. Run every migration in `supabase/migrations/`, in order. When you update the site later, run the new ones too: Site overview shows the database's schema version, and a screen whose tables are missing says so.
+1. Run the migrations (step 2 above). When you update the site later, Site overview says if the database is behind; `npm run db:sql -- --since <its version>` writes just the new ones to paste. A screen whose tables are missing says so too.
    For PersonalOS, also open Settings → Data API → Exposed schemas in Supabase, add `os`, and save.
 2. Sign in at `/admin/login/`. The first time, you'll scan a QR code to set up your authenticator.
 3. Go to **Security** and add a second authenticator (a password manager or another phone). Supabase has no recovery codes in this setup, so the second one is how you get back in if you lose the first.

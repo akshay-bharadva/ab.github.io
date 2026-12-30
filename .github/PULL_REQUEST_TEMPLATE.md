@@ -8,6 +8,7 @@
 - [ ] `npm run test:db` (if migrations or security rules changed)
 - [ ] `npm run e2e`
 - [ ] Tried it on a phone-width screen, with the keyboard, in light and dark
+- [ ] A line in `CHANGELOG.md` under Unreleased, if a site owner would notice the change
 
 ## Screenshots
 

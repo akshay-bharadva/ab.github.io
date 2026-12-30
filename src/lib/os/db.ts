@@ -109,7 +109,7 @@ function raise(error: PgError | null): void {
   if (error.code === "42P01" || error.code === "PGRST205")
     throw new OsSetupError(
       "This PersonalOS module’s tables aren’t in the database yet.",
-      "Run the files in supabase/migrations/ that your database doesn’t have yet (Site overview shows its schema version) in the Supabase SQL editor, oldest first.",
+      "Site overview shows your database’s schema version. In the repository, run npm run db:sql -- --since <that version>, and run the file it writes in the Supabase SQL editor.",
     );
   throw Object.assign(new Error(error.message), { code: error.code });
 }

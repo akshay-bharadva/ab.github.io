@@ -19,7 +19,8 @@
     "seed:supabase": "tsx scripts/seed-supabase.mts",
     "e2e": "node e2e/run.mjs",
     "supabase:seed": "tsx scripts/seed-supabase.mts",
-    "seed:personal": "tsx scripts/seed-personal.mts"
+    "seed:personal": "tsx scripts/seed-personal.mts",
+    "db:sql": "tsx scripts/migrations-sql.mts"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",

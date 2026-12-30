@@ -107,4 +107,13 @@ describe("spotting repeats", () => {
     const monthly = (payee: string, amounts: number[], last = "2026-11-03") => amounts.map((a, i) => txn("a", ["2026-09-03", "2026-10-03", last][i], -a, { payee }));
     expect(suggestRecurring([...monthly("Shop", [10, 80, 30]), ...monthly("Old", [5, 5, 5], "2026-10-25"), ...monthly("Rent", [900, 900, 900])], [rule()], "2026-12-15")).toEqual([]);
   });
+  it("spots a bill every 30 days even when two land in one calendar month", () => {
+    const t = ["2026-10-01", "2026-10-31", "2026-11-30"].map((d) => txn("a", d, -15.99, { payee: "Streamy" }));
+    expect(suggestRecurring(t, [], "2026-12-30").map((x) => x.payee)).toEqual(["Streamy"]);
+  });
+  it("needs three payments, about a month apart", () => {
+    const two = ["2026-10-30", "2026-11-30"].map((d) => txn("a", d, -9, { payee: "Two" }));
+    const weekly = ["2026-11-16", "2026-11-23", "2026-11-30"].map((d) => txn("a", d, -9, { payee: "Weekly" }));
+    expect(suggestRecurring([...two, ...weekly], [], "2026-12-30")).toEqual([]);
+  });
 });

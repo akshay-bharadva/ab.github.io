@@ -131,7 +131,7 @@ export function DashboardScreen() {
       {behind.length > 0 && (
         <div className="mb-4">
           <Notice tone="warn" title={`The database is behind this version of the app (v${data?.schema_version}, needs v${LATEST_SCHEMA_VERSION})`}>
-            Open the Supabase SQL Editor and run the newer files in <code>supabase/migrations/</code>, oldest first (they set versions {behind.join(", ")}). Until then some screens may not work.
+            In the repository, run <code>npm run db:sql -- --since {data?.schema_version}</code> and paste the file it writes into the Supabase SQL Editor (it brings versions {behind.join(", ")}). Until then some screens may not work.
           </Notice>
         </div>
       )}
