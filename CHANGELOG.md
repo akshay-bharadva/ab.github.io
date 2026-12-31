@@ -12,11 +12,16 @@ Notable changes, newest first. Database changes say which schema version they br
 - Site overview says when the database is behind the app, and which versions to run.
 - Open-source basics: MIT licence, contributing guide, security policy, code of conduct, issue and pull request templates, a Checks workflow for pull requests, Dependabot.
 
+### Changed
+
+- The Weekly review below the day-by-day grid is one By area table (quiet grey rows for idle areas, no big zeros) and a full-width Close the week: goals side by side, then What went well, What didn’t and Anything else, still saved as one note.
+
 ### Fixed
 
 - `npm run typecheck` works on a fresh clone: it generates Next's route types first (CI and deploy failed without them).
 - Money suggests a bill paid every 30 days, even when two payments fall in one calendar month.
 - Builds no longer replay weeks-old database answers from Next's fetch cache (`.next/cache/fetch-cache`), which could show an old schema version, miss new documents or list archived posts. It's emptied before each build.
+- Scheduled workflows (Supabase keep-alive, encrypted backup, Discover feeds) ran no step: GitHub blocks the third-party `keepalive-workflow` action they used. They now re-enable themselves through GitHub's own API.
 - A site with no published posts (or projects) builds: the export used to fail on an empty `/blog/[slug]`. With `CONTENT_SOURCE=database`, an empty table means none, not the example files.
 
 ## 0.1.0

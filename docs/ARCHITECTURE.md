@@ -15,7 +15,7 @@
 | Mode switch | Auto-detected capability check, not a flag | Missing env, bad key, paused DB, wrong schema version → static, automatically. |
 | Dynamic routes | **4-tier route resolution** (build → revalidate → 404-resolver → auto-rebuild) | Keeps SEO of `generateStaticParams` *and* serves slugs published after the build, at the pretty URL. |
 | Fallback | **Two-level**: last build snapshot (runtime) → local content files (build time) | A fetch failure can never blank a page. |
-| Keep-alive | GH Action every 3 days (real INSERT via RPC) + keepalive-workflow API mode + external backup pinger | Covers Supabase 7-day pause and GitHub 60-day cron disable. |
+| Keep-alive | GH Action every 3 days (real INSERT via RPC) + re-enable via GitHub's API + external backup pinger | Covers Supabase 7-day pause and GitHub 60-day cron disable. |
 | Scope | Portfolio + publishing CMS only | See §9 — the personal-productivity apps in foliokit belong in a separate app. |
 
 ---
@@ -153,7 +153,7 @@ Token = fine-grained PAT scoped to this one repo, *Contents: write* only, stored
 
 ## 3. Keep-alive (summary; details in previous answer)
 
-- `.github/workflows/keepalive.yml`: cron `17 6 */3 * *` → `rpc/keepalive` with the **secret key** (INSERT + trim) → `gautamkrishnar/keepalive-workflow` (API mode) to survive GitHub's 60-day disable. Failed run = GitHub email.
+- `.github/workflows/keepalive.yml`: cron `17 6 */3 * *` → `rpc/keepalive` with the **secret key** (INSERT + trim) → `gh api PUT …/workflows/keepalive.yml/enable` to survive GitHub's 60-day disable (no third-party action). Failed run = GitHub email.
 - `.github/workflows/feeds.yml`: cron `23 */3 * * *` → `node scripts/fetch-feeds.mts` (no install; sparse checkout of the script and its parser) with the **secret key**, which reaches only `feeds_to_fetch`, `feed_result` and `feeds_prune`. See Discover in §11.
 - New-style keys (`sb_publishable_…`, `sb_secret_…`) are not JWTs: send them in the `apikey` header only, never as `Authorization: Bearer`.
 - Backup pinger on cron-job.org every 2 days (`source='external'`).
@@ -558,7 +558,7 @@ The Supabase free tier has no point-in-time recovery or downloadable backups, an
 ## Research references
 - Supabase project pausing: https://supabase.com/docs/guides/platform/free-project-pausing
 - GitHub scheduled-workflow 60-day disable: https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows
-- Keepalive workflow: https://npmjs.com/package/keepalive-workflow
+- Enable a workflow (REST): https://docs.github.com/rest/actions/workflows#enable-a-workflow
 - Next.js static exports: https://nextjs.org/docs/pages/guides/static-exports
 - Static export dynamic-params limitation: https://github.com/vercel/next.js/issues/54393 · https://www.Github.com/vercel/next.js/discussions/55393
 - Awwwards portfolio winners: https://www.awwwards.com/websites/winner_category_portfolio/ · developer-tagged: https://www.awwwards.com/inspiration_search/developer/

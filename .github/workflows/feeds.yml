@@ -59,4 +59,8 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/fetch-feeds.mts
 
       - name: Keep this schedule from being disabled
-        uses: gautamkrishnar/keepalive-workflow@v2
+        # GitHub turns a schedule off after 60 days without a commit. Enabling the
+        # workflow through GitHub's own API restarts that count. gh is on the runner.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/feeds.yml/enable"
