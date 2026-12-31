@@ -191,8 +191,14 @@ export async function osSuite(ctx) {
   ctx.check("tasks: a subtask is added, and the task counts it", Boolean(await b.waitFor(`!!document.querySelector('[data-drawer] [data-subtask="Buy flowers"]') && !!document.querySelector('[data-task="Call mom"] [aria-label="0 of 1 subtasks done"]')`, 5000)));
   await press("Complete “Buy flowers”");
   ctx.check("…and ticking it shows the progress", Boolean(await b.waitFor(`!!document.querySelector('[data-task="Call mom"] [aria-label="1 of 1 subtasks done"]')`, 5000)));
-  const [sub] = await rows(`tasks?select=parent_id,status&title=eq.Buy%20flowers`);
-  const [mom] = await rows(`tasks?select=id,section_id&title=eq.Call%20mom`);
+  // The tick shows at once; the save lands a moment later (slower on CI).
+  let sub, mom;
+  for (let i = 0; i < 25; i++) {
+    [sub] = await rows(`tasks?select=parent_id,status&title=eq.Buy%20flowers`);
+    [mom] = await rows(`tasks?select=id,section_id&title=eq.Call%20mom`);
+    if (sub?.status === "done") break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
   await shot("tasks-project");
   ctx.check("…saved under its parent", sub?.parent_id === mom?.id && sub?.status === "done" && mom?.section_id === sectionId, JSON.stringify({ sub, mom }));
 

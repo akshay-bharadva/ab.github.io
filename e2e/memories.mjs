@@ -64,10 +64,11 @@ export async function memoriesSuite(ctx) {
 
   await api("memories", { method: "POST", body: JSON.stringify({ title: "First day at the new job", day: lastYear, body: "Nervous, then fine." }) });
   await open("/admin/mind/memories/");
-  ctx.check("memories: the same day last year comes back as On this day", Boolean(await b.waitFor(`document.querySelector('[data-testid=on-this-day]')?.innerText.includes('A YEAR AGO') || document.querySelector('[data-testid=on-this-day]')?.innerText.toLowerCase().includes('a year ago')`)));
-  ctx.check("memories: the timeline groups by month", (await b.eval(`[...document.querySelectorAll('[data-testid=timeline] section')].length`)) === 2);
+  ctx.check("memories: the same day last year comes back as On this day", Boolean(await b.waitFor(`document.querySelector('[data-testid=on-this-day]')?.innerText.includes('A YEAR AGO') || document.querySelector('[data-testid=on-this-day]')?.innerText.toLowerCase().includes('a year ago')`, 15000)));
+  ctx.check("memories: the timeline groups by month", Boolean(await b.waitFor(`document.querySelectorAll('[data-testid=timeline] section').length === 2`, 8000)), await b.eval(`String(document.querySelectorAll('[data-testid=timeline] section').length)`));
 
   // ── Looking forward ──
+  await b.waitFor(`!!document.querySelector('input[aria-label="Looking forward to"]')`, 10000);
   await type('input[aria-label="Looking forward to"]', "Concert");
   await type('input[aria-label="When (optional)"]', inDays(3));
   await b.eval(`document.querySelector('form[aria-label="Something to look forward to"]').requestSubmit()`);

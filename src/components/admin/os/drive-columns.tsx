@@ -39,7 +39,16 @@ export function DriveColumns({
     if (el) el.scrollTo({ left: el.scrollWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [here]);
 
-  const focusLater = (selector: string) => requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(selector)?.focus());
+  // Where focus goes once the columns have re-rendered after an arrow key.
+  const pendingFocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pendingFocus.current) return;
+    box.current?.querySelector<HTMLElement>(pendingFocus.current)?.focus();
+    pendingFocus.current = null;
+  }, [here]);
+  const focusLater = (selector: string) => {
+    pendingFocus.current = selector;
+  };
   const onKeyDown = (e: React.KeyboardEvent) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-item]");
     if (!b) return;
