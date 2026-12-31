@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, ChartPie, BellRing, Sparkles, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Pin, PinOff, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, WifiOff, Wind, X } from "lucide-react";
+import { BarChart3, ChartPie, BellRing, Sparkles, Brain, Briefcase, CalendarCheck, CalendarDays, ChevronRight, Pin, PinOff, Compass, Contact, Download, ExternalLink, FileText, Flame, Gift, HardDrive, HeartPulse, Hourglass, Images, Inbox, LayoutDashboard, LineChart, Library, LogOut, Mail, Menu, MessageCircleHeart, Monitor, Moon, Network, NotebookPen, Package, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, PenTool, Plus, Search, Shield, ShieldCheck, SquareCheckBig, Sun, Telescope, Timer, Wallet, Waves, WifiOff, Wind, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -16,7 +16,7 @@ import { listItems, type ListRow } from "@/lib/admin/content";
 import { SCREEN_PATH } from "@/lib/admin/flow";
 import { DOCS } from "@/lib/admin/doc-specs";
 import { basePath } from "@/lib/site-url";
-import { cx, IconButton, Kbd, PageHead } from "./admin-ui";
+import { cx, IconButton, Kbd, PageHead, useRecordOpen } from "./admin-ui";
 import { setAdminMode, useAdminMode, type AdminMode } from "./mode";
 import { describeDraft, parseCapture, type CaptureContext } from "@/lib/os/capture";
 import { loadCaptureContext } from "@/lib/os/capture-save";
@@ -340,6 +340,18 @@ function useGroups(): Record<string, boolean> {
   const raw = useSyncExternalStore(subscribeNav, () => readKey(GROUPS_KEY, "{}"), () => "{}");
   return useMemo(() => parse<Record<string, boolean>>(raw, {}), [raw]);
 }
+// The desktop sidebar can shrink to a strip of icons; remembered like the rest.
+const RAIL_KEY = "admin-sidebar-rail";
+export const toggleRail = () => writeKey(RAIL_KEY, readKey(RAIL_KEY, "false") !== "true");
+const ROOMY = "(min-width: 1600px)";
+const subscribeRoomy = (cb: () => void) => {
+  const m = matchMedia(ROOMY);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+function useRail(): boolean {
+  return useSyncExternalStore(subscribeNav, () => readKey(RAIL_KEY, "false"), () => "false") === "true";
+}
 function usePins(): string[] {
   const raw = useSyncExternalStore(subscribeNav, () => readKey(PINS_KEY, "[]"), () => "[]");
   return useMemo(() => parse<string[]>(raw, []), [raw]);
@@ -423,9 +435,41 @@ function ModeSwitch() {
   );
 }
 
+/** The appearance switch as one button, for the narrow sidebar: each click moves to the next. */
+function ModeCycle() {
+  const mode = useAdminMode();
+  const order: AdminMode[] = ["light", "dark", "system"];
+  const name = { light: "Light", dark: "Dark", system: "System" } as const;
+  const Icon = mode === "light" ? Sun : mode === "dark" ? Moon : Monitor;
+  const next = order[(order.indexOf(mode) + 1) % order.length];
+  return (
+    <IconButton label={`Appearance: ${name[mode]}. Switch to ${name[next]}`} onClick={() => setAdminMode(next)}>
+      <Icon className="size-4" />
+    </IconButton>
+  );
+}
+
 /** One page in the sidebar, with a pin to keep it at the top. */
-function NavLink({ item: n, path, count, pinned, onNavigate }: { item: NavItem; path: string; count: number; pinned: boolean; onNavigate?: () => void }) {
+function NavLink({ item: n, path, count, pinned, onNavigate, rail }: { item: NavItem; path: string; count: number; pinned: boolean; onNavigate?: () => void; rail?: boolean }) {
   const active = n.match(path);
+  if (rail)
+    return (
+      <li>
+        <Link
+          href={n.href}
+          onClick={onNavigate}
+          aria-current={active ? "page" : undefined}
+          title={n.label}
+          className="relative mx-auto flex size-10 items-center justify-center rounded-full text-a-muted transition-colors hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-accent-soft aria-[current=page]:text-a-accent"
+        >
+          <n.icon className="size-[18px] shrink-0" aria-hidden />
+          <span className="sr-only">{n.label}</span>
+          {n.badge === "unread" && count > 0 && (
+            <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full border-2 border-a-panel bg-a-accent" aria-label={`${count} unread`} />
+          )}
+        </Link>
+      </li>
+    );
   return (
     <li className="group/nav relative">
       <Link
@@ -456,7 +500,7 @@ function NavLink({ item: n, path, count, pinned, onNavigate }: { item: NavItem; 
   );
 }
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function Sidebar({ onNavigate, rail = false, canRail = false }: { onNavigate?: () => void; rail?: boolean; canRail?: boolean }) {
   const path = useAdminPath();
   const count = useUnread();
   const mail = useEmail();
@@ -466,22 +510,34 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pinned = pins.map((h) => NAV.flatMap((g) => g.items).find((n) => n.href === h)).filter((n): n is NavItem => Boolean(n));
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-3 px-5">
-        <span className="flex size-9 items-center justify-center rounded-full bg-a-text text-[13px] font-bold text-a-bg">
+      <div className={cx("flex h-16 shrink-0 items-center gap-3", rail ? "justify-center" : "pr-3 pl-5")}>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-a-text text-[13px] font-bold text-a-bg" aria-hidden={rail || undefined}>
           A
         </span>
-        <span className="a-serif text-[22px] leading-none">Admin</span>
+        {!rail && <span className="a-serif flex-1 text-[22px] leading-none">Admin</span>}
+        {canRail && !rail && (
+          <IconButton label="Collapse sidebar (Ctrl+\\)" onClick={toggleRail}>
+            <PanelLeftClose className="size-4" />
+          </IconButton>
+        )}
       </div>
+      {canRail && rail && (
+        <div className="flex justify-center pb-1">
+          <IconButton label="Expand sidebar (Ctrl+\\)" onClick={toggleRail}>
+            <PanelLeftOpen className="size-4" />
+          </IconButton>
+        </div>
+      )}
       <nav
         aria-label="Admin"
-        className="flex-1 space-y-3 overflow-y-auto px-2 py-3"
+        className={cx("flex-1 space-y-3 overflow-y-auto py-3", rail ? "px-1.5" : "px-2")}
       >
         {pinned.length > 0 && (
           <div>
-            <p className="px-3 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-a-faint uppercase">Pinned</p>
+            <p className={cx("pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-a-faint uppercase", rail ? "sr-only" : "px-3")}>Pinned</p>
             <ul className="space-y-px" aria-label="Pinned">
               {pinned.map((n) => (
-                <NavLink key={n.href} item={n} path={path} count={count} pinned onNavigate={onNavigate} />
+                <NavLink key={n.href} item={n} path={path} count={count} pinned onNavigate={onNavigate} rail={rail} />
               ))}
             </ul>
           </div>
@@ -499,47 +555,79 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 aria-controls={id}
                 aria-disabled={here || undefined}
                 onClick={() => !here && setGroupOpen(g.group, !open)}
-                title={here ? "Stays open: the page you’re on is in it" : undefined}
-                className="group flex w-full items-center gap-1 rounded px-3 pb-1.5 text-left text-[10.5px] font-semibold tracking-[0.12em] text-a-faint uppercase hover:text-a-muted pointer-coarse:py-1.5"
+                title={here ? "Stays open: the page you’re on is in it" : rail ? `${g.group}: ${open ? "fold" : "show"} its ${g.items.length} pages` : undefined}
+                className={cx(
+                  "group flex items-center gap-1 rounded text-[10.5px] font-semibold tracking-[0.12em] text-a-faint uppercase hover:text-a-muted",
+                  rail ? "mx-auto h-6 w-10 justify-center tracking-normal normal-case" : "w-full px-3 pb-1.5 text-left pointer-coarse:py-1.5",
+                )}
               >
-                <span className="flex-1">{g.group}</span>
-                {!open && <span className="font-normal tracking-normal normal-case tabular-nums">{g.items.length}</span>}
-                <ChevronRight className={cx("size-3 transition-transform", open && "rotate-90")} aria-hidden />
+                {rail ? (
+                  // Open: a divider. Folded: how many pages it holds. The name is in the title and for screen readers.
+                  <>
+                    {open ? (
+                      <span className="h-px w-6 bg-a-line-strong" aria-hidden />
+                    ) : (
+                      <span className="rounded-full border border-a-line px-1.5 leading-4 tabular-nums group-hover:border-a-line-strong" aria-hidden>
+                        +{g.items.length}
+                      </span>
+                    )}
+                    <span className="sr-only">{g.group}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="flex-1">{g.group}</span>
+                    {!open && <span className="font-normal tracking-normal normal-case tabular-nums">{g.items.length}</span>}
+                    <ChevronRight className={cx("size-3 transition-transform", open && "rotate-90")} aria-hidden />
+                  </>
+                )}
               </button>
               <ul id={id} hidden={!open} className="space-y-px">
                 {g.items.map((n) => (
-                  <NavLink key={n.href} item={n} path={path} count={count} pinned={pins.includes(n.href)} onNavigate={onNavigate} />
+                  <NavLink key={n.href} item={n} path={path} count={count} pinned={pins.includes(n.href)} onNavigate={onNavigate} rail={rail} />
                 ))}
               </ul>
             </div>
           );
         })}
       </nav>
-      <div className="space-y-2 border-t border-a-line p-3">
-        <ModeSwitch />
-        <a
-          href={`${basePath}/`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text"
-        >
-          <ExternalLink className="size-4" /> View site
-        </a>
-        <div className="flex items-center gap-2 px-2">
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-a-accent-soft text-[11px] font-semibold text-a-accent uppercase">
-            {mail[0] ?? "·"}
-          </span>
-          <span
-            className="min-w-0 flex-1 truncate text-[12.5px] text-a-muted"
-            title={mail}
-          >
-            {mail || "Signed in"}
-          </span>
-          <IconButton label="Sign out" onClick={() => signOut(router)}>
+      {rail ? (
+        <div className="flex flex-col items-center gap-1 border-t border-a-line py-3">
+          <ModeCycle />
+          <a href={`${basePath}/`} target="_blank" rel="noopener noreferrer" title="View site" className="flex size-9 items-center justify-center rounded-full text-a-muted hover:bg-a-hover hover:text-a-text">
+            <ExternalLink className="size-4" aria-hidden />
+            <span className="sr-only">View site</span>
+          </a>
+          <IconButton label={`Sign out${mail ? ` (${mail})` : ""}`} onClick={() => signOut(router)}>
             <LogOut className="size-4" />
           </IconButton>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-2 border-t border-a-line p-3">
+          <ModeSwitch />
+          <a
+            href={`${basePath}/`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text"
+          >
+            <ExternalLink className="size-4" /> View site
+          </a>
+          <div className="flex items-center gap-2 px-2">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-a-accent-soft text-[11px] font-semibold text-a-accent uppercase">
+              {mail[0] ?? "·"}
+            </span>
+            <span
+              className="min-w-0 flex-1 truncate text-[12.5px] text-a-muted"
+              title={mail}
+            >
+              {mail || "Signed in"}
+            </span>
+            <IconButton label="Sign out" onClick={() => signOut(router)}>
+              <LogOut className="size-4" />
+            </IconButton>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -834,6 +922,13 @@ export function Shell({
   const [palette, setPalette] = useState(false);
   const [capture, setCapture] = useState(false);
   const path = useAdminPath();
+  const saved = useRail();
+  // While a record is open beside the page, the sidebar steps back to icons,
+  // unless the screen is wide enough for all three. The saved choice is untouched.
+  const recordOpen = useRecordOpen();
+  const roomy = useSyncExternalStore(subscribeRoomy, () => matchMedia(ROOMY).matches, () => true);
+  const auto = recordOpen && !roomy && !saved;
+  const rail = saved || auto;
 
   useEffect(() => {
     refreshUnread().catch(() => {});
@@ -845,6 +940,11 @@ export function Shell({
         e.preventDefault();
         setPalette((o) => !o);
       }
+      // Ctrl+\ (Cmd+\): the sidebar to a strip of icons and back.
+      if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
+        e.preventDefault();
+        toggleRail();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -853,9 +953,9 @@ export function Shell({
   return (
     <div className="flex min-h-dvh">
       {/* A floating panel, inset from the screen edge like the cards. */}
-      <aside aria-label="Sidebar" className="sticky top-0 hidden h-dvh w-64 shrink-0 p-3 pr-0 lg:block">
+      <aside aria-label="Sidebar" data-rail={rail || undefined} className={cx("sticky top-0 hidden h-dvh shrink-0 p-3 pr-0 transition-[width] duration-200 motion-reduce:transition-none lg:block", rail ? "w-[76px]" : "w-64")}>
         <div className="a-card h-full overflow-hidden">
-          <Sidebar />
+          <Sidebar rail={rail} canRail={!auto} />
         </div>
       </aside>
       {drawer && (
@@ -931,17 +1031,26 @@ export function Shell({
           </button>
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </header>
+        <div className="flex min-w-0 flex-1">
         <main
           id="main"
           data-wide={wide ? "" : undefined}
           // Width and page margins come from .a-main (globals.css). Below lg,
           // room for the bottom bar (and the home indicator on phones).
-          className="a-main flex-1 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:py-8"
+          className="a-main min-w-0 flex-1 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:py-8"
         >
           <OfflineLine />
           {/* A bug in the screen leaves the sidebar and header working. */}
           <ScreenBoundary>{children}</ScreenBoundary>
         </main>
+        {/* An open record (task, habit, event…) is shown here, beside the page
+            that narrows to make room; on a phone it fills the screen. Empty, it
+            takes no space. */}
+        <div
+          id="record-column"
+          className="fixed inset-0 z-40 bg-a-panel empty:hidden lg:sticky lg:top-14 lg:z-auto lg:h-[calc(100dvh-3.5rem)] lg:w-[min(440px,40vw)] lg:shrink-0 lg:self-start lg:bg-transparent lg:pr-3 lg:pb-3"
+        />
+        </div>
       </div>
       <BottomBar
         path={path}

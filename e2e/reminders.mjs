@@ -20,7 +20,7 @@ export async function remindersSuite(ctx) {
       if (!btn) throw new Error('no button ' + ${q(label)});
       btn.click();
     })()`);
-  const has = (s, ms = 8000) => b.waitFor(`document.querySelector('main')?.innerText.includes(${q(s)})`, ms).then(Boolean, () => false);
+  const has = (s, ms = 8000) => b.waitFor(`((document.querySelector('main')?.innerText ?? '') + (document.getElementById('record-column')?.innerText ?? '')).includes(${q(s)})`, ms).then(Boolean, () => false);
   const open = async () => {
     await b.goto(`${ctx.base}/admin/reminders/`, 300);
     await b.waitFor(`location.pathname === '/admin/reminders/' && !!document.querySelector('[data-testid=this-device]') && !document.querySelector('main .animate-pulse')`, 15000);

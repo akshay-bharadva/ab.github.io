@@ -28,7 +28,7 @@ export async function focusSuite(ctx) {
     })()`);
   const state = () => b.eval(`document.querySelector('[aria-label=Timer]')?.dataset.state`);
   const waitState = (s, ms = 8000) => b.waitFor(`document.querySelector('[aria-label=Timer]')?.dataset.state === ${q(s)}`, ms).then(Boolean, () => false);
-  const has = (s, ms = 8000) => b.waitFor(`document.querySelector('main')?.innerText.includes(${q(s)})`, ms).then(Boolean, () => false);
+  const has = (s, ms = 8000) => b.waitFor(`((document.querySelector('main')?.innerText ?? '') + (document.getElementById('record-column')?.innerText ?? '')).includes(${q(s)})`, ms).then(Boolean, () => false);
   const open = async () => {
     await b.goto(`${ctx.base}/admin/focus/`, 200);
     await b.waitFor(`location.pathname === '/admin/focus/' && !!document.querySelector('[aria-label=Timer]')`, 15000);

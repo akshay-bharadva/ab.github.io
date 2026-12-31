@@ -7,7 +7,7 @@ import { daysBetween, formatDay, fromNow } from "@/lib/os/memories";
 import { contactHref, dayKey, type MindEntry } from "@/lib/os/mind";
 import { dueToReach, energy, ENERGY_LABEL, FEELINGS, KINDS, lastContact, mutuality, MUTUAL_LABEL, nextBirthday, REACH_OPTIONS, upcomingBirthdays, type Initiated, type Interaction, type InteractionKind, type Person } from "@/lib/os/people";
 import { Shell } from "../admin-shell";
-import { Button, CloseButton, Card, cx, Drawer, EmptyState, Field, focusField, Input, PageHead, SaveState, Select, Skeleton, Textarea, useSaveStatus } from "../admin-ui";
+import { Button, Card, cx, Drawer, DrawerHead, EmptyState, Field, focusField, Input, PageHead, Select, Skeleton, Textarea, useSaveStatus } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useAdminGate } from "../use-admin-gate";
 import { QuickLog } from "./reach";
@@ -256,13 +256,7 @@ function PersonPanel({ person: p, log, folp, today, onClose, onSaved, onRemoved,
 
   return (
     <Drawer label={`${p.name}`} onClose={onClose} testId="person-panel" status={status} onRetry={retry}>
-      <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
-        <p className="truncate text-[14px] font-semibold">{p.name}</p>
-        <div className="flex shrink-0 items-center gap-1">
-          <SaveState />
-          <CloseButton label="Close" onClose={onClose} />
-        </div>
-      </div>
+      <DrawerHead title={p.name} onClose={onClose} />
       <div className="space-y-5 p-4">
         {(href || birthday) && (
           <div className="flex flex-wrap gap-2 text-[12.5px]">

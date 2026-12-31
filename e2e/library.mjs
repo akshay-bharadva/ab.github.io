@@ -20,7 +20,7 @@ export async function librarySuite(ctx) {
     })()`);
   const tab = (prefix) => b.eval(`[...document.querySelectorAll('[role=tab]')].find(x => x.textContent.startsWith(${q(prefix)})).click()`);
   const row = (title) => `document.querySelector('[data-source=${q(title).replace(/'/g, "\\'")}]')`;
-  const has = (s, ms = 8000) => b.waitFor(`document.querySelector('main')?.innerText.includes(${q(s)})`, ms).then(Boolean, () => false);
+  const has = (s, ms = 8000) => b.waitFor(`((document.querySelector('main')?.innerText ?? '') + (document.getElementById('record-column')?.innerText ?? '')).includes(${q(s)})`, ms).then(Boolean, () => false);
   const open = async () => {
     await b.goto(`${ctx.base}/admin/library/`, 200);
     await b.waitFor(`location.pathname === '/admin/library/' && !!document.querySelector('[role=tablist]') && !document.querySelector('main .animate-pulse')`, 15000);

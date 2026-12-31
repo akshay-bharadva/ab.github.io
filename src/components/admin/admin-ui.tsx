@@ -2,7 +2,7 @@
 
 // Admin design system: small, dense, calm. Uses only the a-* tokens from
 // globals.css, so it looks the same whatever theme the public site uses.
-import { Loader2, X } from "lucide-react";
+import { ArrowLeft, Loader2, X } from "lucide-react";
 import Link from "next/link";
 import { createContext, forwardRef, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -530,6 +530,17 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * clicking away into another row) and asks before throwing the edits away.
  * As a sheet, or while holding edits, it is a modal dialog: Tab stays inside.
  */
+// How many records are open in the column; the shell folds its sidebar to
+// icons while one is, so the page keeps its room (Finder's parent column).
+let openRecords = 0;
+const recordListeners = new Set<() => void>();
+const subscribeRecords = (cb: () => void) => {
+  recordListeners.add(cb);
+  return () => void recordListeners.delete(cb);
+};
+/** Whether a record is open in the column beside the page. */
+export const useRecordOpen = () => useSyncExternalStore(subscribeRecords, () => openRecords > 0, () => false);
+
 export function Drawer({ label, onClose, children, testId, status, onRetry, dirty: dirtyProp = false }: { label: string; onClose: () => void; children: React.ReactNode; testId?: string; status?: SaveStatus; onRetry?: () => void; dirty?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [childDirty, setChildDirty] = useState(false);
@@ -560,16 +571,26 @@ export function Drawer({ label, onClose, children, testId, status, onRetry, dirt
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [close, asking]);
+  useEffect(() => {
+    openRecords++;
+    recordListeners.forEach((l) => l());
+    return () => {
+      openRecords--;
+      recordListeners.forEach((l) => l());
+    };
+  }, []);
   useUnsavedGuard(dirty); // closing the tab asks too
   const value = useMemo<DrawerCtx>(() => ({ status, retry: onRetry, close, setDirty: setChildDirty }), [status, onRetry, close]);
-  // Rendered straight into <main> (still the page's main region, and inside the
-  // admin theme), so no screen's own layout can box it in or draw over it.
-  const host = typeof document === "undefined" ? null : (document.querySelector<HTMLElement>("main#main") ?? document.querySelector<HTMLElement>(".admin-app"));
+  // The record opens in the column beside the page (the shell's #record-column):
+  // the page narrows, nothing is covered. On a phone that column is the whole
+  // screen, with Back. Outside the shell it falls back to a panel over <main>.
+  const column = typeof document === "undefined" ? null : document.getElementById("record-column");
+  const host = column ?? (typeof document === "undefined" ? null : (document.querySelector<HTMLElement>("main#main") ?? document.querySelector<HTMLElement>(".admin-app")));
   if (!host) return null;
   return createPortal(
     <DrawerContext.Provider value={value}>
-      {/* Dimmed under a sheet; on a wide screen it is only there, clear, while edits are unsaved. */}
-      <div className={cx("a-fade fixed inset-0 z-40", modal ? (wide ? "bg-transparent" : "bg-black/30") : "hidden")} onClick={close} aria-hidden data-drawer-backdrop />
+      {/* While edits are unsaved, a clear layer over the page sends clicks there to "Discard your changes?". */}
+      {modal && wide && <div className="fixed inset-0 z-40" onClick={close} aria-hidden data-drawer-backdrop />}
       <div
         ref={ref}
         role="dialog"
@@ -594,13 +615,13 @@ export function Drawer({ label, onClose, children, testId, status, onRetry, dirt
           }
         }}
         className={cx(
-          "a-drawer a-card fixed z-40 flex flex-col overflow-y-auto overscroll-contain shadow-a-lg outline-none",
-          "inset-x-0 bottom-0 max-h-[88dvh] rounded-b-none pb-[env(safe-area-inset-bottom)]",
-          "lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:max-h-none lg:w-[440px] lg:rounded-b-[var(--a-radius)] lg:pb-0",
-          "[&>:nth-child(2)]:sticky [&>:nth-child(2)]:top-0 [&>:nth-child(2)]:z-10 [&>:nth-child(2)]:bg-a-panel",
+          "a-drawer a-card flex flex-col overflow-y-auto overscroll-contain outline-none",
+          column
+            ? "relative z-[41] h-full rounded-none border-0 pb-[env(safe-area-inset-bottom)] lg:rounded-[var(--a-radius)] lg:border lg:pb-0"
+            : "fixed inset-x-0 bottom-0 z-40 max-h-[88dvh] rounded-b-none shadow-a-lg lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:max-h-none lg:w-[440px] lg:rounded-b-[var(--a-radius)]",
+          "[&>:first-child]:sticky [&>:first-child]:top-0 [&>:first-child]:z-10 [&>:first-child]:bg-a-panel",
         )}
       >
-        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-a-line-strong lg:hidden" aria-hidden />
         {children}
         {asking && <DiscardBar lost={lost && !edited} onKeep={() => setAsking(false)} onDiscard={onClose} />}
       </div>
@@ -687,12 +708,20 @@ export function DrawerActions({ children, dirty }: { children: React.ReactNode; 
   );
 }
 
+/** Back on a phone (the record fills the screen), a cross beside the page. */
+const CloseIcon = () => (
+  <>
+    <ArrowLeft className="size-4 lg:hidden" />
+    <X className="hidden size-4 lg:block" />
+  </>
+);
+
 /** A drawer's close button: asks first when there are unsaved edits. */
 export function CloseButton({ label = "Close", onClose }: { label?: string; onClose: () => void }) {
   const close = useDrawerClose(onClose);
   return (
     <IconButton label={label} onClick={close}>
-      <X className="size-4" />
+      <CloseIcon />
     </IconButton>
   );
 }
@@ -701,12 +730,16 @@ export function CloseButton({ label = "Close", onClose }: { label?: string; onCl
 export function DrawerHead({ title, onClose, closeLabel = "Close", children }: { title: React.ReactNode; onClose: () => void; closeLabel?: string; children?: React.ReactNode }) {
   const close = useDrawerClose(onClose);
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
-      <p className="min-w-0 truncate text-[14px] font-semibold">{title}</p>
+    <div className="flex items-center justify-between gap-2 border-b border-a-line py-2 pr-4 pl-2 lg:pl-4">
+      {/* On a phone the record is the whole screen: Back sits where the eye expects it. */}
+      <IconButton label={closeLabel} onClick={close} className="lg:hidden">
+        <ArrowLeft className="size-4" />
+      </IconButton>
+      <p className="min-w-0 flex-1 truncate text-[14px] font-semibold">{title}</p>
       <div className="flex shrink-0 items-center gap-1">
         <SaveState />
         {children}
-        <IconButton label={closeLabel} onClick={close}>
+        <IconButton label={closeLabel} onClick={close} className="hidden lg:inline-flex">
           <X className="size-4" />
         </IconButton>
       </div>

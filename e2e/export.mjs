@@ -25,7 +25,7 @@ export async function exportSuite(ctx) {
 
   // The Money screen pages through, so the balance counts all 1205.
   await b.goto(`${ctx.base}/admin/money/`, 200);
-  await b.waitFor(`document.querySelector('main')?.innerText.includes('Paging account')`, 15000);
+  await b.waitFor(`((document.querySelector('main')?.innerText ?? '') + (document.getElementById('record-column')?.innerText ?? '')).includes('Paging account')`, 15000);
   await sleep(300);
   const money = await b.eval(`document.querySelector('main').innerText`);
   ctx.check("paging: Money counts every transaction past 1000", money.includes("1,205.00"), (money.match(/[^\n]*1,[02]0[05]\.00[^\n]*/) ?? ["(no balance found)"])[0]);
