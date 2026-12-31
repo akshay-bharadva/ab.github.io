@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { BookPlus, Check, CheckCheck, Dices, ExternalLink, Images, MapPin, Plus, Rss, Star, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { deleteRow, insertRow, listRows, updateRow } from "@/lib/os/db";
@@ -483,9 +484,9 @@ function TryList() {
                       </span>
                     </div>
                     {t.memory_id ? (
-                      <a href="/admin/mind/memories/" className="flex items-center gap-1 text-[12px] text-a-ok hover:underline">
+                      <Link href="/admin/mind/memories/" className="flex items-center gap-1 text-[12px] text-a-ok hover:underline">
                         <Images className="size-3.5" /> In Memories
-                      </a>
+                      </Link>
                     ) : (
                       <Button size="sm" variant="secondary" icon={<Images className="size-3.5" />} onClick={() => remember(t)}>
                         Save as a memory
