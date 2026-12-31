@@ -29,5 +29,20 @@ export async function navSuite(ctx) {
   ctx.check("nav: …and stays there, with its group folded", Boolean(await b.eval(`!!document.querySelector('nav[aria-label=Admin] ul[aria-label=Pinned] a[href="/admin/library/"]')`)) && !(await isOpen("Grow")));
   await b.eval(`document.querySelector('nav[aria-label=Admin] ul[aria-label=Pinned] button[aria-label="Unpin Library"]').click()`);
   ctx.check("nav: …and unpinned", Boolean(await b.waitFor(`!document.querySelector('nav[aria-label=Admin] ul[aria-label=Pinned]')`, 3000)));
+
+  // The sidebar folds to a strip of icons, and stays folded.
+  const width = () => b.eval(`Math.round(document.querySelector('aside[aria-label=Sidebar]').getBoundingClientRect().width)`);
+  const press = (label) => b.eval(`document.querySelector('aside[aria-label=Sidebar] button[aria-label^=${q(label)}]').click()`);
+  await press("Collapse sidebar");
+  await b.waitFor(`document.querySelector('aside[aria-label=Sidebar]').getBoundingClientRect().width < 100`, 3000).catch(() => false);
+  ctx.check("nav: the sidebar folds to icons", (await width()) < 100, String(await width()));
+  ctx.check("…its links keep their names for screen readers and on hover", (await b.eval(`(() => { const a = document.querySelector('nav[aria-label=Admin] a[href="/admin/tasks/"]'); return a?.title === 'Tasks' && a.textContent.trim() === 'Tasks'; })()`)) === true);
+  await b.goto(`${ctx.base}/admin/tasks/`, 300);
+  await b.waitFor(`!!document.querySelector('aside[aria-label=Sidebar] nav')`, 10000);
+  ctx.check("…and stays folded on the next page", (await width()) < 100);
+  await b.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '\\\\', ctrlKey: true, bubbles: true }))`);
+  await b.waitFor(`document.querySelector('aside[aria-label=Sidebar]').getBoundingClientRect().width > 200`, 3000).catch(() => false);
+  ctx.check("nav: Ctrl+\\ opens it again", (await width()) > 200, String(await width()));
+  await b.eval(`localStorage.removeItem('admin-sidebar-rail')`);
   await b.eval(`localStorage.removeItem('admin-nav-groups'); localStorage.removeItem('admin-nav-pins')`);
 }
