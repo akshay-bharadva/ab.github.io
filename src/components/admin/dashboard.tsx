@@ -14,6 +14,7 @@ import { DailyHome } from "./os/daily";
 import { DayRitual } from "./os/rituals";
 import { WeekFocus } from "./os/week-goals";
 import { YearCard } from "./os/year";
+import { MessageRow } from "./messages";
 import { TodayBoard } from "./os/today";
 import { EnrollTotp, GateNotice, SignOutButton } from "./screens";
 import { useToast } from "./toast";
@@ -205,13 +206,8 @@ export function DashboardScreen() {
             <ul className="divide-y divide-a-line">
               {messages.map((m) => (
                 <li key={m.id}>
-                  <Link href={`/admin/messages/?id=${m.id}`} className="block px-4 py-2.5 transition-colors hover:bg-a-hover">
-                    <span className="flex items-center gap-2 text-[13px]">
-                      {m.status === "new" && <span className="size-1.5 rounded-full bg-a-accent" aria-label="Unread" />}
-                      <span className={cx("flex-1 truncate", m.status === "new" && "font-semibold")}>{m.name}</span>
-                      <span className="text-[12px] text-a-faint">{timeAgo(m.created_at)}</span>
-                    </span>
-                    <span className="mt-0.5 block truncate text-[12.5px] text-a-muted">{m.body}</span>
+                  <Link href={`/admin/messages/?id=${m.id}`} className="block px-4 py-3 transition-colors hover:bg-a-hover">
+                    <MessageRow m={m} />
                   </Link>
                 </li>
               ))}

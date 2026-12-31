@@ -996,11 +996,12 @@ html:has(.admin-app) .scroll-progress { display: none; }
   .admin-app [data-drawer], .admin-app .a-card { border: 1px solid CanvasText; }
 }
 
-/* Borderless fields (titles, the page you write on) still show focus: an accent
-   underline on a line, an accent bar in the margin beside a page. */
+/* Borderless one-line fields (titles) still show focus: an accent underline.
+   The page you write on shows it with the caret alone: a bar down its whole
+   height read as a stray blue line. */
 .admin-app .a-bare:focus-visible { box-shadow: 0 1px 0 0 var(--a-accent); }
 .admin-app .a-bare-page:focus-visible,
-.page-editor .ProseMirror:focus-visible { box-shadow: -14px 0 0 -12px var(--a-accent); }
+.page-editor .ProseMirror:focus-visible { outline: none; box-shadow: none; }
 
 /* ── Page editor (notes, posts): a page you write on, Notion-style ───────── */
 .page-editor .ProseMirror {

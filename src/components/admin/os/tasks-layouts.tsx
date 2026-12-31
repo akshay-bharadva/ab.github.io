@@ -459,7 +459,7 @@ export function TableLayout(p: LayoutProps) {
                     <Input
                       aria-label={`Due date of “${t.title}”`}
                       type="date"
-                      className={cx("h-7 w-36 text-[12.5px]", isOpen(t) && t.due_on && t.due_on < today && "text-a-bad")}
+                      className={cx("h-7 w-36 text-[12.5px]", isOpen(t) && t.due_on && t.due_on < today && "text-a-bad!")}
                       value={t.due_on ?? ""}
                       onChange={(e) => act.patch(t, datePatch(t, "due_on", e.target.value || null))}
                     />

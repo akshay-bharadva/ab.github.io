@@ -22,6 +22,41 @@ const FOLDERS: { key: string; label: string; match: (m: Message) => boolean }[] 
 const fullDate = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const noSubscribe = () => () => {};
 
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase() || "?";
+
+/** One message in a list: who, why, when and the start of it. Used here and on Site overview. */
+export function MessageRow({ m }: { m: Message }) {
+  const unread = m.status === "new";
+  return (
+    <span className="flex gap-3">
+      <span aria-hidden className="relative mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-a-sunken text-[11.5px] font-semibold text-a-muted">
+        {initials(m.name)}
+        {unread && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-a-panel bg-a-accent" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-2">
+          <span className={cx("min-w-0 flex-1 truncate text-[13.5px]", unread ? "font-semibold" : "font-medium")}>
+            {m.name}
+            {unread && <span className="sr-only">, unread</span>}
+          </span>
+          <span className="shrink-0 text-[11.5px] text-a-faint tabular-nums">{timeAgo(m.created_at)}</span>
+        </span>
+        <span className="mt-1 flex min-w-0 items-start gap-2">
+          <span className="shrink-0 rounded-md bg-a-sunken px-1.5 py-px text-[11px] font-medium text-a-muted">{REASON[m.reason] ?? m.reason}</span>
+          <span className="line-clamp-2 min-w-0 text-[12.5px] leading-snug text-a-muted [overflow-wrap:anywhere]">{m.body}</span>
+        </span>
+      </span>
+    </span>
+  );
+}
+
 export function MessagesScreen() {
   const { screen, error: gateError } = useAdminGate(["ready"]);
   const { toast } = useToast();
@@ -126,17 +161,9 @@ export function MessagesScreen() {
                   data-message={m.id}
                   aria-current={m.id === openId ? "true" : undefined}
                   onClick={() => select(m)}
-                  className="block w-full px-4 py-3 text-left transition-colors hover:bg-a-hover aria-[current=true]:bg-a-sunken"
+                  className="block w-full px-4 py-3 text-left transition-colors hover:bg-a-hover aria-[current=true]:bg-a-accent-soft/60"
                 >
-                  <span className="flex items-center gap-2">
-                    {m.status === "new" && <span className="size-2 shrink-0 rounded-full bg-a-accent" aria-label="Unread" />}
-                    <span className={cx("min-w-0 flex-1 truncate text-[13px]", m.status === "new" && "font-semibold")}>{m.name}</span>
-                    <span className="text-[11.5px] text-a-faint tabular-nums">{timeAgo(m.created_at)}</span>
-                  </span>
-                  <span className="mt-0.5 flex items-center gap-2">
-                    <span className="text-[11.5px] text-a-muted">{REASON[m.reason] ?? m.reason}</span>
-                    <span className="min-w-0 flex-1 truncate text-[12.5px] text-a-muted">· {m.body}</span>
-                  </span>
+                  <MessageRow m={m} />
                 </button>
               </li>
             ))}
@@ -146,10 +173,26 @@ export function MessagesScreen() {
         {/* Reading pane */}
         <div className={cx("min-w-0 flex-col", open ? "flex" : "hidden md:flex")}>
           {!open ? (
-            <div className="flex flex-1 items-center justify-center">
-              <EmptyState icon={<Mail className="size-5" />} title="No message selected">
-                Pick one from the list. <span className="text-a-faint">Tip: j and k move up and down.</span>
-              </EmptyState>
+            <div className="flex flex-1 flex-col justify-center px-8 py-10 md:px-12">
+              {shown.length === 0 ? (
+                <EmptyState icon={<Mail className="size-5" />} title={folder === "inbox" ? "Nothing to read" : "Nothing in this folder"}>
+                  Messages from your contact form land in the inbox.
+                </EmptyState>
+              ) : (
+                <div className="max-w-md">
+                  <Mail className="size-5 text-a-faint" aria-hidden />
+                  <h2 className="a-h2 mt-3">
+                    {folder === "inbox" ? (unread ? `${unread} unread` : "All read") : `${shown.length} in ${current.label}`}
+                  </h2>
+                  <p className="mt-1.5 text-[13.5px] text-a-muted">
+                    Newest from {shown[0].name}, {timeAgo(shown[0].created_at)}.
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <Button onClick={() => select(shown[0])}>Read it</Button>
+                    <span className="text-[12.5px] text-a-faint pointer-coarse:hidden">j and k move through the list</span>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <article className="flex flex-1 flex-col">

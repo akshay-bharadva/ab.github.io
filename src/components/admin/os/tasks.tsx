@@ -584,7 +584,9 @@ function FilterChips({ query, projects, tags, onQuery }: { query: string; projec
             const without = picked ? toggleToken(query, projectToken(picked.name)) : query;
             onQuery(next ? toggleToken(without, projectToken(next.name)) : without);
           }}
-          className={cx("h-7 w-auto rounded-full py-0 text-[12.5px] pointer-coarse:h-9", picked && "border-transparent bg-a-text text-a-bg")}
+          // Select's own bg-a-panel/text-a-text are in the class list too and there's no
+          // merging, so the picked colours need ! to win; the open list keeps normal colours.
+          className={cx("h-7 w-auto rounded-full py-0 text-[12.5px] pointer-coarse:h-9 [&>option]:bg-a-panel [&>option]:text-a-text", picked && "border-transparent! bg-a-text! text-a-bg!")}
         >
           <option value="">Any project</option>
           {projects.map((p) => (

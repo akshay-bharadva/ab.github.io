@@ -1,6 +1,13 @@
 // PersonalOS Focus, end to end against the mock database. Runs signed in, after the os suite.
 // Time passing is simulated by moving a session's start back through the API.
 export async function focusSuite(ctx) {
+  // Sessions below are moved up to 50 minutes back and must still count as
+  // today. Right after midnight that's impossible, so the suite waits it out.
+  const sinceMidnight = (Date.now() - new Date().setHours(0, 0, 0, 0)) / 60_000;
+  if (sinceMidnight < 35) {
+    console.log("– focus: skipped in the first 35 minutes after midnight (its sessions would start yesterday)");
+    return;
+  }
   const b = ctx.browser;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const q = (s) => JSON.stringify(s);
@@ -86,7 +93,7 @@ export async function focusSuite(ctx) {
   // Left running with the tab closed: ends at the plan, not now. 50 minutes
   // back, not hours: started yesterday, it wouldn't count today (a run soon
   // after midnight failed that way).
-  await api("focus_sessions", { method: "POST", body: JSON.stringify({ planned_min: 25, kind: "pomodoro", started_at: new Date(Date.now() - 50 * 60_000).toISOString() }) });
+  await api("focus_sessions", { method: "POST", body: JSON.stringify({ planned_min: 25, kind: "pomodoro", started_at: new Date(Date.now() - Math.min(50, sinceMidnight - 2) * 60_000).toISOString() }) });
   await open();
   ctx.check("focus: a session left running while away ends at its planned time", (await waitState("finished")) && (await has("while you were away")) && (await has("25 min of focus")));
   ctx.check("focus: the week adds up only focused time", (await b.eval(`document.querySelector('[data-testid=week-total]').textContent`)) === "55 min");

@@ -103,7 +103,7 @@ export function DayRitual() {
 
 function Frame({ icon: Icon, title, aside, children, testid }: { icon: typeof Moon; title: string; aside?: React.ReactNode; children: React.ReactNode; testid: string }) {
   return (
-    <section aria-label={title} data-testid={testid} className="a-fade mb-4 rounded-xl border border-a-accent/30 bg-a-panel p-4 shadow-a">
+    <section aria-label={title} data-testid={testid} className="a-fade @container mb-4 rounded-xl border border-a-accent/30 bg-a-panel p-4 shadow-a">
       <div className="mb-2 flex items-center gap-2">
         <Icon className="size-4 text-a-accent" aria-hidden />
         <h2 className="a-h2">{title}</h2>
@@ -308,7 +308,8 @@ function WrapCard({ data, day, times, onTimes, onDone, onError, error }: { data:
       }
     >
       <OsProblem error={error} />
-      <div className="grid gap-5 md:grid-cols-2">
+      {/* Two columns only when the card itself is wide: in Today's side column it stacks. */}
+      <div className="grid gap-4 @xl:grid-cols-2 @xl:gap-5">
         <div className="min-w-0 space-y-3">
           <div>
             <p className="flex items-center gap-1.5 text-[13px] font-medium" data-testid="wrap-done">

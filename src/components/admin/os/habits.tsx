@@ -241,7 +241,7 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
           const on = isDone(habit, days, day);
           const partial = !on && (days.get(day) ?? 0) > 0;
           return (
-            <li key={day} className={cx("flex justify-center", day === today && "bg-a-accent-soft/40")}>
+            <li key={day} className="flex justify-center">
               <button
                 type="button"
                 aria-pressed={on}
@@ -250,7 +250,9 @@ function HabitRow({ habit, days, today, selected, onOpen, onSet }: { habit: Habi
                 onClick={() => set(day, on ? 0 : habit.target)}
                 className={cx(
                   "flex size-7 items-center justify-center rounded-md text-[10px] font-semibold text-transparent transition-colors",
-                  on ? COLOR_CLASS[habit.color] : partial ? cx(COLOR_CLASS[habit.color], "opacity-40") : "border border-a-line-strong hover:bg-a-hover",
+                  on ? COLOR_CLASS[habit.color] : partial ? cx(COLOR_CLASS[habit.color], "opacity-40") : day === today
+                      ? "border border-a-accent bg-a-accent-soft hover:bg-a-accent-soft/70" // today, marked inside the box
+                      : "border border-a-line-strong hover:bg-a-hover",
                 )}
               >
                 {dayLabel(day)}
