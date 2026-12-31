@@ -14,6 +14,7 @@ Notable changes, newest first. Database changes say which schema version they br
 
 ### Changed
 
+- `content/` holds example content for a fictional person; replace it with yours (README → Make it yours).
 - The Weekly review below the day-by-day grid is one By area table (quiet grey rows for idle areas, no big zeros) and a full-width Close the week: goals side by side, then What went well, What didn’t and Anything else, still saved as one note.
 
 ### Fixed

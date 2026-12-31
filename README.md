@@ -25,7 +25,7 @@ Show drafts locally: set `SHOW_DRAFTS=1` before `npm run dev` (PowerShell: `$env
 
 ## Make it yours
 
-Everything is placeholder content. Edit these files; the build validates them and names the file and field if something is wrong.
+Everything in `content/` is example content for Jordan Lee, who doesn't exist. Edit these files; the build validates them and names the file and field if something is wrong.
 
 | File | Controls |
 | --- | --- |
