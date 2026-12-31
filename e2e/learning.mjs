@@ -21,7 +21,7 @@ export async function learningSuite(ctx) {
   const submit = (selector) => b.eval(`document.querySelector(${q(selector)}).form.requestSubmit()`);
   const key = (k) => b.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: ${q(k)}, bubbles: true }))`);
   const text = () => b.eval(`document.querySelector('main')?.innerText ?? ''`);
-  const has = (s, ms = 8000) => b.waitFor(`document.querySelector('main')?.innerText.includes(${q(s)})`, ms).then(Boolean, () => false);
+  const has = (s, ms = 8000) => b.waitFor(`((document.querySelector('main')?.innerText ?? '') + (document.getElementById('record-column')?.innerText ?? '')).includes(${q(s)})`, ms).then(Boolean, () => false);
   const topic = (t) => `document.querySelector('[data-topic=${q(t).replace(/'/g, "\\'")}]')`;
   const open = async () => {
     await b.goto(`${ctx.base}/admin/learning/`, 200);

@@ -31,9 +31,9 @@ export async function inventorySuite(ctx) {
       el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
       if (${blur}) el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     })()`);
-  const press = (label, scope = "main") =>
+  const press = (label, scope = "main, #record-column") =>
     b.eval(`(() => {
-      const btn = [...document.querySelector(${q(scope)}).querySelectorAll('button')].find(x => (x.getAttribute('aria-label') || x.textContent.trim()) === ${q(label)} && !x.disabled);
+      const btn = [...document.querySelectorAll(${q(scope)})].flatMap((el) => [...el.querySelectorAll('button')]).find(x => (x.getAttribute('aria-label') || x.textContent.trim()) === ${q(label)} && !x.disabled);
       if (!btn) throw new Error('no button ' + ${q(label)});
       btn.click();
     })()`);

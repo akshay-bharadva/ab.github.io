@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asWebp, cleanName, fitWithin, folderPath, formatBytes, kindOf, shouldShrink, storedType, subtree, uniqueName, usage, type Folder } from "./drive";
+import { asWebp, cleanName, columnsFor, fitWithin, folderPath, formatBytes, kindOf, shouldShrink, storedType, subtree, uniqueName, usage, type Folder } from "./drive";
 
 describe("formatBytes", () => {
   it("reads naturally", () => {
@@ -62,6 +62,21 @@ describe("folders", () => {
   it("builds a path from the top", () => {
     expect(folderPath(all, "c").map((x) => x.id)).toEqual(["a", "b", "c"]);
     expect(folderPath(all, null)).toEqual([]);
+  });
+  it("lays out one column per level, each marking the folder opened from it", () => {
+    expect(columnsFor(all, null)).toEqual([{ id: null, name: "Drive", selected: null, rail: false }]);
+    expect(columnsFor(all, "b")).toEqual([
+      { id: null, name: "Drive", selected: "a", rail: true },
+      { id: "a", name: "A", selected: "b", rail: false },
+      { id: "b", name: "B", selected: null, rail: false },
+    ]);
+  });
+  it("keeps the last two columns full and folds the rest to strips", () => {
+    expect(columnsFor(all, "c").map((c) => c.rail)).toEqual([true, true, false, false]);
+    expect(columnsFor(all, "c", 3).map((c) => c.rail)).toEqual([true, false, false, false]);
+  });
+  it("starts again from the top when the folder is gone", () => {
+    expect(columnsFor(all, "missing")).toEqual([{ id: null, name: "Drive", selected: null, rail: false }]);
   });
   it("finds everything inside a folder", () => {
     expect([...subtree(all, "a")].sort()).toEqual(["a", "b", "c"]);

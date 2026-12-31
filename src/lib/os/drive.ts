@@ -108,6 +108,18 @@ export function folderPath(folders: Folder[], id: string | null): Folder[] {
 }
 
 /** A folder and everything inside it: where it can't be moved to. */
+export type Column = { id: string | null; name: string; selected: string | null; rail: boolean };
+
+/**
+ * The column view: one column per level from the top down to `here`, each
+ * marking the folder that was opened from it. Only the last `keep` stay full;
+ * the ones before fold to narrow strips (click one to go back there).
+ */
+export function columnsFor(folders: Folder[], here: string | null, keep = 2): Column[] {
+  const levels = [{ id: null as string | null, name: "Drive" }, ...folderPath(folders, here)];
+  return levels.map((l, i) => ({ id: l.id, name: l.name, selected: levels[i + 1]?.id ?? null, rail: i < levels.length - keep }));
+}
+
 export function subtree(folders: Folder[], id: string): Set<string> {
   const out = new Set([id]);
   let grew = true;

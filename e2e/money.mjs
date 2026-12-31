@@ -31,7 +31,7 @@ export async function moneySuite(ctx) {
       btn.click();
     })()`);
   const text = () => b.eval(`document.querySelector('main').innerText`);
-  const has = (s, ms = 8000) => b.waitFor(`document.querySelector('main')?.innerText.includes(${q(s)})`, ms).then(Boolean, () => false);
+  const has = (s, ms = 8000) => b.waitFor(`((document.querySelector('main')?.innerText ?? '') + (document.getElementById('record-column')?.innerText ?? '')).includes(${q(s)})`, ms).then(Boolean, () => false);
   const tab = async (name) => {
     await click(name);
     await sleep(250);

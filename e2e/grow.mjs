@@ -26,7 +26,7 @@ export async function growSuite(ctx) {
       if (!btn) throw new Error('no button ' + ${q(label)});
       btn.click();
     })()`);
-  const has = (s, ms = 8000) => b.waitFor(`document.querySelector('main')?.innerText.includes(${q(s)})`, ms).then(Boolean, () => false);
+  const has = (s, ms = 8000) => b.waitFor(`((document.querySelector('main')?.innerText ?? '') + (document.getElementById('record-column')?.innerText ?? '')).includes(${q(s)})`, ms).then(Boolean, () => false);
   const open = async (path) => {
     await b.goto(`${ctx.base}/admin/${path}`, 200);
     await b.waitFor(`location.pathname === '/admin/${path}' && !!document.querySelector('main h1') && !document.querySelector('main .animate-pulse')`, 15000);
@@ -112,7 +112,7 @@ export async function growSuite(ctx) {
 
   // Where it shows up: the Weekly review and a low day on the Mind page.
   await open("review/");
-  ctx.check("grow: the Weekly review shows Mind and who you want to be", Boolean(await b.waitFor(`document.querySelector('[data-testid=review-mind]')?.innerText.includes('good things noticed') && document.querySelector('[data-testid=review-identities]')?.innerText.includes('moves every day')`, 10000)));
+  ctx.check("grow: the Weekly review shows Mind and who you want to be", Boolean(await b.waitFor(`document.querySelector('[data-testid=review-mind]')?.innerText.includes('good things noticed') && document.querySelector('[data-testid=review-identities]')?.innerText.includes('moves every day')`, 10000)), await b.eval(`[document.querySelector('[data-testid=review-mind]')?.innerText, document.querySelector('[data-testid=review-identities]')?.innerText].join(' || ')`));
   await open("mind/");
   await click("Low");
   await click("Update");

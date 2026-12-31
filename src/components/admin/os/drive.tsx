@@ -1,20 +1,23 @@
 "use client";
 
-import { ChevronRight, Download, ExternalLink, File, FileText, Film, Folder as FolderIcon, FolderPlus, Image as ImageIcon, Loader2, Music, Search, Trash2, Upload, X } from "lucide-react";
+import { ChevronRight, Columns3, Download, ExternalLink, File, FileText, Film, Folder as FolderIcon, FolderPlus, Image as ImageIcon, LayoutGrid, Loader2, Music, Search, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteRow, insertRow, listRows, updateRow } from "@/lib/os/db";
 import { FREE_STORAGE, folderPath, formatBytes, kindOf, matchesFile, MAX_FILE, uniqueName, usage, type DriveFile, type FileKind, type Folder } from "@/lib/os/drive";
 import { fileUrl, fileUrls, prepare, removeFile, upload } from "@/lib/os/drive-store";
 import { Shell } from "../admin-shell";
-import { Button, CloseButton, cx, Drawer, EmptyState, IconButton, Input, PageHead, SaveState, Select, Skeleton, Textarea, Toggle, useSaveStatus } from "../admin-ui";
+import { Button, cx, Drawer, DrawerHead, EmptyState, IconButton, Input, PageHead, Select, Skeleton, Textarea, Toggle, useSaveStatus } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
+import { DriveColumns } from "./drive-columns";
 import { OsProblem } from "./shared";
 
 const ICON: Record<FileKind, typeof File> = { image: ImageIcon, pdf: FileText, video: Film, audio: Music, text: FileText, other: File };
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const SHRINK_KEY = "drive-shrink-photos";
+const VIEW_KEY = "drive-view";
+type View = "columns" | "icons";
 
 type Job = { key: string; name: string; state: "waiting" | "uploading" | "failed"; error?: string };
 
@@ -29,6 +32,7 @@ export function DriveScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [shrink, setShrink] = useState(() => (typeof localStorage === "undefined" ? true : localStorage.getItem(SHRINK_KEY) !== "0"));
+  const [view, setView] = useState<View>(() => (typeof localStorage !== "undefined" && localStorage.getItem(VIEW_KEY) === "icons" ? "icons" : "columns"));
   const [dragging, setDragging] = useState(false);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -179,6 +183,30 @@ export function DriveScreen() {
               )}
             </nav>
             {!searching && (
+              <div role="radiogroup" aria-label="View" className="flex rounded-full border border-a-line bg-a-sunken p-0.5">
+                {([
+                  ["columns", "Columns", Columns3],
+                  ["icons", "Icons", LayoutGrid],
+                ] as const).map(([v, label, Icon]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={view === v}
+                    title={label}
+                    onClick={() => {
+                      setView(v);
+                      localStorage.setItem(VIEW_KEY, v);
+                    }}
+                    className="flex h-6 w-8 items-center justify-center rounded-full text-a-faint hover:text-a-text aria-checked:bg-a-panel aria-checked:text-a-text aria-checked:shadow-sm pointer-coarse:h-8 pointer-coarse:w-10"
+                  >
+                    <Icon className="size-3.5" aria-hidden />
+                    <span className="sr-only">{label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {!searching && (
               <Button variant="secondary" size="sm" icon={<FolderPlus className="size-3.5" />} onClick={newFolder}>
                 New folder
               </Button>
@@ -219,6 +247,22 @@ export function DriveScreen() {
 
           {files === null ? (
             <Skeleton className="h-48" />
+          ) : view === "columns" && !searching && (folders.length > 0 || files.length > 0) ? (
+            <DriveColumns
+              folders={folders}
+              files={files}
+              here={here}
+              openId={openId}
+              onFolder={(id) => {
+                setHere(id);
+                // A file stays open only while its folder is still on screen.
+                if (open && open.folder_id !== id && !folderPath(folders, id).some((f) => f.id === open.folder_id) && open.folder_id !== null) setOpenId(null);
+              }}
+              onFile={(id, folder) => {
+                setHere(folder);
+                setOpenId(id);
+              }}
+            />
           ) : visibleFolders.length + visibleFiles.length === 0 ? (
             <EmptyState icon={<Upload className="size-5" />} title={searching ? "No files match" : here ? "This folder is empty" : "Nothing here yet"} action={searching ? <Button size="sm" variant="secondary" onClick={() => setQuery("")}>Clear the search</Button> : <Button size="sm" variant="secondary" icon={<Upload className="size-3.5" />} onClick={() => picker.current?.click()}>Upload files</Button>}>
               {!searching && "Upload files, or drag them onto this page. Up to 50 MB each."}
@@ -394,13 +438,7 @@ function Preview({ file, folders, onClose, onSaved, onRemoved, onError }: { file
 
   return (
     <Drawer label={`${file.name} details`} onClose={onClose} testId="preview" status={status} onRetry={retry}>
-      <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
-        <p className="truncate text-[13.5px] font-semibold">{file.name}</p>
-        <div className="flex shrink-0 items-center gap-1">
-          <SaveState />
-          <CloseButton label="Close preview" onClose={onClose} />
-        </div>
-      </div>
+      <DrawerHead title={file.name} closeLabel="Close preview" onClose={onClose} />
       <div className="space-y-4 p-4">
         <div className="grid min-h-32 place-items-center overflow-hidden rounded-lg bg-a-sunken" data-kind={kind}>
           {!ready ? (

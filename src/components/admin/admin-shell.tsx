@@ -16,7 +16,7 @@ import { listItems, type ListRow } from "@/lib/admin/content";
 import { SCREEN_PATH } from "@/lib/admin/flow";
 import { DOCS } from "@/lib/admin/doc-specs";
 import { basePath } from "@/lib/site-url";
-import { cx, IconButton, Kbd, PageHead } from "./admin-ui";
+import { cx, IconButton, Kbd, PageHead, useRecordOpen } from "./admin-ui";
 import { setAdminMode, useAdminMode, type AdminMode } from "./mode";
 import { describeDraft, parseCapture, type CaptureContext } from "@/lib/os/capture";
 import { loadCaptureContext } from "@/lib/os/capture-save";
@@ -343,6 +343,12 @@ function useGroups(): Record<string, boolean> {
 // The desktop sidebar can shrink to a strip of icons; remembered like the rest.
 const RAIL_KEY = "admin-sidebar-rail";
 export const toggleRail = () => writeKey(RAIL_KEY, readKey(RAIL_KEY, "false") !== "true");
+const ROOMY = "(min-width: 1600px)";
+const subscribeRoomy = (cb: () => void) => {
+  const m = matchMedia(ROOMY);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
 function useRail(): boolean {
   return useSyncExternalStore(subscribeNav, () => readKey(RAIL_KEY, "false"), () => "false") === "true";
 }
@@ -916,7 +922,13 @@ export function Shell({
   const [palette, setPalette] = useState(false);
   const [capture, setCapture] = useState(false);
   const path = useAdminPath();
-  const rail = useRail();
+  const saved = useRail();
+  // While a record is open beside the page, the sidebar steps back to icons,
+  // unless the screen is wide enough for all three. The saved choice is untouched.
+  const recordOpen = useRecordOpen();
+  const roomy = useSyncExternalStore(subscribeRoomy, () => matchMedia(ROOMY).matches, () => true);
+  const auto = recordOpen && !roomy && !saved;
+  const rail = saved || auto;
 
   useEffect(() => {
     refreshUnread().catch(() => {});
@@ -943,7 +955,7 @@ export function Shell({
       {/* A floating panel, inset from the screen edge like the cards. */}
       <aside aria-label="Sidebar" data-rail={rail || undefined} className={cx("sticky top-0 hidden h-dvh shrink-0 p-3 pr-0 transition-[width] duration-200 motion-reduce:transition-none lg:block", rail ? "w-[76px]" : "w-64")}>
         <div className="a-card h-full overflow-hidden">
-          <Sidebar rail={rail} canRail />
+          <Sidebar rail={rail} canRail={!auto} />
         </div>
       </aside>
       {drawer && (
@@ -1019,17 +1031,26 @@ export function Shell({
           </button>
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </header>
+        <div className="flex min-w-0 flex-1">
         <main
           id="main"
           data-wide={wide ? "" : undefined}
           // Width and page margins come from .a-main (globals.css). Below lg,
           // room for the bottom bar (and the home indicator on phones).
-          className="a-main flex-1 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:py-8"
+          className="a-main min-w-0 flex-1 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:py-8"
         >
           <OfflineLine />
           {/* A bug in the screen leaves the sidebar and header working. */}
           <ScreenBoundary>{children}</ScreenBoundary>
         </main>
+        {/* An open record (task, habit, event…) is shown here, beside the page
+            that narrows to make room; on a phone it fills the screen. Empty, it
+            takes no space. */}
+        <div
+          id="record-column"
+          className="fixed inset-0 z-40 bg-a-panel empty:hidden lg:sticky lg:top-14 lg:z-auto lg:h-[calc(100dvh-3.5rem)] lg:w-[min(440px,40vw)] lg:shrink-0 lg:self-start lg:bg-transparent lg:pr-3 lg:pb-3"
+        />
+        </div>
       </div>
       <BottomBar
         path={path}

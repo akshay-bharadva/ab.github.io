@@ -954,14 +954,12 @@ html:has(.admin-app) .scroll-progress { display: none; }
 
 @keyframes a-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
 @keyframes a-fade { from { opacity: 0; } }
-@keyframes a-sheet { from { transform: translateY(24px); opacity: 0; } }
 @keyframes a-slide { from { transform: translateX(24px); opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .a-pop { animation: a-in 160ms var(--ease); }
   .a-fade { animation: a-fade 120ms ease-out; }
   /* A drawer rises as a sheet on a phone and slides in from the right on a wide screen. */
-  .a-drawer { animation: a-sheet 200ms var(--ease); }
-  @media (min-width: 1024px) { .a-drawer { animation-name: a-slide; } }
+  .a-drawer { animation: a-slide 200ms var(--ease); }
 }
 
 /* Mind · Let it pass: the thought drifts off on a leaf, like a stream carrying it away. */

@@ -84,15 +84,21 @@ export function NotesScreen() {
       {/* The three panes leave no room for a big title; the page still has one for screen readers. */}
       <h1 className="sr-only">Notes</h1>
       <OsProblem error={error} />
-      <div className="grid min-h-[calc(100dvh-8rem)] content-start items-stretch overflow-hidden rounded-xl lg:content-stretch border border-a-line bg-a-panel shadow-a lg:grid-cols-[190px_280px_minmax(0,1fr)]">
+      {/* With a note open, the folders step back to a strip of icons (Finder's parent column) so the note gets the room. */}
+      <div
+        className={cx(
+          "grid min-h-[calc(100dvh-8rem)] content-start items-stretch overflow-hidden rounded-xl border border-a-line bg-a-panel shadow-a transition-[grid-template-columns] duration-200 motion-reduce:transition-none lg:content-stretch",
+          open ? "lg:grid-cols-[56px_280px_minmax(0,1fr)]" : "lg:grid-cols-[190px_280px_minmax(0,1fr)]",
+        )}
+      >
         {/* Folders */}
-        <nav aria-label="Note folders" className={cx("border-a-line bg-a-sunken/50 p-2 lg:border-r", open ? "hidden lg:block" : "")}>
+        <nav aria-label="Note folders" data-folded={open ? "" : undefined} className={cx("border-a-line bg-a-sunken/50 p-2 lg:border-r", open ? "hidden lg:block" : "")}>
           <div className="mb-2 grid gap-1.5">
-            <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => create({ folder: filter.kind === "folder" ? filter.name : "" })}>
-              New note
+            <Button size="sm" icon={<Plus className="size-3.5" />} title={open ? "New note" : undefined} className={cx(open && "px-0")} onClick={() => create({ folder: filter.kind === "folder" ? filter.name : "" })}>
+              <span className={cx(open && "sr-only")}>New note</span>
             </Button>
-            <Button size="sm" variant="secondary" icon={<CalendarHeart className="size-3.5" />} onClick={openJournal}>
-              Today’s journal
+            <Button size="sm" variant="secondary" icon={<CalendarHeart className="size-3.5" />} title={open ? "Today’s journal" : undefined} className={cx(open && "px-0")} onClick={openJournal}>
+              <span className={cx(open && "sr-only")}>Today’s journal</span>
             </Button>
           </div>
           <ul className="space-y-px">
@@ -102,11 +108,15 @@ export function NotesScreen() {
                   type="button"
                   aria-current={sameFilter(item.filter, filter) ? "page" : undefined}
                   onClick={() => setFilter(item.filter)}
-                  className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-hover aria-[current=page]:font-medium aria-[current=page]:text-a-text"
+                  title={open ? item.label : undefined}
+                  className={cx(
+                    "flex h-8 w-full items-center gap-2 rounded-md text-[13px] text-a-muted hover:bg-a-hover hover:text-a-text aria-[current=page]:bg-a-hover aria-[current=page]:font-medium aria-[current=page]:text-a-text",
+                    open ? "justify-center" : "px-2",
+                  )}
                 >
                   <item.icon className="size-4 shrink-0" />
-                  <span className="flex-1 truncate text-left">{item.label}</span>
-                  {item.count ? <span className="text-[12px] text-a-faint tabular-nums">{item.count}</span> : null}
+                  <span className={open ? "sr-only" : "flex-1 truncate text-left"}>{item.label}</span>
+                  {item.count && !open ? <span className="text-[12px] text-a-faint tabular-nums">{item.count}</span> : null}
                 </button>
               </li>
             ))}

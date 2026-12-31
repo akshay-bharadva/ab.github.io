@@ -6,7 +6,7 @@ import { deleteRow, insertRow, listAll, listRows, updateRow } from "@/lib/os/db"
 import { todayIso } from "@/lib/os/dates";
 import { finishCheer, goalPace, hostOf, KINDS, matches, parseTags, safeUrl, shelf, STATUSES, YEAR_GOALS, yearStats, type Highlight, type Source, type SourceKind, type SourceStatus } from "@/lib/os/library";
 import { Shell } from "../admin-shell";
-import { Button, CloseButton, cx, Drawer, DrawerActions, EmptyState, ErrorText, Field, focusField, Input, PageHead, Select, Skeleton, Tabs, Textarea } from "../admin-ui";
+import { Button, cx, Drawer, DrawerHead, DrawerActions, EmptyState, ErrorText, Field, focusField, Input, PageHead, Select, Skeleton, Tabs, Textarea } from "../admin-ui";
 import { GateNotice } from "../screens";
 import { useToast } from "../toast";
 import { useAdminGate } from "../use-admin-gate";
@@ -435,17 +435,13 @@ function SourcePanel({
 
   return (
     <Drawer label={`${source.title} details`} onClose={onClose} dirty={dirty}>
-      <div className="flex items-center justify-between gap-2 border-b border-a-line px-4 py-2">
-        <p className="truncate text-[14px] font-semibold">{source.title}</p>
-        <div className="flex items-center">
-          {source.url && (
-            <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex size-8 items-center justify-center rounded-md text-a-muted hover:bg-a-hover" aria-label={`Open ${hostOf(source.url)}`} title={source.url}>
-              <ExternalLink className="size-4" />
-            </a>
-          )}
-          <CloseButton label="Close details" onClose={onClose} />
-        </div>
-      </div>
+      <DrawerHead title={source.title} closeLabel="Close details" onClose={onClose}>
+        {source.url && (
+          <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex size-8 items-center justify-center rounded-md text-a-muted hover:bg-a-hover" aria-label={`Open ${hostOf(source.url)}`} title={source.url}>
+            <ExternalLink className="size-4" />
+          </a>
+        )}
+      </DrawerHead>
 
       <form
         className="space-y-3 p-4"

@@ -18,7 +18,9 @@ export async function driveSuite(ctx) {
       if (!btn) throw new Error('no button ' + ${q(label)});
       btn.click();
     })()`);
-  const has = (s, ms = 8000) => b.waitFor(`document.querySelector('main')?.innerText.includes(${q(s)})`, ms).then(Boolean, () => false);
+  const has = (s, ms = 8000) => b.waitFor(`((document.querySelector('main')?.innerText ?? '') + (document.getElementById('record-column')?.innerText ?? '')).includes(${q(s)})`, ms).then(Boolean, () => false);
+  // These checks use the icon grid; the column view has its own at the end.
+  await b.eval(`localStorage.setItem('drive-view', 'icons')`);
   const open = async () => {
     await b.goto(`${ctx.base}/admin/drive/`, 200);
     await b.waitFor(`location.pathname === '/admin/drive/' && !!document.querySelector('[data-testid=usage]') && !document.querySelector('main .animate-pulse')`, 15000);
@@ -109,4 +111,39 @@ export async function driveSuite(ctx) {
   await upload(`new File([new Uint8Array(51 * 1024 * 1024)], 'huge.bin')`);
   ctx.check("drive: files over 50 MB are refused before upload", Boolean(await b.waitFor(`document.body.innerText.includes('huge.bin is over 50 MB')`)) && !(await b.eval(`!!${item("huge.bin")}`)));
   ctx.check("drive: the meter shows space used of 1 GB", Boolean(await b.eval(`/of 1\\.0 GB used/.test(document.querySelector('[data-testid=usage]').innerText)`)));
+
+  // Columns, like Finder: each folder opened adds a column; older ones fold to strips.
+  const [work] = await api("folders", { method: "POST", body: JSON.stringify({ name: "Col work", parent_id: null }) });
+  const [year] = await api("folders", { method: "POST", body: JSON.stringify({ name: "Col 2026", parent_id: work.id }) });
+  const [q1] = await api("folders", { method: "POST", body: JSON.stringify({ name: "Col Q1", parent_id: year.id }) });
+  await b.eval(`localStorage.removeItem('drive-view')`);
+  await open();
+  const cols = () => b.eval(`document.querySelectorAll('[data-testid=drive-columns] [data-col]').length`);
+  const rails = () => b.eval(`document.querySelectorAll('[data-testid=drive-columns] [data-rail]').length`);
+  const tap = (sel) => b.eval(`document.querySelector(${q(sel)}).click()`);
+  ctx.check("drive: columns are the default view", (await cols()) === 1);
+  await tap(`[data-col=root] button[data-folder-id="${work.id}"]`);
+  await b.waitFor(`!!document.querySelector('[data-col="${work.id}"]')`, 3000);
+  await tap(`[data-col="${work.id}"] button[data-folder-id="${year.id}"]`);
+  await b.waitFor(`!!document.querySelector('[data-col="${year.id}"]')`, 3000);
+  ctx.check("drive: opening folders adds columns, marking the way in", (await cols()) === 2 && (await rails()) === 1 && (await b.eval(`document.querySelector('[data-col="${work.id}"] button[data-folder-id="${year.id}"]').getAttribute('aria-current')`)) === "true", JSON.stringify({ cols: await cols(), rails: await rails() }));
+  await tap(`[data-col="${year.id}"] button[data-folder-id="${q1.id}"]`);
+  await b.waitFor(`!!document.querySelector('[data-col="${q1.id}"]')`, 3000);
+  ctx.check("drive: …the older ones fold to strips, the last two stay full", (await cols()) === 2 && (await rails()) === 2 && (await has("Empty folder")));
+  await b.eval(`(() => { const x = document.querySelector('[data-col="${year.id}"] button[data-folder-id="${q1.id}"]'); x.focus(); x.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); })()`);
+  await b.waitFor(`!document.querySelector('[data-col="${year.id}"]')`, 3000).catch(() => false);
+  ctx.check("drive: Left arrow goes back a level, keeping the place", (await b.eval(`!document.querySelector('[data-col="${year.id}"]') && document.activeElement?.dataset.folderId === ${q(year.id)}`)) === true);
+  await tap(`[data-col="${work.id}"] button[data-folder-id="${year.id}"]`);
+  await b.waitFor(`!!document.querySelector('[data-rail=root]')`, 3000);
+  await tap(`[data-rail=root]`);
+  await b.waitFor(`document.querySelectorAll('[data-testid=drive-columns] [data-col]').length === 1`, 3000).catch(() => false);
+  ctx.check("drive: a strip takes you back to that folder", (await cols()) === 1 && (await rails()) === 0);
+  const firstFile = await b.eval(`document.querySelector('[data-col=root] button[data-file-id]')?.dataset.fileId ?? null`);
+  if (firstFile) {
+    await tap(`[data-col=root] button[data-file-id="${firstFile}"]`);
+    ctx.check("drive: a file opens in the column beside the page", Boolean(await b.waitFor(`!!document.querySelector('#record-column [data-testid=preview]')`, 5000).catch(() => false)));
+    await click("Close preview");
+  }
+  for (const f of [q1, year, work]) await api(`folders?id=eq.${f.id}`, { method: "DELETE" });
+  await b.eval(`localStorage.removeItem('drive-view')`);
 }
